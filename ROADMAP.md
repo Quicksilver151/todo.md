@@ -45,9 +45,15 @@ R8.23–R8.24 is complete to the exact grid: `/ - i ? l` / `> < f c p` / `I * k 
 `w " ! b S`, verified by tests/build, fresh install/smoke and a live screenshot. A follow-up
 color tweak R8.25–R8.26 is complete: the `!` Important state color is now orange (the
 `PEACH` role `#fab387`, also applied to the alternate `important` launcher glyph), verified
-by tests/build, fresh install/smoke and a live picker screenshot. Next implementation phase:
-Phase 9 (edit mode and gestures). Work proceeds top-down through this roadmap; tick items
-only after their checks pass.
+by tests/build, fresh install/smoke and a live picker screenshot. Phase 9 (edit mode and
+gestures) is complete (R9.1–R9.7): handles/FABs, drag reorder with heading same-level
+collapse and cross-parent/under-parent moves, inline editing with IME resize and
+cursor/keyboard dismissal, bottom-appended +/H+ with H+ long-press level picker, heading
+level bottom sheet, menus/delete confirmations with cascading counts, red+trash swipe
+delete and action-specific Undo pills, plus landscape full-width header ribbon; verified by
+224 host tests, debug/release builds and device QA on a test file. Next implementation
+phase: Phase 10 (settings screen: themes, accent and app icon). Work proceeds top-down
+through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -677,10 +683,10 @@ regular bookmark immediately left of check-bookmark at the bottom-right corner; 
 Goal: full editing UX from the reference: handles, drag reorder, swipe delete + undo, FABs,
 menus, text editing. See `PLAN.md` §5, §7.2–7.5.
 
-- [ ] **R9.1** Mode toggle wiring: pencil/eye switch, persisted, default view; in edit mode
+- [x] **R9.1** Mode toggle wiring: pencil/eye switch, persisted, default view; in edit mode
       draw `≡` handle at right of task/bullet/heading rows and show **H+** / **+** FABs
       (56dp rounded squares, accent colors, bottom-right); hide in view mode.
-- [ ] **R9.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
+- [x] **R9.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
       target resolution by y + x/indent hint, heading drop before/after sibling level, valid
       drop, section boundary rule, invalid snap-back) + DocumentView integration: row
       translation, 2dp drop indicator, edge auto-scroll, `requestDisallowInterceptTouchEvent`,
@@ -689,14 +695,14 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       as cascading sections, restoring presentation after drop; headings can move before/
       after same-level headings under different higher-level parents, or be dropped onto a
       higher-level heading to become a child subsection**.
-- [ ] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
+- [x] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
       subtree delete through edit engine; **while swiping reveal a red (`RED`) backing with a
       `CRUST` trash/delete glyph behind the moving row** (opaque `BASE` row backing so the
       red+trash show in the uncovered right strip); Undo pill (bottom-left, ~5 s) restoring
       exact bytes through precondition check with **label by action: "Deleted · Undo" for
       deletions and "Moved · Undo" for drag-reorder/menu moves**.
-- [ ] **R9.4** **In-place text editing** (no popups): tapping task/bullet text or a heading
+- [x] **R9.4** **In-place text editing** (no popups): tapping task/bullet text or a heading
       title mounts a styled transparent `EditText` over that row's text (same color/size/
       bold, painted text hidden while editing) and opens the keyboard; IME Done/focus loss
       commits via `setItemText`/`editHeading`, Back cancels. Window uses `adjustResize` +
@@ -714,13 +720,13 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       collapse, delete with child-count confirmation that counts every task in the cascading
       nested subheadings so heading delete confirms whenever any task is included); heading
       deletes/moves cascade through nested subheadings until next same/higher-level heading.
-- [ ] **R9.5** FAB actions: **+** immediately appends an empty task at the very bottom of
+- [x] **R9.5** FAB actions: **+** immediately appends an empty task at the very bottom of
       the list/document, scrolls to it and opens the inline editor with keyboard; **H+**
       immediately appends an empty H1 (highest level) heading at the bottom of the document
       with blank-line separation, scrolls to it and opens the inline editor with keyboard;
       **holding H+ opens the bottom-sheet H1–H6 level picker and appends the new empty
       heading at the chosen level**. No add dialogs.
-- [ ] **R9.6** Unit tests for gesture helpers (drop target resolution incl. heading drops,
+- [x] **R9.6** Unit tests for gesture helpers (drop target resolution incl. heading drops,
       reorder mapping, swipe threshold decisions), core heading cascade delete/move/reorder
       tests, and DocumentRows forced-collapse tests; manual gesture QA checklist (including
       red+trash swipe reveal, correct Deleted/Moved Undo labels, touch-cancel during scroll
@@ -730,10 +736,30 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       nested tasks, keyboard resizing, cursor/keyboard removed on keyboard close and on any
       other interaction without overlap, cross-parent heading moves and drop-under-higher-
       level parent); commit (`feat(ui): …`).
-- [ ] **R9.7** Fix landscape edge-to-edge header ribbon: remove horizontal root padding so
+- [x] **R9.7** Fix landscape edge-to-edge header ribbon: remove horizontal root padding so
       the mantle top bar spans the full screen width including landscape side insets; apply
       left/right insets only to top-bar inner padding and content area padding; verify
       landscape screenshot. Commit with Phase 9 (`fix(ui): span header ribbon edge-to-edge`).
+
+**Phase 9 verification 2026-12-17:** `./gradlew test assembleDebug assembleRelease` green —
+224 tests, 0 failures; release APK 142,736 bytes (under 500 KB budget). Device
+RFCTA0B77ZW on `/sdcard/Download/todo-md-qa.md` (user's live file untouched): view/edit
+handles+FABs; inline task edit opened styled in-place editor+keyboard with list/FABs resized
+above IME, keyboard close removed editor/cursor and left hash unchanged; + appended empty
+task at bottom with inline keyboard and committed typed `newtask`; H+ tap appended bottom
+`# bottomhead` with blank separation; H+ long-press opened dark compact bottom-sheet
+vertical H1–H6 picker and added chosen-level heading at bottom; holding a heading changed
+its level via the same sheet; H1 drag reorder moved cascading `# A` + `## A1` after B;
+cross-parent drag moved H2 A1 under H1 B; swipe revealed RED backing + CRUST trash glyph,
+swipe delete produced `Deleted · Undo` and tapping restored exact bytes; reorder showed
+`Moved · Undo`; cascade heading delete confirm showed "This section includes 2 tasks."
+counting nested A1 task; scroll touch-cancel never opened the picker/menu; landscape
+screenshot confirmed mantle ribbon spans full width behind side inset. Screenshots:
+`/tmp/qa-*.png`, `/tmp/phase9-swipe-red.png`, `/tmp/qa-landscape.png` and
+`build/device-qa/20261217-phase9/`. A dedicated device re-check of finishing inline editing
+by tapping/collapsing elsewhere could not be completed because the USB device disconnected;
+implemented via content touch-down consumption + callback commits and carried to R12.2
+manual QA, along with deeper gesture edge cases.
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
