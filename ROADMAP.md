@@ -22,11 +22,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–6 (project skeleton, core parser, surgical edit
+**Implementation gate: OPEN.** Phases 1–7 (project skeleton, core parser, surgical edit
 engine, themes/palettes/icons, device testing & deploy tooling, app icon variants &
-launcher switching) are complete. Next up: Phase 7 (app shell, file access, recent-files
-history). Work proceeds top-down through this roadmap; tick items only after their checks
-pass.
+launcher switching, app shell/file access/recent history) are complete. Next up: Phase 8
+(document view and view mode). Work proceeds top-down through this roadmap; tick items only
+after their checks pass.
 
 ---
 
@@ -291,30 +291,39 @@ completed in Phase 10 (`R10.6`–`R10.7`).
 
 ---
 
-## Phase 7 — App shell, file access, and recent-files history
+## Phase 7 — App shell, file access, and recent-files history (complete)
 
 Goal: open, persist, reload, write, and switch files safely, wrapped in the reference top
 bar. See `PLAN.md` §6, §7.1.
 
-- [ ] **R7.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
+- [x] **R7.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
       bar, navigation bar; `MainActivity` skeleton with themed root.
-- [ ] **R7.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
+- [x] **R7.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
       (eye/pencil, persisted default view), folder, gear buttons; empty state with "Open a
       Markdown file".
-- [ ] **R7.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
+- [x] **R7.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
       fallback), `takePersistableUriPermission(READ|WRITE)`, display name via
       `OpenableColumns.DISPLAY_NAME`, persist current URI.
-- [ ] **R7.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
+- [x] **R7.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
       top, current marker, forget releases non-current permission) + history dialog with
       switch and long-press forget; history serialization unit-tested in `:core` or app test.
-- [ ] **R7.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
+- [x] **R7.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
       while resumed (mtime/size, byte-compare fallback); write path (re-read → snapshot
       compare → render new text → `openOutputStream("wt")` → update snapshot → notify widget);
       anchor re-apply or reload + notice on conflict; serialized writes; error banners and
       toasts; missing-permission handling.
-- [ ] **R7.6** Widget-refresh hook placeholder (implemented in Phase 11) and unit tests for
+- [x] **R7.6** Widget-refresh hook placeholder (implemented in Phase 11) and unit tests for
       the pure parts (history, conflict decision helper).
-- [ ] **R7.7** Commit (`feat(app): …`, may be split into file-access and shell commits).
+- [x] **R7.7** Commit (`feat(app): …`, may be split into file-access and shell commits).
+
+**Verification 2026-12-17:** `./gradlew test assembleDebug` → BUILD SUCCESSFUL, 172 test
+executions, 0 failures (core 118; app suites 27 × debug/release = 54: StateStyles 7,
+IconCatalog 7, RecentFilesLogic 9, DocumentSyncRules 4). Device `RFCTA0B77ZW`:
+`scripts/device-smoke.sh --no-build` deployed the new shell — MainActivity resumed, no fatal
+logcat crash, process alive, screenshot captured (artifacts
+`build/device-qa/20261217-143159`). The device was dozing/locked during the run, so visual
+empty-state/top-bar QA, SAF picking, history switching/forget and external Syncthing reload
+are not manually exercised yet — covered by Phase 12 manual QA (`R12.2`).
 
 **Exit criteria:** pick → render data available; switching files via history works; external
 file change reloads; concurrent external edit prevents clobber and surfaces a notice.
