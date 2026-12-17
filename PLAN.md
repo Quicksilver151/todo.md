@@ -481,16 +481,23 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     the 24dp checkbox icon is purely visual (the whole row is the hit target).
   - **Hold** (long-press) anywhere on a task row → the bottom-sheet Set state picker for the
     other variants (below). Holding alone does not modify the file until a variant is chosen.
-  - Tap a heading (or its chevron) → toggle its collapsed flag on disk. **Collapsing an
-    expanded heading animates (R9.19):** a quick (~180ms) framework `ValueAnimator` slides
-    the heading's visible descendant rows upward toward the heading (clipped below the
-    heading's bottom edge so they disappear into it) while every row after that cascading
-    section slides up by the same collapsed height to its new layout position; the old view
-    height is retained during the animation and shrinks to the collapsed height on finish.
-    The animation is purely visual over the already-updated collapsed document (file bytes
-    unchanged by the animation); any touch, theme/mode change or newer document update
-    finishes/cancels it immediately to the final layout, and system animation scale is
-    respected. Expanding a collapsed heading remains instant.
+  - Tap a heading (or its chevron) → toggle its collapsed flag on disk. **Heading collapse
+    and expansion animate in both directions (R9.19/R9.20):** a quick (~180ms) framework
+    `ValueAnimator` runs for a real expanded→collapsed or collapsed→expanded document
+    update. Collapse slides the heading's visible descendant rows upward toward the heading
+    (clipped below the heading's bottom edge, fading as they enter it) while every row after
+    that cascading section slides up by the same collapsed height to its new layout position.
+    Expansion is the exact reverse: the expanded rows after the heading start shifted up as
+    the collapsed layout and slide down together, with the descendant rows emerging from
+    under the heading's bottom edge while following rows slide down to their expanded
+    positions. The old view height is retained during either animation and resized to the
+    final layout height on finish. **The temporary collapse/restore used while dragging a
+    heading animates too:** grabbing a heading slide-collapses its descendants into the
+    heading the same way, and releasing/cancelling the drag animates their expansion back
+    out (reverse animation) instead of snapping. Animations are purely visual over the
+    already-updated/laid-out rows (file bytes unchanged by animation); any touch,
+    theme/mode change or newer document update finishes/cancels immediately to the final
+    layout, and system animation scale is respected.
   - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
     no-ops.
   - **Scrolling/touch cancellation cancels any pending long-press:** holding a finger down

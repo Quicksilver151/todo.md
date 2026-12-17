@@ -886,6 +886,15 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       (H1 hides nested H2 and content until sibling H1; H2 hides its own content), and
       collapsing/following offset geometry with clamping. Device QA not run — no device
       access per owner.
+- [ ] **R9.20** Animate the reverse expansion too and animate heading-drag temporary
+      collapse/restore: add EXPAND animation mode (new expanded rows after heading start
+      shifted up as collapsed layout and slide down; descendants emerge clipped from under
+      heading bottom; old view height grows to final), detect single collapsed→expanded
+      transition in setDocument, and trigger collapse animation when a heading grab collapses
+      its section + expansion animation when drag ends/cancels restoring rows; signed height
+      offset supports growth/shrink, touch/theme/mode/new-doc cancels; add helper/tests for
+      expand transition/offset, update PLAN/README/tests; build/tests only (no device
+      access), commit (`feat(ui): animate heading expansion and drag collapse`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
@@ -1027,6 +1036,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner asked for reverse animation when uncollapsing and for the collapse/restore done when grabbing and releasing a heading to move. Added R9.20 and updated PLAN §7.2/README: reverse expand animation (expanded rows slide down out from heading while following rows move down; old height grows) and heading-drag temporary collapse/restore animations use same animator; signed height offset. No phase/order change. | Owner requested uncollapse reverse animation and heading-drag collapse/restore animation (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner requested a quick animation when collapsing under a heading so items move up into the heading instead of disappearing instantly. Added R9.19 and updated PLAN §7.2/README: ~180ms ValueAnimator slides visible descendant rows up clipped under the heading bottom while following rows slide up to collapsed positions; old height retained during animation, touch/update cancels, expand stays instant. No phase/order change. | Owner requested heading collapse animation (2026-12-18). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner reported heading drag placement jumps all over up/down while moving slowly. Replaced nearest-heading-row/half targeting with deterministic nearest-valid-gap snapping (gaps above headings + section ends + original no-op slot, excluding dragged subtree, deduped coincident gaps); added R9.18 and updated PLAN §7.3/README. No phase/order change. | Owner reported unstable heading placement during slow drags (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner still could not move H3 to right under H1, only between H2a/H2b, because higher-level heading targets always resolved ChildOf regardless of pointer half, so Before(H2a) was unreachable. Added R9.17 and updated PLAN §7.3/README: upper half of any heading row (including higher-level/ancestor) resolves Before(target) with line above it; lower half keeps ChildOf for higher-level or After for same/deeper. No phase/order change. | Owner could not place H3 right under H1 before H2a (2026-12-17). |
