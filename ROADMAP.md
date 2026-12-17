@@ -58,9 +58,10 @@ with normal item rows kept visible and only its own child section collapsed (R9.
 leaving any dragged block at its original slot as a no-op drop (R9.12), heading drop lines
 only at valid heading boundaries (R9.14), heading drops onto higher-level ancestor headings
 (R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
-(R9.17/R9.18), and bidirectional heading collapse/expand animation including heading-drag
-collapse/restore (R9.19/R9.20; release APK 146,528 bytes). Next implementation phase:
-Phase 10 (settings screen: themes, accent and app icon). Work proceeds top-down
+(R9.17/R9.18), bidirectional heading collapse/expand animation including heading-drag
+collapse/restore with frame-animated height and bottom-section expansion fixed
+(R9.19–R9.22; release APK 146,628 bytes). Next implementation phase: Phase 10 (settings
+screen: themes, accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -909,13 +910,20 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       Deployed to RFCTA0B77ZW; screenrecord `/tmp/qa-grab-anim.mp4` (frames extracted) shows
       the release/expand animation sliding rows back out after cancel; grab no longer
       cancelled by drag MOVE events. (Expansion-at-bottom clipping fixed in R9.22.)
-- [ ] **R9.22** Fix unhide/expand animation not visible when collapsed section has no
+- [x] **R9.22** Fix unhide/expand animation not visible when collapsed section has no
       following rows below it (e.g. collapsing the last heading hides everything below):
       animate `collapseHeightOffset` and requestLayout each animation frame so view height
       shrinks with collapse and grows with expansion, matching moving content bottom and
       keeping clip region below heading non-zero; verify expand of bottom-last heading on
       device with screenrecord frames; commit
       (`fix(ui): animate view height during collapse/expand`).
+      **Verified 2026-12-18:** 251 test executions 0 failures; release APK 146,628 bytes.
+      Device RFCTA0B77ZW on test file `# H1 / - [ ] t1 / ## H2last / - [ ] a1 / - [ ] a2 /
+      ### H3 / - [ ] h3t`: screenrecord frames show collapse shrinking content upward and
+      uncollapse animating rows back out even with no rows following the collapsed section
+      (artifacts `build/device-qa/20261218-phase9/qa-bottom-expand-anim.mp4`,
+      `qa-bottom-expand-frames.png`); grab animation recording `qa-grab-anim.mp4`. File bytes
+      restored expanded after two chevron taps.
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
