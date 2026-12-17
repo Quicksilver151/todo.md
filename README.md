@@ -86,8 +86,9 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   descriptions; tap a heading to expand/collapse it; hold heading/bullet rows for their
   context menu.
 - **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
-  toggle, in-place text editing (tap task/bullet text or a heading title — no popup dialog),
-  hold a heading for the vertical H1–H6 level picker, hold a handle for its context menu,
+  toggle, in-place text editing (tap task/bullet text or a heading title — no popup dialog;
+  the list resizes above the on-screen keyboard), hold a heading for the vertical H1–H6
+  level picker, hold a handle for its context menu,
   and floating **H+** and **+** buttons. **+** adds an empty task at the end of the section
   list and immediately opens the inline editor/keyboard; **H+** adds an empty H1 heading
   (the highest level) and immediately opens the inline editor/keyboard.

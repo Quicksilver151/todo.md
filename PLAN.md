@@ -490,7 +490,9 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   - Inline text editing: the overlay sits exactly over the row's text area (same color/
     size/bold styling and wrapping where practical), commits on IME Done or focus loss via
     the conflict-safe edit engine, cancels on Back, and keeps the checkbox/chevron and
-    handle visible/operable.
+    handle visible/operable. The window uses `SOFT_INPUT_ADJUST_RESIZE` and applies live
+    **IME insets to the content bottom padding** so the list (and FABs/undo pill) resizes
+    above the on-screen keyboard and bottom rows are never covered by it.
   - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
     view mode): **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
     accent; crust-colored glyph) immediately inserts an **empty task at the end of the
@@ -810,7 +812,8 @@ selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; 
 state and dismisses, outside/Back cancels without writing); tap heading collapses; hold
 heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle; inline
 text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
-cancels); + adds empty task at current section list end and opens inline keyboard; H+
+cancels; keyboard resizes list above IME so bottom rows stay visible); + adds empty task
+at current section list end and opens inline keyboard; H+
 adds empty H1 heading and opens inline keyboard; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
 collapses all headings of that level so cascading heading sections move properly); heading
