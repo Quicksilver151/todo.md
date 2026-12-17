@@ -14,12 +14,28 @@ object CollapseAnimation {
      * Returns the heading block id that changed from expanded to collapsed in this document
      * update, when it is the only such transition. Expansion and unrelated updates return null.
      */
-    fun collapseTransitionId(oldDocument: ParsedDocument?, newDocument: ParsedDocument?): Int? {
+    fun collapseTransitionId(oldDocument: ParsedDocument?, newDocument: ParsedDocument?): Int? =
+        transitionId(oldDocument, newDocument, expandedToCollapsed = true)
+
+    /**
+     * Returns the heading block id that changed from collapsed to expanded in this document
+     * update, when it is the only such transition. Collapse and unrelated updates return null.
+     */
+    fun expandTransitionId(oldDocument: ParsedDocument?, newDocument: ParsedDocument?): Int? =
+        transitionId(oldDocument, newDocument, expandedToCollapsed = false)
+
+    private fun transitionId(
+        oldDocument: ParsedDocument?,
+        newDocument: ParsedDocument?,
+        expandedToCollapsed: Boolean,
+    ): Int? {
         if (oldDocument == null || newDocument == null) return null
         val newHeadings = newDocument.allBlocks().filterIsInstance<Heading>().associateBy { it.id }
         val transitions = oldDocument.allBlocks().filterIsInstance<Heading>().filter { old ->
             val updated = newHeadings[old.id] ?: return@filter false
-            !old.collapsed && updated.collapsed && old.level == updated.level
+            old.level == updated.level &&
+                if (expandedToCollapsed) !old.collapsed && updated.collapsed
+                else old.collapsed && !updated.collapsed
         }
         return transitions.singleOrNull()?.id
     }
@@ -49,4 +65,8 @@ object CollapseAnimation {
     /** Vertical offset of rows after the collapsed section: slides from old to new position. */
     fun followingTranslateY(shiftPx: Float, progress: Float): Float =
         shiftPx * (1f - progress.coerceIn(0f, 1f))
+
+    /** Vertical offset of expanded rows sliding down out from under the heading (reverse). */
+    fun expandingTranslateY(shiftPx: Float, progress: Float): Float =
+        -shiftPx * (1f - progress.coerceIn(0f, 1f))
 }

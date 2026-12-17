@@ -18,15 +18,20 @@ class CollapseAnimationTest {
         )
         val headingA = expanded.blocks.filterIsInstance<Heading>().first { it.title == "A" }
         assertEquals(headingA.id, CollapseAnimation.collapseTransitionId(expanded, collapsed))
-        // Expanding (collapsed -> expanded) is not a collapse transition.
+        // Expanding (collapsed -> expanded) is not a collapse transition, but is an expand transition.
         assertNull(CollapseAnimation.collapseTransitionId(collapsed, expanded))
+        assertEquals(headingA.id, CollapseAnimation.expandTransitionId(collapsed, expanded))
+        assertNull(CollapseAnimation.expandTransitionId(expanded, collapsed))
         // Unrelated update.
         val toggled = MarkdownParser.parse(
             "# A\n- [x] a\n## A1\n- [ ] a1\n# B\n- [ ] b\n",
         )
         assertNull(CollapseAnimation.collapseTransitionId(expanded, toggled))
+        assertNull(CollapseAnimation.expandTransitionId(expanded, toggled))
         assertNull(CollapseAnimation.collapseTransitionId(null, collapsed))
         assertNull(CollapseAnimation.collapseTransitionId(expanded, null))
+        assertNull(CollapseAnimation.expandTransitionId(null, expanded))
+        assertNull(CollapseAnimation.expandTransitionId(collapsed, null))
     }
 
     @Test
@@ -73,5 +78,11 @@ class CollapseAnimationTest {
         assertEquals(0f, CollapseAnimation.followingTranslateY(200f, 1f), 0.1f)
         assertEquals(0f, CollapseAnimation.followingTranslateY(200f, 1.5f), 0.1f)
         assertEquals(200f, CollapseAnimation.followingTranslateY(200f, -1f), 0.1f)
+        // Reverse expansion starts shifted up into the heading and slides down to 0.
+        assertEquals(-200f, CollapseAnimation.expandingTranslateY(200f, 0f), 0.1f)
+        assertEquals(-100f, CollapseAnimation.expandingTranslateY(200f, 0.5f), 0.1f)
+        assertEquals(0f, CollapseAnimation.expandingTranslateY(200f, 1f), 0.1f)
+        assertEquals(0f, CollapseAnimation.expandingTranslateY(200f, 1.5f), 0.1f)
+        assertEquals(-200f, CollapseAnimation.expandingTranslateY(200f, -1f), 0.1f)
     }
 }

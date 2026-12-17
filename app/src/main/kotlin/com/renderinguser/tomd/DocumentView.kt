@@ -56,6 +56,8 @@ data class InlineEditGeometry(
     val lineSpacingMult: Float,
 )
 
+private enum class CollapseAnimationMode { COLLAPSE, EXPAND }
+
 /**
  * Custom-drawn Markdown document view (PLAN.md §7.2–§7.3). Flattens the visible document
  * into rows, caches a StaticLayout per row for the current width/document/theme and draws
@@ -119,6 +121,7 @@ class DocumentView(context: Context) : View(context) {
     private val optimisticStates = HashMap<Int, Char>()
     private var editingBlockId: Int? = null
     private var dragCollapsedHeading = false
+    private var dragCollapsedHeadingId = -1
     private var rowLayouts: List<RowLayout> = emptyList()
     private var layoutsReady = false
     private var layoutWidth = -1
@@ -153,14 +156,15 @@ class DocumentView(context: Context) : View(context) {
     private var dragTarget: GestureDrop? = null
     private var dragRowIds: Set<Int> = emptySet()
 
-    // Heading collapse slide animation (PLAN.md §7.2, R9.19)
+    // Heading collapse/expand slide animation (PLAN.md §7.2, R9.19/R9.20)
     private var collapseAnimator: ValueAnimator? = null
+    private var collapseAnimMode = CollapseAnimationMode.COLLAPSE
     private var collapseOldDescendants: List<RowLayout> = emptyList()
     private var collapseHeadingBottom = 0
     private var collapseNewHeadingIndex = -1
     private var collapseShiftPx = 0
     private var collapseProgress = 1f
-    private var collapseExtraHeight = 0
+    private var collapseHeightOffset = 0
 
     private val isCollapseAnimating: Boolean
         get() = collapseAnimator != null && collapseShiftPx > 0 && collapseProgress < 1f
@@ -266,39 +270,97 @@ class DocumentView(context: Context) : View(context) {
         rows = newRows
         invalidateLayouts()
         val collapseId = CollapseAnimation.collapseTransitionId(oldDocument, document)
-        if (collapseId != null && document != null && oldWidth > 0 &&
-            oldLayouts.isNotEmpty() && oldLayouts.size == oldRows.size
+        val expandId = if (collapseId == null) {
+            CollapseAnimation.expandTransitionId(oldDocument, document)
+        } else {
+            null
+        }
+        if ((collapseId != null || expandId != null) && document != null &&
+            oldWidth > 0 && oldLayouts.isNotEmpty() && oldLayouts.size == oldRows.size
         ) {
-            // Build the final collapsed layout, then slide from the old layout to it.
             buildLayouts(oldWidth)
-            val oldHeadingIndex = oldRows.indexOfFirst {
-                it is HeadingRow && it.heading.id == collapseId
-            }
-            val newHeadingIndex = newRows.indexOfFirst {
-                it is HeadingRow && it.heading.id == collapseId
-            }
-            val oldDescendantLayouts = CollapseAnimation
-                .collapsingRowIndices(oldRows, collapseId)
-                .mapNotNull { oldLayouts.getOrNull(it) }
-            val collapsedHeight = oldTotalHeight - totalHeight
-            val expectedHeight = oldDescendantLayouts
-                .sumOf { (it.bottom - it.top).toLong() }
-                .toInt()
-            if (oldHeadingIndex >= 0 && newHeadingIndex >= 0 &&
-                oldDescendantLayouts.isNotEmpty() &&
-                collapsedHeight > 0 && collapsedHeight == expectedHeight
-            ) {
-                collapseOldDescendants = oldDescendantLayouts
-                collapseHeadingBottom = oldLayouts[oldHeadingIndex].bottom
-                collapseNewHeadingIndex = newHeadingIndex
-                collapseShiftPx = collapsedHeight
-                collapseExtraHeight = collapsedHeight
-                collapseProgress = 0f
-                startCollapseAnimator()
+            if (collapseId != null) {
+                startCollapseTransitionAnimation(oldRows, oldLayouts, oldTotalHeight, collapseId)
+            } else if (expandId != null) {
+                startExpandTransitionAnimation(oldRows, oldLayouts, oldTotalHeight, expandId)
             }
         }
         requestLayout()
         invalidate()
+    }
+
+    /** Current rows/layouts are collapsed; slide old expanded descendants into the heading. */
+    private fun startCollapseTransitionAnimation(
+        oldRows: List<DocumentRow>,
+        oldLayouts: List<RowLayout>,
+        oldTotalHeight: Int,
+        headingId: Int,
+    ): Boolean {
+        val oldHeadingIndex = oldRows.indexOfFirst {
+            it is HeadingRow && it.heading.id == headingId
+        }
+        val newHeadingIndex = rowLayouts.indexOfFirst {
+            (it.row as? HeadingRow)?.heading?.id == headingId
+        }
+        val oldDescendantLayouts = CollapseAnimation
+            .collapsingRowIndices(oldRows, headingId)
+            .mapNotNull { oldLayouts.getOrNull(it) }
+        val collapsedHeight = oldTotalHeight - totalHeight
+        val expectedHeight = oldDescendantLayouts
+            .sumOf { (it.bottom - it.top).toLong() }
+            .toInt()
+        if (oldHeadingIndex < 0 || newHeadingIndex < 0 ||
+            oldDescendantLayouts.isEmpty() ||
+            collapsedHeight <= 0 || collapsedHeight != expectedHeight
+        ) {
+            return false
+        }
+        collapseAnimMode = CollapseAnimationMode.COLLAPSE
+        collapseOldDescendants = oldDescendantLayouts
+        collapseHeadingBottom = oldLayouts[oldHeadingIndex].bottom
+        collapseNewHeadingIndex = newHeadingIndex
+        collapseShiftPx = collapsedHeight
+        collapseHeightOffset = collapsedHeight
+        collapseProgress = 0f
+        startCollapseAnimator()
+        return true
+    }
+
+    /** Current rows/layouts are expanded; slide them down out from the collapsed layout. */
+    private fun startExpandTransitionAnimation(
+        oldRows: List<DocumentRow>,
+        oldLayouts: List<RowLayout>,
+        oldTotalHeight: Int,
+        headingId: Int,
+    ): Boolean {
+        val oldHeadingIndex = oldRows.indexOfFirst {
+            it is HeadingRow && it.heading.id == headingId
+        }
+        val newHeadingIndex = rowLayouts.indexOfFirst {
+            (it.row as? HeadingRow)?.heading?.id == headingId
+        }
+        val newDescendantLayouts = CollapseAnimation
+            .collapsingRowIndices(rows, headingId)
+            .mapNotNull { rowLayouts.getOrNull(it) }
+        val expandedHeight = totalHeight - oldTotalHeight
+        val expectedHeight = newDescendantLayouts
+            .sumOf { (it.bottom - it.top).toLong() }
+            .toInt()
+        if (oldHeadingIndex < 0 || newHeadingIndex < 0 ||
+            newDescendantLayouts.isEmpty() ||
+            expandedHeight <= 0 || expandedHeight != expectedHeight
+        ) {
+            return false
+        }
+        collapseAnimMode = CollapseAnimationMode.EXPAND
+        collapseOldDescendants = emptyList()
+        collapseHeadingBottom = rowLayouts[newHeadingIndex].bottom
+        collapseNewHeadingIndex = newHeadingIndex
+        collapseShiftPx = expandedHeight
+        collapseHeightOffset = -expandedHeight
+        collapseProgress = 0f
+        startCollapseAnimator()
+        return true
     }
 
     private fun startCollapseAnimator() {
@@ -326,15 +388,16 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun clearCollapseVisualState() {
+        collapseAnimMode = CollapseAnimationMode.COLLAPSE
         collapseOldDescendants = emptyList()
         collapseHeadingBottom = 0
         collapseNewHeadingIndex = -1
         collapseShiftPx = 0
         collapseProgress = 1f
-        collapseExtraHeight = 0
+        collapseHeightOffset = 0
     }
 
-    /** Finish any running collapse animation immediately and restore normal drawing. */
+    /** Finish any running collapse/expand animation immediately and restore normal drawing. */
     private fun cancelCollapseAnimation() {
         val animator = collapseAnimator
         collapseAnimator = null
@@ -345,7 +408,7 @@ class DocumentView(context: Context) : View(context) {
         }
         val hadState = collapseShiftPx > 0 ||
             collapseOldDescendants.isNotEmpty() ||
-            collapseExtraHeight != 0
+            collapseHeightOffset != 0
         clearCollapseVisualState()
         if (hadState) {
             requestLayout()
@@ -444,7 +507,7 @@ class DocumentView(context: Context) : View(context) {
             if (it > 0) it else resources.displayMetrics.widthPixels
         }
         buildLayouts(width)
-        setMeasuredDimension(width, totalHeight + collapseExtraHeight)
+        setMeasuredDimension(width, totalHeight + collapseHeightOffset)
     }
 
     private fun ensureLayouts() {
@@ -670,30 +733,22 @@ class DocumentView(context: Context) : View(context) {
         val clip = canvas.clipBounds
         val activeSwipe = swipeInfo
         val collapseActive = isCollapseAnimating
-        val followingOffset = if (collapseActive) {
-            CollapseAnimation.followingTranslateY(collapseShiftPx.toFloat(), collapseProgress)
-        } else {
-            0f
-        }
-        for (index in rowLayouts.indices) {
-            val info = rowLayouts[index]
-            if (info === activeSwipe) continue
-            if (dragging && info.row.blockId in dragRowIds) continue
-            val dy = if (collapseActive && index > collapseNewHeadingIndex) followingOffset else 0f
-            if (info.bottom + dy < clip.top) continue
-            if (info.top + dy > clip.bottom) break
-            if (dy == 0f) {
+        if (collapseActive && collapseAnimMode == CollapseAnimationMode.EXPAND) {
+            // Heading and rows above stay put.
+            val upTo = collapseNewHeadingIndex.coerceAtMost(rowLayouts.lastIndex)
+            for (index in 0..upTo) {
+                val info = rowLayouts[index]
+                if (info === activeSwipe) continue
+                if (dragging && info.row.blockId in dragRowIds) continue
+                if (info.bottom < clip.top) continue
+                if (info.top > clip.bottom) break
                 drawRowContents(canvas, info)
-            } else {
-                drawRowTranslated(canvas, info, 0f, dy, 255)
             }
-        }
-        if (collapseActive) {
-            val collapsingDy = CollapseAnimation.collapsingTranslateY(
+            // Expanded rows slide down out from under the heading bottom.
+            val expandingOffset = CollapseAnimation.expandingTranslateY(
                 collapseShiftPx.toFloat(),
                 collapseProgress,
             )
-            val alpha = ((1f - collapseProgress) * 255f).toInt().coerceIn(0, 255)
             canvas.save()
             canvas.clipRect(
                 0f,
@@ -701,13 +756,58 @@ class DocumentView(context: Context) : View(context) {
                 width.toFloat(),
                 height.toFloat(),
             )
-            for (info in collapseOldDescendants) {
-                val top = info.top + collapsingDy
-                val bottom = info.bottom + collapsingDy
-                if (bottom < clip.top || top > clip.bottom) continue
-                drawRowTranslated(canvas, info, 0f, collapsingDy, alpha)
+            val startIndex = (collapseNewHeadingIndex + 1).coerceAtLeast(0)
+            for (index in startIndex until rowLayouts.size) {
+                val info = rowLayouts[index]
+                if (info === activeSwipe) continue
+                if (dragging && info.row.blockId in dragRowIds) continue
+                val top = info.top + expandingOffset
+                val bottom = info.bottom + expandingOffset
+                if (bottom < clip.top) continue
+                if (top > clip.bottom) break
+                drawRowTranslated(canvas, info, 0f, expandingOffset, 255)
             }
             canvas.restore()
+        } else {
+            val followingOffset = if (collapseActive) {
+                CollapseAnimation.followingTranslateY(collapseShiftPx.toFloat(), collapseProgress)
+            } else {
+                0f
+            }
+            for (index in rowLayouts.indices) {
+                val info = rowLayouts[index]
+                if (info === activeSwipe) continue
+                if (dragging && info.row.blockId in dragRowIds) continue
+                val dy = if (collapseActive && index > collapseNewHeadingIndex) followingOffset else 0f
+                if (info.bottom + dy < clip.top) continue
+                if (info.top + dy > clip.bottom) break
+                if (dy == 0f) {
+                    drawRowContents(canvas, info)
+                } else {
+                    drawRowTranslated(canvas, info, 0f, dy, 255)
+                }
+            }
+            if (collapseActive && collapseAnimMode == CollapseAnimationMode.COLLAPSE) {
+                val collapsingDy = CollapseAnimation.collapsingTranslateY(
+                    collapseShiftPx.toFloat(),
+                    collapseProgress,
+                )
+                val alpha = ((1f - collapseProgress) * 255f).toInt().coerceIn(0, 255)
+                canvas.save()
+                canvas.clipRect(
+                    0f,
+                    collapseHeadingBottom.toFloat(),
+                    width.toFloat(),
+                    height.toFloat(),
+                )
+                for (info in collapseOldDescendants) {
+                    val top = info.top + collapsingDy
+                    val bottom = info.bottom + collapsingDy
+                    if (bottom < clip.top || top > clip.bottom) continue
+                    drawRowTranslated(canvas, info, 0f, collapsingDy, alpha)
+                }
+                canvas.restore()
+            }
         }
         if (activeSwipe != null) {
             drawSwipeRow(canvas, activeSwipe)
@@ -1118,6 +1218,7 @@ class DocumentView(context: Context) : View(context) {
         removeCallbacks(dragAutoScroll)
         val hadCollapsedHeading = dragCollapsedHeading
         dragCollapsedHeading = false
+        dragCollapsedHeadingId = -1
         if (hadCollapsedHeading) {
             rows = document?.let { DocumentRows.build(it) } ?: emptyList()
             invalidateLayouts()
@@ -1150,11 +1251,19 @@ class DocumentView(context: Context) : View(context) {
         var initialOffsetY = 0f
         if (info.row is HeadingRow) {
             val heading = info.row.heading
+            cancelCollapseAnimation()
+            val oldRows = rows
+            val oldLayouts = if (layoutsReady) rowLayouts else emptyList()
+            val oldTotalHeight = totalHeight
+            val w = if (width > 0) width else layoutWidth
             dragCollapsedHeading = true
+            dragCollapsedHeadingId = heading.id
             rows = DocumentRows.build(doc, forceCollapsedHeadingId = heading.id)
             invalidateLayouts()
-            val w = if (width > 0) width else layoutWidth
             if (w > 0) buildLayouts(w)
+            if (oldLayouts.isNotEmpty() && oldLayouts.size == oldRows.size && w > 0) {
+                startCollapseTransitionAnimation(oldRows, oldLayouts, oldTotalHeight, heading.id)
+            }
             val newInfo = rowLayouts.firstOrNull {
                 (it.row as? HeadingRow)?.heading?.id == heading.id
             } ?: info
@@ -1251,7 +1360,9 @@ class DocumentView(context: Context) : View(context) {
     private fun endDragState() {
         removeCallbacks(dragAutoScroll)
         val hadCollapsedHeading = dragCollapsedHeading
+        val collapsedHeadingId = dragCollapsedHeadingId
         dragCollapsedHeading = false
+        dragCollapsedHeadingId = -1
         dragging = false
         dragInfo = null
         dragTarget = null
@@ -1259,10 +1370,19 @@ class DocumentView(context: Context) : View(context) {
         dragRowIds = emptySet()
         dragBlockId = -1
         if (hadCollapsedHeading) {
+            cancelCollapseAnimation()
+            val oldRows = rows
+            val oldLayouts = if (layoutsReady) rowLayouts else emptyList()
+            val oldTotalHeight = totalHeight
+            val w = if (width > 0) width else layoutWidth
             rows = document?.let { DocumentRows.build(it) } ?: emptyList()
             invalidateLayouts()
-            val w = if (width > 0) width else layoutWidth
             if (w > 0) buildLayouts(w)
+            if (collapsedHeadingId >= 0 && oldLayouts.isNotEmpty() &&
+                oldLayouts.size == oldRows.size && w > 0
+            ) {
+                startExpandTransitionAnimation(oldRows, oldLayouts, oldTotalHeight, collapsedHeadingId)
+            }
             requestLayout()
         }
         requestParentDisallow(false)
