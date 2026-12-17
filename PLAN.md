@@ -495,9 +495,11 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     heading animates too:** grabbing a heading slide-collapses its descendants into the
     heading the same way, and releasing/cancelling the drag animates their expansion back
     out (reverse animation) instead of snapping. Animations are purely visual over the
-    already-updated/laid-out rows (file bytes unchanged by animation); any touch,
-    theme/mode change or newer document update finishes/cancels immediately to the final
-    layout, and system animation scale is respected.
+    already-updated/laid-out rows (file bytes unchanged by animation); a **new touch
+    `ACTION_DOWN`** (not the subsequent MOVE/UP/CANCEL events of the same gesture — the
+    heading-grab collapse animation must survive the drag's own move events), theme/mode
+    change or newer document update finishes/cancels immediately to the final layout, and
+    system animation scale is respected.
   - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
     no-ops.
   - **Scrolling/touch cancellation cancels any pending long-press:** holding a finger down
