@@ -1022,7 +1022,11 @@ class DocumentView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (isCollapseAnimating) cancelCollapseAnimation()
+        // Cancel a running collapse/expand only on a new touch gesture; the heading-grab
+        // collapse animation must survive the drag's own MOVE/UP/CANCEL events.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && isCollapseAnimating) {
+            cancelCollapseAnimation()
+        }
         if (!isEnabled) return false
         if (!layoutsReady) ensureLayouts()
         when (event.actionMasked) {
