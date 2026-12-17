@@ -22,9 +22,9 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–2 (project skeleton, core parser) are complete.
-Next up: Phase 3 (surgical edit operations). Work proceeds top-down through this roadmap;
-tick items only after their checks pass.
+**Implementation gate: OPEN.** Phases 1–3 (project skeleton, core parser, surgical edit
+engine) are complete. Next up: Phase 4 (themes, palettes, and icons). Work proceeds top-down
+through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -120,40 +120,43 @@ lines) 11.16 ms (budget 100 ms). No mutation APIs exist yet.
 
 ---
 
-## Phase 3 — Surgical edit operations & conflict safety (`:core`)
+## Phase 3 — Surgical edit operations & conflict safety (`:core`) (complete)
 
 Goal: every edit in `PLAN.md` §5 as a pure function returning a new `SourceFile` and the
 minimal diff, with stale-snapshot protection.
 
-- [ ] **R3.1** Edit API: `EditResult` (new `SourceFile`, touched line/char ranges, failure
+- [x] **R3.1** Edit API: `EditResult` (new `SourceFile`, touched line/char ranges, failure
       reason), precondition model (exact expected raw lines per block), snapshot compare.
-- [ ] **R3.2** `setState(taskId, char)` (replace exactly one char inside `[ ]`) and
+- [x] **R3.2** `setState(taskId, char)` (replace exactly one char inside `[ ]`) and
       `toggle(taskId)` (space → checked with casing rule; checked → space; other → checked).
-- [ ] **R3.3** `setItemText(taskId, text)` (only the text portion after `[s] `), preserving
+- [x] **R3.3** `setItemText(taskId, text)` (only the text portion after `[s] `), preserving
       marker, indent, state, trailing hashes/spaces.
-- [ ] **R3.4** `addTask(anchor, text, state)` (copy anchor indent/marker, insert after
+- [x] **R3.4** `addTask(anchor, text, state)` (copy anchor indent/marker, insert after
       anchor's subtree or at end of section/document; `- ` at top level) and
       `addHeading(section, level, title, collapsed)` (blank-line convention).
-- [ ] **R3.5** `deleteBlock(blockId)` (whole subtree line range), `moveUp`/`moveDown` (swap
+- [x] **R3.5** `deleteBlock(blockId)` (whole subtree line range), `moveUp`/`moveDown` (swap
       sibling subtrees, bytes inside subtrees unchanged, blank-line ownership),
       `indent`/`outdent` (shift every subtree line by one step, clamped at column 0),
       `reorder(taskId, dropTarget)` for drag-drop (before/after sibling or as child, adopt
       target indentation, forbid crossing heading boundaries, forbid dropping into own
       subtree).
-- [ ] **R3.6** `setCollapsed(headingId, bool)` (insert/remove only `> ` after the hashes) and
+- [x] **R3.6** `setCollapsed(headingId, bool)` (insert/remove only `> ` after the hashes) and
       `editHeading(headingId, level?, title?)` preserving the collapse flag and closing-hash
       style; `changeHeadingLevel`.
-- [ ] **R3.7** Conflict handling: re-apply pending edit by anchor identity (same section
+- [x] **R3.7** Conflict handling: re-apply pending edit by anchor identity (same section
       path + same original line text + unique match) or report stale; document the write
       contract the app must follow (re-read, compare snapshot, apply, write, re-parse).
-- [ ] **R3.8** Undo snapshot support (pre-edit `SourceFile` + label, bounded stack; restore
+- [x] **R3.8** Undo snapshot support (pre-edit `SourceFile` + label, bounded stack; restore
       goes through the same precondition check).
-- [ ] **R3.9** Tests: surgical-diff assertions (only expected lines/chars change) for every
+- [x] **R3.9** Tests: surgical-diff assertions (only expected lines/chars change) for every
       operation; property tests (toggle∘toggle = id, down∘up = id, indent∘outdent = id when
       unclamped, reorder round-trip); stale precondition tests; delete/add edge cases
       (last task in section, first task, task before any heading, collapsed heading at EOF,
       subtree deletion counts).
-- [ ] **R3.10** Commit edit engine (`feat(core): …`).
+- [x] **R3.10** Commit edit engine (`feat(core): …`).
+
+**Verification 2026-12-17:** `./gradlew :core:test assembleDebug` green — 110 core tests, 0 failures
+(Phase 2's 59 plus 51 new edit/anchor/undo tests).
 
 **Exit criteria:** all operation and property tests green; no operation alters bytes outside
 its declared touched ranges; conflict API documented in code and matching `PLAN.md` §5.
