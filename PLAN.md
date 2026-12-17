@@ -620,8 +620,11 @@ editor.
 
 **Add task (`+` FAB):** immediately appends an **empty task (`- [ ]`) at the very bottom of
 the list/document**, scrolls to the new row if needed, and opens its inline editor with the
-keyboard. "Add task below" inserts an empty sibling directly after that item's subtree and
-opens its inline editor the same way.
+keyboard. Bottom-row scrolling uses the **absolute scroll target** (`row.bottom + margin −
+viewportHeight`) and **re-runs whenever IME insets arrive/resize the list** so a newly
+added bottom item ends up fully visible above the keyboard instead of being scrolled before
+the keyboard opens and then hidden. "Add task below" inserts an empty sibling directly after
+that item's subtree and opens its inline editor the same way.
 
 **Add heading (`H+` FAB):** tap immediately appends an **empty heading at H1 (highest
 level) at the bottom of the document** with blank-line separation, scrolls to it if needed,
@@ -842,7 +845,8 @@ cancels; keyboard resizes list above IME so bottom rows stay visible and closing
 keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
 finishes inline editing and hides keyboard/cursor first); landscape header ribbon spans
 full width behind side insets; title tap feedback bounded rounded rect spanning full title bounds from left content edge
-(not a partial circle or into notification area); + appends empty task at bottom
+(not a partial circle or into notification area); bottom-appended item scrolled fully into
+view above IME with absolute target + re-scroll on IME resize; + appends empty task at bottom
 of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
 keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
