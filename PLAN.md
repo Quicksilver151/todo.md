@@ -490,9 +490,12 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     Expansion is the exact reverse: the expanded rows after the heading start shifted up as
     the collapsed layout and slide down together, with the descendant rows emerging from
     under the heading's bottom edge while following rows slide down to their expanded
-    positions. The old view height is retained during either animation and resized to the
-    final layout height on finish. **The temporary collapse/restore used while dragging a
-    heading animates too:** grabbing a heading slide-collapses its descendants into the
+    positions. **The view height animates with the content** — shrinking each frame during
+    collapse and growing each frame during expansion to match the moving content's bottom
+    edge — so the clipping region below the heading never collapses to zero height
+    (expansion still animates even when the collapsed heading is the last row and no rows
+    follow its section). **The temporary collapse/restore used while dragging a heading
+    animates too:** grabbing a heading slide-collapses its descendants into the
     heading the same way, and releasing/cancelling the drag animates their expansion back
     out (reverse animation) instead of snapping. Animations are purely visual over the
     already-updated/laid-out rows (file bytes unchanged by animation); a **new touch

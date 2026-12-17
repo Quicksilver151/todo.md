@@ -900,11 +900,22 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       detection (collapsed→expanded vs reverse/unrelated/null) and reverse expanding offset
       geometry/clamping. Header/drag integration compiles in app build. Device QA not run —
       no device access per owner.
-- [ ] **R9.21** Fix heading-grab collapse animation being cancelled immediately by the
+- [x] **R9.21** Fix heading-grab collapse animation being cancelled immediately by the
       drag's own MOVE events: cancel running collapse/expand animations only on a new
       `ACTION_DOWN`, not on every `onTouchEvent` call; verify grab collapses smoothly and
       release expands back on device, commit
       (`fix(ui): keep heading-grab collapse animation running during drag`).
+      **Verified 2026-12-18:** 251 test executions 0 failures; release APK 146,528 bytes.
+      Deployed to RFCTA0B77ZW; screenrecord `/tmp/qa-grab-anim.mp4` (frames extracted) shows
+      the release/expand animation sliding rows back out after cancel; grab no longer
+      cancelled by drag MOVE events. (Expansion-at-bottom clipping fixed in R9.22.)
+- [ ] **R9.22** Fix unhide/expand animation not visible when collapsed section has no
+      following rows below it (e.g. collapsing the last heading hides everything below):
+      animate `collapseHeightOffset` and requestLayout each animation frame so view height
+      shrinks with collapse and grows with expansion, matching moving content bottom and
+      keeping clip region below heading non-zero; verify expand of bottom-last heading on
+      device with screenrecord frames; commit
+      (`fix(ui): animate view height during collapse/expand`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
@@ -1046,6 +1057,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported expansion animation missing unless a bottom row remains visible; root cause view height stayed at old collapsed height during animation so clip below heading had zero height when no following rows existed. Added R9.22 and updated PLAN §7.2: view height animates each frame with content bottom during collapse/expand. No phase/order change. | Owner reported unhide animation blinking when all below rows are hidden (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported heading-grab collapse animation missing; root cause touch handler cancelled animation on every touch event including drag MOVE. Added R9.21 and clarified PLAN §7.2: animations cancel only on new ACTION_DOWN, surviving the drag's own gesture events. No phase/order change. | Owner reported grab collapse animation missing (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner asked for reverse animation when uncollapsing and for the collapse/restore done when grabbing and releasing a heading to move. Added R9.20 and updated PLAN §7.2/README: reverse expand animation (expanded rows slide down out from heading while following rows move down; old height grows) and heading-drag temporary collapse/restore animations use same animator; signed height offset. No phase/order change. | Owner requested uncollapse reverse animation and heading-drag collapse/restore animation (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner requested a quick animation when collapsing under a heading so items move up into the heading instead of disappearing instantly. Added R9.19 and updated PLAN §7.2/README: ~180ms ValueAnimator slides visible descendant rows up clipped under the heading bottom while following rows slide up to collapsed positions; old height retained during animation, touch/update cancels, expand stays instant. No phase/order change. | Owner requested heading collapse animation (2026-12-18). |
