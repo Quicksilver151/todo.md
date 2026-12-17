@@ -83,6 +83,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Main accent color picker: 14 swatches from the active theme's accent palette, plus reset to
   the theme default. The accent drives the title, top-bar icons, H+ button, dialog buttons,
   highlights, and widget refresh icon.
+- App icon picker: six built-in launcher icon variants — the default old-app `todo.md`
+  mark (lavender M with green check on a dark tile) plus check, star, question,
+  in-progress and important tiles. Switch from Settings; the choice persists and leaves
+  document data untouched.
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 

@@ -209,6 +209,16 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
   or file.
 - API 26 minimum; target/compile SDK 36.
 
+**Launcher icon variants**
+- Built-in variants live in an icon catalog; `default` is the old app's `todo.md` M-check
+  mark (`art/icons/todo-md-default.svg`). Never hardcode launcher icon choices outside the
+  catalog.
+- Manifest uses one exported `<activity-alias>` per variant targeting `MainActivity`; only
+  one alias is enabled at a time. When switching, enable the chosen alias first, then
+  disable the others; reconcile aliases with the `app_icon_id` pref on app start. Changing
+  icons never touches document data, other prefs, or the widget. Launcher refresh timing is
+  the launcher's business — tell the user it may take a moment.
+
 **Budgets**
 - Release APK ≤ 500 KB (stretch 350 KB), cold start ≤ 200 ms, typical file parse < 5 ms,
   zero background work when the app is closed. Anything that threatens these needs a

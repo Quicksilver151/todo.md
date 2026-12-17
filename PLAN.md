@@ -43,6 +43,9 @@ Reference UI (from the user's earlier Flutter app screenshots, to be reproduced 
   via the system picker; gear button opens Settings.
 - Settings: switch between popular themes (Catppuccin family, Nord, Gruvbox, …) and pick one
   main accent color. Default: **Catppuccin Mocha with lavender accent**.
+- App icon: the app ships multiple switchable launcher icon variants, changeable from
+  Settings. The default is the old app's `todo.md` M-and-check mark, saved as vector source
+  at `art/icons/todo-md-default.svg`.
 
 ---
 
@@ -61,6 +64,7 @@ Reference UI (from the user's earlier Flutter app screenshots, to be reproduced 
 | Build | Gradle Kotlin DSL + wrapper, AGP 8.x, Kotlin 2.x, R8 full mode, resource shrinking | Standard, reproducible |
 | Dev environment | **Nix flake devShell** (nixpkgs `androidenv` SDK, JDK 21, Gradle) | Fully pinned Android SDK/Java toolchain, no Android Studio required |
 | Theming | Built-in palette tables + `ThemeManager` (framework-free data, applied at draw time); default Catppuccin Mocha with lavender accent; settings button + screen | Live theme/accent switching with zero resource overhead; every surface (app, dialogs, widget) reads the same roles |
+| Launcher icons | One exported `<activity-alias>` per built-in icon variant (own adaptive vector icon + label, targeting `MainActivity`) + `AppIconManager` (PackageManager alias switching + `app_icon_id` pref) | Multiple switchable launcher icons with near-zero size cost; no extra activities, no data/widget impact, default is the old app's todo.md mark |
 | Tests | JUnit 4 JVM tests in `:core`; manual QA checklist for app/widget/SAF | The risky logic is pure text transformation; test it exhaustively off-device |
 
 Rejected alternatives:
@@ -83,6 +87,8 @@ todo-md/
 ├── ROADMAP.md                  # phased, checkbox-driven integration process (see §11)
 ├── AGENTS.md                   # agent workflow, testing rules, commit format
 ├── README.md                   # user-facing overview, features, build instructions
+├── art/
+│   └── icons/                  # launcher icon vector sources: todo-md-default.svg (+ alternates in Phase 5)
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -101,6 +107,7 @@ todo-md/
         ├── kotlin/dev/todomd/app/…
         └── res/
             ├── drawable/       # ~22 state icons + heading/bullet/chevron/refresh/file icons
+            ├── mipmap-anydpi-v26/ # adaptive launcher icon XML per icon variant (Phase 5)
             ├── layout/         # widget layouts, empty-state (no app row layouts needed)
             ├── values/         # colors.xml (Mocha), themes.xml, strings.xml, dimens.xml
             └── xml/            # todo_widget_info.xml (appwidget-provider)
@@ -493,8 +500,57 @@ default accent role used when the user has never picked one.
 **Settings screen layout:** top bar with back arrow + "Settings"; section "Theme" (list of
 theme cards, each showing a mini preview: base strip, pink heading sample, green check,
 text sample, name, selected indicator); section "Accent color" (swatch grid + reset);
-section "About" (app name `todo.md`, version, note that files sync externally). Changes are
-saved on tap.
+section "App icon" (preview grid of launcher icon variants, see 7.7); section "About" (app
+name `todo.md`, version, note that files sync externally). Changes are saved on tap.
+
+### 7.7 App icon variants & switching
+
+The app ships multiple built-in launcher icon variants and lets the user switch between
+them from Settings. The **default** variant is the old app's `todo.md` mark: a rounded
+Catppuccin Mocha mantle tile containing lavender M stems/wedge and a green check. Its vector
+source is saved at `art/icons/todo-md-default.svg` (108×108 viewBox: mantle `#181825`, lavender
+`#b4befe`, green `#a6e3a1`).
+
+**Starter built-in set** (data-driven catalog; ids are stable and persisted):
+
+| Id | Name | Artwork |
+|---|---|---|
+| `default` | **todo.md** (default) | Old app mark: lavender M stems + green check on the mantle tile (`art/icons/todo-md-default.svg`) |
+| `check` | Check | Mocha tile with the green check-circle (markview `x`) |
+| `star` | Star | Mocha tile with the yellow star (markview `*`) |
+| `question` | Question | Mocha tile with the yellow question mark (markview `?`) |
+| `in-progress` | In progress | Mocha tile with the yellow pending/timelapse ring (markview `/`) |
+| `important` | Important | Mocha tile with the peach exclamation mark (markview `!`) |
+
+Adding a variant later means one SVG in `art/icons/`, one adaptive-icon resource set, and
+one catalog/alias entry; the Settings picker is generated from the catalog.
+
+**Assets:** each variant has a source SVG at `art/icons/<id>.svg` on the same 108×108 grid
+using Catppuccin Mocha roles (mantle tile + accent glyph). Android gets an adaptive icon:
+vector foreground drawable + solid background color role, declared as
+`res/mipmap-anydpi-v26/ic_launcher_<id>.xml` (with round icon and legacy fallback for API
+26). Vectors only — no PNG mipmaps; each variant costs only ~1–2 KB of XML.
+
+**Launcher switching (Android):** `MainActivity` has no launcher intent-filter. Instead the
+manifest declares one exported `<activity-alias>` per variant, targeting `.MainActivity`,
+each with its own `android:icon`, `android:roundIcon`, `android:label`, and a
+`MAIN`/`LAUNCHER` intent-filter. Only the selected alias is enabled; the `default` alias is
+enabled out of the box and every other alias carries `android:enabled="false"`.
+
+- **Persistence:** `SharedPreferences` key `app_icon_id`, default `"default"`; unknown or
+  missing ids fall back to `"default"` in UI and on reconcile.
+- **`AppIconManager`:** switching enables the chosen alias first and then disables all other
+  aliases with `PackageManager.setComponentEnabledSetting` (never leave zero launcher
+  entrypoints). On app start it reconciles PackageManager state with the stored id, so an
+  interrupted switch self-heals. Android may restart the task when components change; the
+  app finishes/relaunches cleanly.
+- **Expected UX:** the launcher controls when the new icon appears (may take a moment);
+  Settings shows a short note. Changing the icon never touches document data, other prefs,
+  or the widget.
+- **Settings UI:** an "App icon" section with a preview grid/list of every variant (icon
+  preview + name, current one ringed/checked; default labeled `todo.md`); tapping applies
+  immediately and persists. Pure catalog/fallback/reconcile-decision logic is unit-tested;
+  actual `PackageManager` calls and launcher refresh behavior are covered by device QA.
 
 ---
 
@@ -540,6 +596,7 @@ saved on tap.
 | Continuous work while idle | Poll metadata 1×/s only while resumed; 0 in background | No services, no alarms, no observers beyond widget updates |
 | Widget update work | < 50 ms, one file read | Small RemoteViews tree, capped at 8 rows |
 | Memory | No bitmaps; vectors only; layouts for visible doc rows | Avoid duplicate document copies except undo stack (bounded) |
+| App icon variants | ~1–2 KB vector XML per variant; no PNG mipmaps | Adaptive icon XML + vector foregrounds sharing Mocha roles |
 
 ---
 
@@ -564,7 +621,7 @@ saved on tap.
   valid `#rrggbb` colors; its default accent role exists; Catppuccin Mocha defaults equal the
   documented hex values; role keys are identical across themes so accent choices carry over.
 
-### Manual QA checklist (run in ROADMAP Phase 10)
+### Manual QA checklist (run in ROADMAP Phase 11)
 
 SAF pick + persist across reboot; recent-files history: open several files, switch between
 them via history, forget an entry, revoked permission handling; Syncthing edit while app open
@@ -573,8 +630,10 @@ file deleted; rotation; large file scrolling; view ↔ edit mode toggle; drag-ha
 (including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the
-first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; airplane
-mode (everything works); system bars themed.
+first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; app icon:
+switch each variant from Settings, verify the default matches `art/icons/todo-md-default.svg`,
+launcher updates after refresh, choice survives restart/reboot, no duplicate launcher entries,
+document untouched; airplane mode (everything works); system bars themed.
 
 ---
 
@@ -609,6 +668,7 @@ never push.
 | Drag-reorder / swipe gestures fighting `ScrollView` | Handle-only drag start with `requestDisallowInterceptTouchEvent`; explicit slop thresholds; snap-back on invalid drop; gesture state machine in a pure-Kotlin helper unit-tested where possible |
 | Light or low-contrast themes hurting readability | Role-based palettes with per-theme verified text/base pairs; manual QA on Latte / Gruvbox Light / Solarized Light; checkboxes keep accent-role colors that contrast base |
 | Theme state getting out of sync between app, settings, dialogs and widget | Single `ThemeManager`/prefs source read at draw time; widget refresh broadcast after every theme/accent change |
+| Launcher icon switching lag / interrupted alias switch / launcher cache | Enable new alias before disabling old ones; reconcile aliases with `app_icon_id` on startup; finish/relaunch cleanly; manual QA across launches/reboot; Settings note that launcher refresh may take a moment |
 | Gradle/AGP on NixOS (aapt2 binary) | SDK/build-tools come from nixpkgs `androidenv`; if AGP fetches its own aapt2, pin `android.aapt2FromMavenOverride` or set `android.builder.sdkDownload=false` in the devShell |
 | Kotlin stdlib bloating APK | R8 full mode, release minify + shrinkResources; check APK with `unzip -l` |
 
