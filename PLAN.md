@@ -595,8 +595,13 @@ painted text while editing, and opens the keyboard with the cursor at the end. I
 losing focus commits the raw inline Markdown (line breaks sanitized to spaces) through
 `setItemText`/`editHeading` with conflict safety; Back cancels without writing. **When the
 on-screen keyboard is closed while inline editing, the editor commits/finishes and its
-cursor disappears** (no lingering focused cursor after IME hides). Empty new items open
-straight into this inline editor.
+cursor disappears** (no lingering focused cursor after IME hides). **Any other interaction
+— touching elsewhere/another row (the first outside touch only finishes the editor and is
+consumed), scrolling, dragging/reordering, swiping, collapsing/expanding headings, opening
+menus/dialogs/pickers, FABs, or top-bar/file/settings controls — finishes the inline editor,
+removes its cursor and hides the keyboard before the interaction proceeds**, preventing
+cursor/keyboard overlap with other gestures. Empty new items open straight into this inline
+editor.
 
 **Add task (`+` FAB):** immediately inserts an **empty task (`- [ ]`) at the end of the
 current section's list** (the section of the last row the user interacted with, else the
@@ -818,7 +823,8 @@ state and dismisses, outside/Back cancels without writing); tap heading collapse
 heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle; inline
 text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
 cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
-keyboard removes the editor cursor); + adds empty task
+keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
+finishes inline editing and hides keyboard/cursor first); + adds empty task
 at current section list end and opens inline keyboard; H+
 adds empty H1 heading and opens inline keyboard; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading

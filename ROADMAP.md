@@ -700,7 +700,10 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       commits via `setItemText`/`editHeading`, Back cancels. Window uses `adjustResize` +
       live **IME inset bottom padding on the content area so the list shrinks above the
       keyboard** (bottom rows never covered); closing the keyboard commits/finishes the
-      inline editor and removes its cursor. Checkbox tap toggles; heading
+      inline editor and removes its cursor; **any other interaction (outside touch—first
+      touch consumed—scroll, drag/reorder, swipe, heading collapse, menus/pickers, FABs,
+      top-bar controls) finishes inline editing and hides cursor+keyboard first** to avoid
+      overlap bugs. Checkbox tap toggles; heading
       chevron tap collapses; holding a task row opens the state picker; **holding a heading
       opens the dark compact bottom-sheet vertical H1–H6 level picker** (like variant sheet;
       `#` prefixes + colored heading previews; tap applies `editHeading(level)`). Context
@@ -720,7 +723,8 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       red+trash swipe reveal, correct Deleted/Moved Undo labels, touch-cancel during scroll
       never opening the variant picker/menus, inline editing/keyboard, H1 + empty adds,
       heading level bottom sheet, heading-drag same-level collapse and cascading delete
-      confirm counting nested tasks, keyboard resizing and cursor removed on keyboard close); commit (`feat(ui): …`).
+      confirm counting nested tasks, keyboard resizing, cursor/keyboard removed on keyboard
+      close and on any other interaction without overlap); commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -829,6 +833,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — inline editor cursor/keyboard lingered and overlapped when moving items, collapsing headings, or other actions. Documented that closing keyboard or any other interaction (outside touch—first consumed—scroll, drag/reorder, swipe, heading collapse, menus/pickers, FABs, top-bar/file controls) finishes inline editing and hides cursor+keyboard before proceeding. Updated PLAN §7.2/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported inline editor cursor/keyboard overlap (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug reports during Phase 9 — (1) no confirm popup when deleting cascading headings because task count used only the flat section before the next heading; heading delete/section count now covers the entire cascading section including nested subheading tasks and confirms whenever count > 0; (2) cursor lingered in the inline editor after closing the keyboard; closing keyboard now finishes/commits the inline edit and removes the cursor. Updated PLAN §7.2/§7.4/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported missing cascade delete confirm and lingering cursor (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — on-screen keyboard covered bottom list items during inline editing. Documented window `ADJUST_RESIZE` + live IME inset bottom padding on the content area so ScrollView/FABs shrink above keyboard in PLAN §7.2/§10, README and R9.4/R9.6 QA; no phase/order change. | Owner requested keyboard resizing (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner design changes during Phase 9 — replace text-edit popups with in-place inline text editing; **+** immediately adds an empty task to current section list end, scrolls to it and opens keyboard; **H+** adds an empty H1 (highest level) heading inline with keyboard; holding a heading opens a bottom-sheet vertical H1–H6 level picker like variants; grabbing a heading handle collapses all headings of that level so cascading heading sections move properly; heading deletion/move cascades through nested subheadings until next same/higher-level heading. Updated PLAN §5/§7.2–§7.5/§10, README, Phase 9 R9.2/R9.4/R9.5/R9.6 and change log; re-read phases — no phase/order change. | Owner requested inline editing, inline add, heading level sheet, heading drag collapse and cascading delete (2026-12-17). |
