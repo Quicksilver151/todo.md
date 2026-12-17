@@ -323,7 +323,7 @@ new `SourceFile` plus the minimal line/char diff. The app then writes `render()`
 | `setItemText(taskId, text)` | Replace only the text portion of that line (after `[s] `), keeping marker/indent/state/trailing hashes/spaces |
 | `addTask(anchor, text, state = space)` | Insert one new line after anchor's subtree (or at end of section/document), copying the anchor's indentation and marker style, or `- ` at top level |
 | `addHeading(section, level, title, collapsed = false)` | Insert `#… Title` line after the section's content (or before the section it should precede) with surrounding blank-line convention |
-| `deleteBlock(blockId)` | Remove the block's whole line range (children included); no-op on protected constructs |
+| `deleteBlock(blockId)` | Remove the block's whole line range (children included; heading deletion cascades through nested subheadings/content until the next heading of same or higher level); no-op on protected constructs |
 | `moveUp/moveDown(taskId)` | Swap the task's whole line range with the previous/next sibling subtree; bytes inside both subtrees unchanged (blank-line separators kept attached to the right blocks) |
 | `indent(taskId)` / `outdent(taskId)` | Shift every line of the subtree by one indent step (2 spaces; or matching sibling's unit); outdent stops at column 0 and respects list validity rules |
 | `setCollapsed(headingId, bool)` | Insert or remove only the `>` + one space directly after `#{n} ` in the heading line |
@@ -481,13 +481,24 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   - No drag handles, no FABs, no inline text editing.
 - **Edit mode** (pencil):
   - Adds `≡` drag handle at the right edge of every task, bullet, and heading row (subtext0
-    color); swipe-left on a row deletes it; tap checkbox toggles; tap task text opens the
-    Edit text dialog; holding a task row still opens the bottom-sheet state picker; edit-mode
-    context menus open by holding the drag handle (or heading row).
+    color); swipe-left on a row deletes it; tap checkbox toggles; **tap task/bullet text or a
+    heading title edits it in place with an inline styled `EditText` overlay (no popup
+    dialog)**; tapping a heading chevron toggles collapse; holding a task row opens the
+    state picker; **holding a heading opens the heading-level bottom sheet**; holding a drag
+    handle opens its context menu (heading handle menu: rename inline, change level, add
+    below/after, move section, expand/collapse, delete).
+  - Inline text editing: the overlay sits exactly over the row's text area (same color/
+    size/bold styling and wrapping where practical), commits on IME Done or focus loss via
+    the conflict-safe edit engine, cancels on Back, and keeps the checkbox/chevron and
+    handle visible/operable.
   - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
-    view mode): **H+** (main accent; Mocha default lavender `#b4befe`, crust-colored glyph)
-    → add heading; **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
-    accent; crust-colored glyph) → add task.
+    view mode): **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
+    accent; crust-colored glyph) immediately inserts an **empty task at the end of the
+    current section's list**, scrolls/navigates to it if needed and opens the inline editor
+    with the keyboard; **H+** (main accent; Mocha default lavender `#b4befe`, crust-colored
+    glyph) immediately inserts an **empty heading at default level H1 (the highest level)**
+    after the current section with blank-line separation, navigates to it and opens the
+    inline editor with the keyboard. No add-task/add-heading popup dialogs.
 - Accessibility baseline: row content descriptions, checkbox click action names; deeper
   TalkBack virtual-node support is a stretch goal (not required for v1).
 
@@ -502,6 +513,12 @@ subtree (children + continuation lines) is moved as one block to the drop positi
 adopted from the new siblings (or nests under the preceding task), and the edit is written.
 Reordering never crosses a heading boundary (a heading may move among its siblings as a
 whole section). Invalid drops (into own subtree, outside the list) cancel with a snap-back.
+**Grabbing a heading's drag handle temporarily collapses all headings of that level**
+(their nested content is hidden, including the dragged section) so same-level heading
+sections compactly move as whole cascading sections; on drop the heading section is
+reordered before/after a same-level sibling and normal expand/collapse presentation is
+restored. Moving/deleting a heading section cascades through nested subheadings/content
+until the next heading of the same or higher level.
 
 **Swipe to delete** (edit mode only): dragging a row left past ~35% of the view width (or
 96dp) with a quick release deletes that block. A live translation/alpha fade follows the
@@ -515,13 +532,23 @@ the next edit) and restores the exact original bytes.
 ### 7.4 Menus & dialogs
 
 **Edit-mode task menu (hold `≡` handle):** `AlertDialog` with items (title = task text
-preview): Set state… · Edit text · Add task below · Add heading below · Move up · Move down ·
-Indent · Outdent · Delete. (View-mode hold on a task opens the state bottom sheet; heading /
-bullet hold opens their menus.)
+preview): Set state… · Edit text (starts inline editing) · Add task below · Add heading
+below · Move up · Move down · Indent · Outdent · Delete. (View-mode hold on a task opens
+the state bottom sheet; bullet handle hold opens the bullet menu: Edit text, Add task
+below, Move up/down, Indent/Outdent, Delete.)
 
-**Heading hold menu:** Rename heading · Change level (H1–H6) · Add task below heading ·
-Add heading after · Move section up/down · Expand/Collapse · Delete section (confirm when it
-contains tasks).
+**Heading level picker (hold a heading row/title/chevron):** a framework bottom-sheet
+`Dialog` matching the variant sheet (transparent window, `Gravity.BOTTOM`, slide
+animations, dark compact `MANTLE` sheet with 16dp top radius, 40×4dp `SURFACE2` handle,
+≤50% screen height, bottom nav-inset padding) containing just a **vertical list of H1–H6
+headings**: each row shows `#` repeated by level (`OVERLAY0`) and a `"H<level> Heading"`
+preview in that level's heading accent color/bold type scale, with the current level
+highlighted (`SURFACE1` + accent stroke or accent text). Tapping a row applies
+`editHeading(level)` and dismisses; outside/Back cancels.
+
+**Heading handle menu (hold `≡` on a heading):** Rename heading (starts inline editing) ·
+Change level… (opens the heading level picker) · Add task below heading · Add heading after
+· Move section up/down · Expand/Collapse · Delete section (confirm when it contains tasks).
 
 **Set state picker (bottom sheet, not centered dialog):** opened by holding a task row.
 Implemented as a framework `Dialog` with a transparent window, `Gravity.BOTTOM`, full width,
@@ -559,16 +586,25 @@ CHECKED, no tile is marked selected. Tapping a tile applies that state and dismi
 sheet; tapping outside or Back cancels; external reload/pause dismisses it. Holding does not
 write until a variant is chosen.
 
-**Edit text dialog:** multiline `EditText` prefilled with raw inline Markdown, surface0 field,
-buttons Cancel / Save.
+**In-place text editing:** no text-edit popup dialogs. Tapping task/bullet text or a
+heading title in edit mode mounts a styled `EditText` exactly over that row's text (same
+color/size/bold, transparent background, no border, text cursor accent), hides the row's
+painted text while editing, and opens the keyboard with the cursor at the end. IME Done or
+losing focus commits the raw inline Markdown (line breaks sanitized to spaces) through
+`setItemText`/`editHeading` with conflict safety; Back cancels without writing. Empty new
+items open straight into this inline editor.
 
-**Add task (`+` FAB):** opens edit dialog with empty text, inserts at the end of the
-*current section* (the section of the last row the user tapped, else the last section, else
-end of document). "Add task below" always inserts after that item's subtree as its next
-sibling.
+**Add task (`+` FAB):** immediately inserts an **empty task (`- [ ]`) at the end of the
+current section's list** (the section of the last row the user interacted with, else the
+last section, else document end), scrolls to the new row if needed, and opens its inline
+editor with the keyboard. "Add task below" inserts an empty sibling directly after that
+item's subtree and opens its inline editor the same way.
 
-**Add heading (`H+` FAB):** choose level H1–H6 (row of six buttons) + title dialog; inserts
-after the end of the current section (or at document end) with blank-line separation.
+**Add heading (`H+` FAB):** immediately inserts an **empty heading at H1 (highest level)**
+after the end of the current section (or document end) with blank-line separation, scrolls
+to it if needed, and opens its inline editor with the keyboard. "Add heading after / below"
+do the same with H1 default next to the chosen section/task; level can be changed afterward
+from the heading handle menu or by holding the heading to open the level picker.
 
 **Delete:** from menu removes the whole subtree (confirmation states how many tasks are
 included); swipe-delete uses the Undo pill instead.
@@ -771,10 +807,16 @@ rows 2–3 right block positive/negative pairs with the positive on the right, r
 miscellaneous with regular bookmark left of check-bookmark at bottom right; 44dp tiles with
 only the single symbol letter below, no descriptions; sheet `MANTLE`/tiles `SURFACE0`,
 selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; tap sets
-state and dismisses, outside/Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
-(including nested subtrees and auto-scroll; "Moved · Undo" pill) and swipe-left delete
-with revealed red backing + trash icon ("Deleted · Undo" pill); holding during scroll never
-opens the variant picker; H+ / + FABs;
+state and dismisses, outside/Back cancels without writing); tap heading collapses; hold
+heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle; inline
+text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
+cancels); + adds empty task at current section list end and opens inline keyboard; H+
+adds empty H1 heading and opens inline keyboard; drag-handle reorder
+(including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
+collapses all headings of that level so cascading heading sections move properly); heading
+deletion cascades through nested subheadings; swipe-left delete with revealed red backing
++ trash icon ("Deleted · Undo" pill); holding during scroll never opens the variant
+picker; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the
 first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; app icon:

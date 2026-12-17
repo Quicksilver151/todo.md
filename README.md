@@ -86,16 +86,23 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   descriptions; tap a heading to expand/collapse it; hold heading/bullet rows for their
   context menu.
 - **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
-  toggle, tap task text to edit, hold handle for the task menu, and floating **H+** (add
-  heading) and **+** (add task) buttons.
+  toggle, in-place text editing (tap task/bullet text or a heading title — no popup dialog),
+  hold a heading for the vertical H1–H6 level picker, hold a handle for its context menu,
+  and floating **H+** and **+** buttons. **+** adds an empty task at the end of the section
+  list and immediately opens the inline editor/keyboard; **H+** adds an empty H1 heading
+  (the highest level) and immediately opens the inline editor/keyboard.
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
-  edge auto-scroll; indentation follows the new siblings.
+  edge auto-scroll; indentation follows the new siblings. Grabbing a heading handle
+  temporarily collapses all headings of that level so cascading heading sections move
+  cleanly; heading moves/deletes cascade through nested subheadings.
 - Swipe-left to delete a block or subtree: a red backing with a trash icon is revealed
   behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
   original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for
   confirmation when children are involved.
-- Context menus for tasks and headings: set state, edit text, add task/heading below, change
-  heading level, move up/down, indent/outdent, expand/collapse, delete.
+- Context menus for tasks/bullets/headings (hold the handle): set state, edit text (inline),
+  add task/heading below, change heading level, move up/down, indent/outdent,
+  expand/collapse, delete. Holding a heading itself opens a compact bottom-sheet vertical
+  list of H1–H6 heading styles; tapping one applies that level.
 - Tapping the checkbox preserves whether the file used `x` or `X`; checking a fresh task
   follows the document's dominant casing (default `x`).
 

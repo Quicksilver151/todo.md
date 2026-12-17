@@ -681,9 +681,12 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       draw `≡` handle at right of task/bullet/heading rows and show **H+** / **+** FABs
       (56dp rounded squares, accent colors, bottom-right); hide in view mode.
 - [ ] **R9.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
-      target resolution by y + x/indent hint, valid drop, section boundary rule, invalid
-      snap-back) + DocumentView integration: row translation, 2dp drop indicator, edge
-      auto-scroll, `requestDisallowInterceptTouchEvent`, write subtree move/reorder on drop.
+      target resolution by y + x/indent hint, heading drop before/after sibling level, valid
+      drop, section boundary rule, invalid snap-back) + DocumentView integration: row
+      translation, 2dp drop indicator, edge auto-scroll, `requestDisallowInterceptTouchEvent`,
+      write subtree move/reorder on drop; **grabbing a heading handle temporarily collapses
+      all headings of that level (nested content hidden) so same-level heading sections move
+      as cascading sections, restoring presentation after drop**.
 - [ ] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
       subtree delete through edit engine; **while swiping reveal a red (`RED`) backing with a
@@ -691,19 +694,29 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       red+trash show in the uncovered right strip); Undo pill (bottom-left, ~5 s) restoring
       exact bytes through precondition check with **label by action: "Deleted · Undo" for
       deletions and "Moved · Undo" for drag-reorder/menu moves**.
-- [ ] **R9.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
-      by tapping task text in edit mode (checkbox tap toggles; holding task row opens the
-      bottom-sheet state picker); edit-mode context menus opened by holding the `≡` drag
-      handle (tasks/bullets) or heading row, with all operations from `PLAN.md` §7.4 (set
-      state, edit text, add task/heading below, move, indent/outdent, change level,
-      expand/collapse, delete with child-count confirmation).
-- [ ] **R9.5** FAB actions: **+** opens add-task dialog and inserts at end of current section
-      (track last-interacted section; fallback last section/end); **H+** opens level picker
-      H1–H6 + title dialog and inserts at end of current section with blank-line separation.
-- [ ] **R9.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
-      swipe threshold decisions); manual gesture QA checklist (including red+trash swipe
-      reveal, correct Deleted/Moved Undo labels, and touch-cancel during scroll never
-      opening the variant picker/menus); commit (`feat(ui): …`).
+- [ ] **R9.4** **In-place text editing** (no popups): tapping task/bullet text or a heading
+      title mounts a styled transparent `EditText` over that row's text (same color/size/
+      bold, painted text hidden while editing) and opens the keyboard; IME Done/focus loss
+      commits via `setItemText`/`editHeading`, Back cancels. Checkbox tap toggles; heading
+      chevron tap collapses; holding a task row opens the state picker; **holding a heading
+      opens the dark compact bottom-sheet vertical H1–H6 level picker** (like variant sheet;
+      `#` prefixes + colored heading previews; tap applies `editHeading(level)`). Context
+      menus opened by holding `≡` handle (tasks/bullets) or heading handle (heading ops:
+      rename inline, change level, add task below, add heading after, move section, expand/
+      collapse, delete with child-count confirmation); heading deletes/moves cascade through
+      nested subheadings until next same/higher-level heading.
+- [ ] **R9.5** FAB actions: **+** immediately inserts an empty task at end of current
+      section's list (track last-interacted section; fallback last section/end), scrolls to
+      it and opens the inline editor with keyboard; **H+** immediately inserts an empty H1
+      (highest level) heading after current section with blank-line separation, scrolls to
+      it and opens the inline editor with keyboard. No add dialogs.
+- [ ] **R9.6** Unit tests for gesture helpers (drop target resolution incl. heading drops,
+      reorder mapping, swipe threshold decisions), core heading cascade delete/move/reorder
+      tests, and DocumentRows forced-collapse tests; manual gesture QA checklist (including
+      red+trash swipe reveal, correct Deleted/Moved Undo labels, touch-cancel during scroll
+      never opening the variant picker/menus, inline editing/keyboard, H1 + empty adds,
+      heading level bottom sheet, heading-drag same-level collapse and cascading delete);
+      commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -812,6 +825,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner design changes during Phase 9 — replace text-edit popups with in-place inline text editing; **+** immediately adds an empty task to current section list end, scrolls to it and opens keyboard; **H+** adds an empty H1 (highest level) heading inline with keyboard; holding a heading opens a bottom-sheet vertical H1–H6 level picker like variants; grabbing a heading handle collapses all headings of that level so cascading heading sections move properly; heading deletion/move cascades through nested subheadings until next same/higher-level heading. Updated PLAN §5/§7.2–§7.5/§10, README, Phase 9 R9.2/R9.4/R9.5/R9.6 and change log; re-read phases — no phase/order change. | Owner requested inline editing, inline add, heading level sheet, heading drag collapse and cascading delete (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — holding while scrolling opened the variant picker because the child view did not forward ScrollView's touch-cancel to its gesture detector. Documented in PLAN §7.2/§10 and R9.6 QA that scroll/touch cancellation cancels pending long-press (never opens picker/menus); no phase/order change. | Owner reported long-press firing during scroll (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner feedback during Phase 9 — move/reorder Undo pill wrongly said "Deleted"; make labels action-specific ("Deleted · Undo" for deletions, "Moved · Undo" for reorder/menus) and show a red `RED` backing with a `CRUST` trash/delete icon behind a row while swiping left. Updated R9.3/R9.6, PLAN §7.3/§7.5/§10 and README; re-read Phase 9/12 — no phase/order change. | Owner requested correct move Undo label and swipe red+trash reveal (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested recoloring the `!` Important state to orange — map `IMPORTANT` from `AccentRole.RED` to `AccentRole.PEACH` (`#fab387` in Mocha) and recolor the alternate launcher `important` glyph to match. Queued R8.25–R8.26, updated Phase 8 exit criteria and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §4.4 and §7.7. | Owner requested orange `!` color (2026-12-17). |
