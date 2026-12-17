@@ -22,9 +22,10 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–3 (project skeleton, core parser, surgical edit
-engine) are complete. Next up: Phase 4 (themes, palettes, and icons). Work proceeds top-down
-through this roadmap; tick items only after their checks pass.
+**Implementation gate: OPEN.** Phases 1–4 (project skeleton, core parser, surgical edit
+engine, themes/palettes/icons) are complete. Next up: Phase 5 (app shell, file access,
+recent-files history). Work proceeds top-down through this roadmap; tick items only after
+their checks pass.
 
 ---
 
@@ -163,30 +164,34 @@ its declared touched ranges; conflict API documented in code and matching `PLAN.
 
 ---
 
-## Phase 4 — Themes, palettes, and markview icons
+## Phase 4 — Themes, palettes, and markview icons (complete)
 
 Goal: role-based palettes and the full icon set so every surface can be drawn from theme
 data. See `PLAN.md` §2, §4.4, §4.5, §7.6.
 
-- [ ] **R4.1** Theme model in `:core` (pure data): 15 base roles (`base`, `mantle`, `crust`,
+- [x] **R4.1** Theme model in `:core` (pure data): 12 base roles (`base`, `mantle`, `crust`,
       `surface0/1/2`, `overlay0/1/2`, `subtext0/1`, `text`), 14 accent roles (rosewater,
       flamingo, pink, mauve, red, maroon, peach, yellow, green, teal, sky, sapphire, blue,
       lavender), metadata (id, display name, light flag, default accent role).
-- [ ] **R4.2** Palette catalog: Catppuccin Mocha (default, default accent lavender),
+- [x] **R4.2** Palette catalog: Catppuccin Mocha (default, default accent lavender),
       Macchiato, Frappé, Latte; Nord; Gruvbox Dark, Gruvbox Light; Dracula; Tokyo Night; One
       Dark; Rosé Pine; Solarized Dark; Solarized Light.
-- [ ] **R4.3** Theme tests: all roles defined as valid `#rrggbb`; role keys identical across
+- [x] **R4.3** Theme tests: all roles defined as valid `#rrggbb`; role keys identical across
       themes; default accent exists; Mocha hex values equal the documented defaults;
       accent-role carry-over behavior.
-- [ ] **R4.4** Vector drawables: 22 checkbox state icons (unchecked, checked, `/`, `>`, `<`,
+- [x] **R4.4** Vector drawables: 22 checkbox state icons (unchecked, checked, `/`, `>`, `<`,
       `-`, `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`),
       heading level icons H1–H6, bullet variants + ordered marker, expand/collapse chevrons,
       history, eye, pencil, folder, gear, refresh, back arrow, drag handle, add/check/close/
       delete glyphs, proper launcher icon.
-- [ ] **R4.5** State → icon drawable + color-role map in `:app`; heading color roles (H1
+- [x] **R4.5** State → icon drawable + color-role map in `:app`; heading color roles (H1
       pink … H6 mauve) and size scale; marker styles; verified no hardcoded Mocha hex in
       drawing code.
-- [ ] **R4.6** Commit palettes/icons (`feat(theme): …`).
+- [x] **R4.6** Commit palettes/icons (`feat(theme): …`).
+
+**Verification 2026-12-17:** theme tests (8) + app StateStylesTest (7 tests, run in debug and release
+variants) green; full `./gradlew test assembleDebug` green — 132 test executions, 0 failures.
+No hardcoded palette hex remains in app Kotlin/drawing code (roles resolved via ThemeColors).
 
 **Exit criteria:** theme tests green; every state has an icon and color role; icons are
 vectors only (no PNGs/bitmaps).
@@ -364,4 +369,5 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | Corrected Phase 4 R4.1 base-role count from 15 to 12 (the 12 roles listed and defined in `PLAN.md` §4.5/§7.6); no phase/order/scope change. | Typo fix found while implementing Phase 4. |
 | 2026-12-17 | Initial roadmap created from the draft commit/milestone sections of `PLAN.md`; `PLAN.md` trimmed to spec-only with a pointer here. Phases 0–10 established (incl. themes/settings phase, reference-UI gestures, whole-roadmap refactor rules). | Owner asked for plan-first workflow, `PLAN.md` as full spec, and a checklist roadmap as the integration process; process details moved to `AGENTS.md`. |
