@@ -22,11 +22,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–7 (project skeleton, core parser, surgical edit
-engine, themes/palettes/icons, device testing & deploy tooling, app icon variants &
-launcher switching, app shell/file access/recent history) are complete. Next up: Phase 8
-(document view and view mode). Work proceeds top-down through this roadmap; tick items only
-after their checks pass.
+**Implementation gate: OPEN.** Phases 1–6 are complete; the Phase 7 app shell shipped but
+is reopened for a design follow-up (`R7.8`–`R7.10`: top-left title as the file switcher,
+removal of the clock/history icon, top-left anchored quick-switch popup with file name +
+full path rows). Next full phase after that: Phase 8 (document view and view mode). Work
+proceeds top-down through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -291,22 +291,24 @@ completed in Phase 10 (`R10.6`–`R10.7`).
 
 ---
 
-## Phase 7 — App shell, file access, and recent-files history (complete)
+## Phase 7 — App shell, file access, and recent-files history (reopened: file-switcher redesign)
 
 Goal: open, persist, reload, write, and switch files safely, wrapped in the reference top
 bar. See `PLAN.md` §6, §7.1.
 
 - [x] **R7.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
       bar, navigation bar; `MainActivity` skeleton with themed root.
-- [x] **R7.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
-      (eye/pencil, persisted default view), folder, gear buttons; empty state with "Open a
-      Markdown file".
+- [x] **R7.2** Top bar: clickable file-switcher title (open file's display name, or
+      `select file` when none is open; no clock/history icon), mode toggle (eye/pencil,
+      persisted default view), folder, gear buttons; empty state with "Open a Markdown
+      file". (Title behavior and popup refined in R7.8–R7.9.)
 - [x] **R7.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
       fallback), `takePersistableUriPermission(READ|WRITE)`, display name via
       `OpenableColumns.DISPLAY_NAME`, persist current URI.
 - [x] **R7.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
-      top, current marker, forget releases non-current permission) + history dialog with
-      switch and long-press forget; history serialization unit-tested in `:core` or app test.
+      top, current marker, forget releases non-current permission; entries now also carry a
+      resolved full file path, see R7.9) + top-left anchored quick-switch popup with switch
+      and long-press forget; versioned history serialization unit-tested.
 - [x] **R7.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
       while resumed (mtime/size, byte-compare fallback); write path (re-read → snapshot
       compare → render new text → `openOutputStream("wt")` → update snapshot → notify widget);
@@ -330,8 +332,34 @@ window-inset padding and the shell pads the top bar (56dp + status-bar/cutout to
 background behind the status bar) and content (horizontal + navigation-bar insets). Re-verified
 on device: status bar is clear of the title and ribbon icons.
 
-**Exit criteria:** pick → render data available; switching files via history works; external
-file change reloads; concurrent external edit prevents clobber and surfaces a notice.
+- [ ] **R7.8** File-switcher title and ribbon cleanup: ribbon title shows the open file's
+      display name, or `select file` when nothing is open (never `todo.md`); tapping it with
+      empty history performs the folder action (SAF picker), with history opens the
+      quick-switch popup; remove the clock/history button so the ribbon has only title + mode
+      toggle (eye/pencil), folder and gear; update title on picker selection, history switch
+      and restart restore; add/update strings and content descriptions.
+- [ ] **R7.9** Top-left quick-switch popup and full-path history: replace the centered
+      history `AlertDialog` with a framework `PopupWindow` expanding from the top-left below
+      the ribbon (16dp screen margin, width = min(screen width − 32dp, 420dp), rounded
+      `surface0` card with `surface1` border/elevation), rows showing file name (current
+      marker/accent) + full file path in small 11sp wrapped subtext; tap switches and
+      dismisses, long-press confirms forgetting a non-current entry; resolve SAF document ids
+      to readable paths (`primary:` → `/storage/emulated/0/…`, `<volume>:` →
+      `/storage/<volume>/…`, `raw:` stripped, generic fallback decoded URI) in pure Kotlin;
+      persist path in versioned v2 history encoding while decoding existing v1 entries and
+      deriving their paths; add `DocumentPathTest` and extend `RecentFilesLogicTest`; popup
+      follows the active theme/accent and dismisses on pause.
+- [ ] **R7.10** Verify the redesign: `./gradlew test assembleDebug` green; reinstall/launch
+      on device, capture screenshots of the `select file`/filename ribbon and the top-left
+      anchored popup showing names + full paths (note any no-device/locked-screen gaps
+      honestly); update roadmap verification and commit (`feat(app): redesign file switcher
+      title and quick-switch popup`).
+
+**Exit criteria:** pick → render data available; top-left title is the file switcher
+(`select file` or open file name; no clock icon); quick-switch popup expands from the
+top-left showing files with names + full paths in small text; switching/forgetting works;
+external file change reloads; concurrent external edit prevents clobber and surfaces a
+notice.
 
 ---
 
@@ -460,7 +488,9 @@ Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
       tasks < 5 ms, 1 MB < 100 ms).
 - [ ] **R12.2** Run `scripts/device-smoke.sh` (record the `build/device-qa/<timestamp>/`
       artifact folder) and the complete manual QA checklist from `PLAN.md` §10 on a device
-      (including: every app-icon variant switches from Settings, the default matches
+      (including: ribbon title shows `select file`/open file name and opens the top-left
+      quick-switch popup with file names + full paths; long-press forget works; no clock icon;
+      every app-icon variant switches from Settings, the default matches
       `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher entries);
       fix failures; record pass/not-run notes in the commit body.
 - [ ] **R12.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
@@ -486,6 +516,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner design change — top ribbon title becomes the clickable file switcher (`select file` when none open, otherwise the open file name; opens picker with empty history or a top-left anchored quick-switch popup with file name + full path in small text otherwise); clock/history icon removed from the ribbon (title + mode/folder/gear only). Reopened Phase 7 with follow-up tasks R7.8–R7.10, updated R7.2/R7.4 summaries/exit criteria and Phase 12 QA wording; re-read all phases and confirmed order/dependencies unchanged (no renumbering needed). Spec updated in `PLAN.md` §1/§6.1/§7.1/§10 and README. | Owner changed the top-bar design decision (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (device testing & deploy tooling, R5.1–R5.5); renumbered old Phases 5–11 to Phases 6–12 with all task IDs shifted; added `scripts/device-smoke.sh` run to Phase 12 QA (`R12.2`); re-read and verified dependencies (adb tooling first, then icon variants, app shell, settings, widget, QA/release). | Owner needs adb-based phone testing tools and a quick debug-deploy script; adb already exists in the shared devShell set so no duplicate package is added. |
 | 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (app icon variants & launcher switching, R5.1–R5.7); renumbered old Phases 5–10 to Phases 6–11 with all task IDs shifted accordingly; added Settings icon-picker tasks R9.6–R9.7 and updated Phase 11 QA/docs items. Re-read and verified dependency order (assets/manifest/switching before app shell, Settings UI, widget, release). | Owner requested multiple switchable app icons with the old app image as the default variant and a changers section in Settings; plan updated in `PLAN.md` §7.7 + `art/icons/todo-md-default.svg` saved. |
 | 2026-12-17 | Corrected Phase 4 R4.1 base-role count from 15 to 12 (the 12 roles listed and defined in `PLAN.md` §4.5/§7.6); no phase/order/scope change. | Typo fix found while implementing Phase 4. |

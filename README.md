@@ -40,8 +40,11 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 - Opens a Markdown file through Android's system document picker (SAF) and keeps read/write
   access across launches. No storage permissions.
-- Keeps a history of up to 10 recently opened files; the history button switches between
-  them without re-picking, and entries can be forgotten.
+- The top-left title shows the open file's name (or `select file` before anything is open)
+  and doubles as the file switcher: tap it to open the picker when there is no history, or
+  to open a top-left quick-switch popup listing up to 10 recent files with their names and
+  full paths in small text. Tap to switch, long-press a non-current entry to forget it. There
+  is no separate history/clock icon.
 - Detects external changes while the app is open (on resume and by a lightweight 1-second
   metadata poll) and reloads automatically.
 - Before every write, re-reads the file and verifies nothing changed underneath; if

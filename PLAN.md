@@ -33,14 +33,17 @@ recurring tasks, tags database, iOS/desktop, AndroidX/Compose, Play Store distri
 
 Reference UI (from the user's earlier Flutter app screenshots, to be reproduced in spirit):
 
-- Top bar: title on the left; **history**, **view/edit toggle** (eye ↔ pencil), **open file**
-  (folder), and **settings** (gear) icons on the right.
+- Top bar: clickable file-switcher title on the left (open file's name, or `select file` when
+  nothing is open); **view/edit toggle** (eye ↔ pencil), **open file** (folder), and
+  **settings** (gear) icons on the right. No clock/history icon.
 - View mode: clean list, no handles/FABs; completed items dimmed and struck through; headings
   big and colored (H1 pink, H2 peach, …); checkbox icons in their state colors.
 - Edit mode: drag-handle (`≡`) on the right of every row, swipe-left to delete a row,
   bottom-right floating **H+** (add heading) and **+** (add task) buttons.
-- History button swaps between previously opened files; folder button opens a Markdown file
-  via the system picker; gear button opens Settings.
+- Tapping the title with no history opens the system picker (same as folder); once files have
+  been opened it opens a quick-switch popup expanding from the top-left listing recent files
+  (file name + full path in small text; tap to switch, long-press to forget). Folder button
+  opens a Markdown file via the system picker; gear button opens Settings.
 - Settings: switch between popular themes (Catppuccin family, Nord, Gruvbox, …) and pick one
   main accent color. Default: **Catppuccin Mocha with lavender accent**.
 - App icon: the app ships multiple switchable launcher icon variants, changeable from
@@ -317,14 +320,26 @@ Preconditions & conflict safety:
   name in `SharedPreferences` (`dev.todomd.app.prefs`). Display name via
   `OpenableColumns.DISPLAY_NAME`. No storage permissions in the manifest.
 - **Recent files (history):** every opened file is pushed onto a most-recent-first history
-  list (max 10 entries: URI + display name), with one entry marked as current. The history
-  icon shows this list; selecting an entry makes it current and loads it. Persisted URI
-  permissions are kept per entry, so switching back works without re-picking. Forgetting an
-  entry (long-press) removes it and releases its permission unless it is current. The current
-  URI and history are stored as simple delimited/JSON strings in prefs; the history is also
-  what the folder button/side of things falls back to.
+  list (max 10 entries), with one entry marked as current. Each entry stores:
+  - the persistable SAF URI string;
+  - the display name (`OpenableColumns.DISPLAY_NAME`);
+  - a human-readable **full file path** for display in the quick-switch popup, resolved from
+    the SAF document id: external-storage `primary:<rel>` → `/storage/emulated/0/<rel>`,
+    `<volume>:<rel>` → `/storage/<volume>/<rel>`, `raw:<path>` → `<path>`; any other provider
+    falls back to the percent-decoded document URI (or decoded document id if it starts with
+    `/`). The resolver is pure Kotlin and unit-tested.
+  History persistence is versioned: v2 encodes URI, display name and path; old v1 entries
+  (URI + name only, already on devices) still decode, deriving the path from the URI.
+  The **top-left title text** is the switcher: selecting an entry makes it current and loads
+  it. Persisted URI permissions are kept per entry, so switching back works without
+  re-picking. Forgetting a non-current entry (long-press in the popup) removes it and
+  releases its permission; the current file cannot be forgotten (and its permission is never
+  released there). The current URI and history state are stored in `SharedPreferences`.
+  Tapping the title with an empty history opens the picker; there is no separate history
+  icon/button.
 - The folder icon re-opens the picker and adds the chosen URI to history as the new current
-  file (an already-present URI is moved to the top instead of duplicated).
+  file (an already-present URI is moved to the top instead of duplicated, updating its name
+  and path).
 - If the persisted permission is lost or the file is gone, show a clear banner/dialog with a
   re-pick action; widget shows "Open todo.md to choose a file".
 
@@ -351,20 +366,28 @@ Preconditions & conflict safety:
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
 Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
-blue/mauve buttons). Layout mirrors the reference screenshots: title + four icon buttons on
-top, document list in the middle, floating **H+** / **+** buttons in edit mode.
+blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + three
+icon buttons on top, document list in the middle, floating **H+** / **+** buttons in edit mode.
 
-### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp, mantle background)
+### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp + top inset, mantle background)
 
-- Left: current document's display name, bold, ~22sp, lavender `#b4befe`, ellipsized
-  (falls back to `todo.md` when nothing is open).
-- Right, four icon buttons (~48dp touch targets, tinted with the active theme's main accent,
+- Left: a clickable **file-switcher title**, bold, ~22sp, active main-accent color (lavender
+  `#b4befe` by default), ellipsized, with a selectable/ripple touch area. Its text is the
+  open document's display name; when no file is open it reads **`select file`** (not
+  `todo.md`).
+  - No recent files yet → tapping performs the same action as the folder icon (opens the SAF
+    document picker).
+  - Recent history non-empty → tapping opens the quick-switch popup anchored at the top-left
+    (below), not a centered dialog.
+  - The title updates on picker selection, history switch, and external restart restore.
+- Right, three icon buttons (~48dp touch targets, tinted with the active theme's main accent,
   lavender `#b4befe` by default):
-  1. **History** (clock-with-arrow): opens the Recent files dialog (below).
-  2. **Mode toggle**: shows an **eye** in view mode and a **pencil** in edit mode; tapping
+  1. **Mode toggle**: shows an **eye** in view mode and a **pencil** in edit mode; tapping
      switches modes (persisted across launches; default view mode).
-  3. **Folder**: opens the SAF document picker and switches to the chosen file.
-  4. **Settings** (gear): opens Settings (see 7.6).
+  2. **Folder**: opens the SAF document picker and switches to the chosen file.
+  3. **Settings** (gear): opens Settings (see 7.6).
+- There is **no clock/history icon** on the ribbon; switching files from history lives on the
+  top-left title text.
 - **Window insets / edge-to-edge:** the activity draws edge-to-edge (enforced on Android 15+
   with targetSdk 36, enabled explicitly on API 26–34). The top bar's mantle background extends
   behind the status bar and its content is padded down by the status-bar/cutout top inset
@@ -374,10 +397,23 @@ top, document list in the middle, floating **H+** / **+** buttons in edit mode.
 - No other chrome in the top bar. Empty state: centered title, one-line explanation, and an
   "Open a Markdown file" button.
 
-**Recent files dialog:** list of up to 10 opened files (display name + "current" marker),
-tap to switch (reloads, keeps per-file scroll/undo? only current file's undo stack is kept),
-long-press an entry to forget it (releases its persisted URI permission if not current).
-Stored in `SharedPreferences` together with the current URI.
+**Quick-switch popup (anchored top-left, not centered):** opened by tapping the top-left
+title when history is non-empty. It is a framework `PopupWindow` that expands from the
+top-left just below the top bar's title/ribbon: left edge aligned with the title at the page
+start, 16dp margin from the screen edge, width = min(screen width − 32dp, 420dp), rounded
+`surface0` card background with a subtle `surface1` border and elevation shadow. It is not a
+centered `AlertDialog`. It lists up to 10 opened files most-recent-first; each row shows:
+
+- the **file name** (15–16sp; current entry accent-colored, bold, with a `current` marker;
+  other entries in normal `TEXT` color);
+- directly beneath it the **full file path** (from the history entry's resolved path,
+  e.g. `/storage/emulated/0/Documents/todo.md`) in small 11sp `SUBTEXT0` text, wrapped so the
+  whole path is readable, not just the basename.
+
+Tap a row to make it current, load it, and dismiss the popup. Long-press a non-current row to
+confirm forgetting it (removes it and releases its persisted URI permission; the current row
+shows a toast and is kept). Popup state lives in `SharedPreferences` together with the current
+URI; the popup is dismissed on pause and follows the active theme/accent.
 
 ### 7.2 Document view (`DocumentView : View` inside a `ScrollView`)
 
@@ -636,8 +672,12 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 
 ### Manual QA checklist (run in ROADMAP Phase 12)
 
-SAF pick + persist across reboot; recent-files history: open several files, switch between
-them via history, forget an entry, revoked permission handling; Syncthing edit while app open
+SAF pick + persist across reboot; top-left title shows `select file` with no file and the
+open file's name after picking; title tap with empty history opens the picker; title tap with
+history opens the quick-switch popup anchored at the top-left (not centered) showing each
+file's name plus its full path in small text; tap switches files, long-press forgets a
+non-current entry, current cannot be forgotten, old v1 history entries decode with derived
+paths; no clock/history icon on the ribbon; revoked permission handling; Syncthing edit while app open
 and while closed; widget toggle/edit/conflict; widget after 30-min update; permission revoked;
 file deleted; rotation; large file scrolling; view ↔ edit mode toggle; drag-handle reorder
 (including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
