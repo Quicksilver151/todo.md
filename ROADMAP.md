@@ -23,12 +23,12 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 ## Current gate
 
 **Implementation gate: OPEN.** Phases 1–7 are complete. Phase 8 (document view and view
-mode) is implemented (R8.1–R8.6) with host tests and device rendering verified; its R8.7
-interaction/large-file manual QA subset stays unticked (carried into Phase 12), and a small
-owner design change is queued as R8.8–R8.9 (tap anywhere on a task toggles; hold opens the
-bottom-sheet state picker with symbol-only tiles; remove H-badges; H1 red; rounded-square
-checkbox icons). Next implementation phase after that: Phase 9 (edit mode and gestures).
-Work proceeds top-down through this roadmap; tick items only after their checks pass.
+mode) is implemented (R8.1–R8.6) plus owner refinements (R8.8–R8.10: tap-anywhere toggle,
+slide-up bottom-sheet symbol-only state picker with the reference icon set, no heading
+badges, H1 red, rounded-square checkboxes) with host tests and device screenshots verified;
+its R8.7 interaction/large-file manual QA subset stays unticked and is carried into Phase 12
+device QA. Next implementation phase: Phase 9 (edit mode and gestures). Work proceeds
+top-down through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -374,7 +374,7 @@ notice.
 
 ---
 
-## Phase 8 — Document view and view mode (implementation complete; R8.8–R8.9 refinements + R8.7 device QA pending)
+## Phase 8 — Document view and view mode (implementation + refinements complete; R8.7 device QA pending)
 
 Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
 changes. See `PLAN.md` §4.5, §7.2, §7.4.
@@ -404,12 +404,12 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       subset pending** (theme readability observed in device screenshot; collapse/state
       picker/large-file interaction QA carried to Phase 12 `R12.2`).
 
-- [ ] **R8.8** View-mode interaction refinement: tap anywhere on a task row (icon, text or
+- [x] **R8.8** View-mode interaction refinement: tap anywhere on a task row (icon, text or
       blank area) toggles empty ↔ checked (no separate text-tap action; the 24dp checkbox
       is purely visual); holding a task row opens the state picker without writing until a
       variant is chosen; heading tap still collapses; hold heading/bullet row hook; update
       strings/accessibility and commit.
-- [ ] **R8.9** Bottom-sheet state picker + visual refinements: replace the centered
+- [x] **R8.9** Bottom-sheet state picker + visual refinements: replace the centered
       `AlertDialog` with a slide-up bottom-sheet `Dialog` (transparent window,
       `Gravity.BOTTOM`, full width, rounded top `SURFACE0` sheet, centered handle, 5-column
       grid of 58dp rounded tiles showing only the state icon + single representative
@@ -427,7 +427,7 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       accessibility names accordingly. Update
       `HeadingStyles`/`StatePickerStyles`/`StateStylesTest` and `DocumentView`/`MainActivity`;
       verify with host tests and device screenshots.
-- [ ] **R8.10** Commit the refinements (`feat(ui): refine view-mode toggling, bottom-sheet
+- [x] **R8.10** Commit the refinements (`feat(ui): refine view-mode toggling, bottom-sheet
       picker and heading/checkbox styles`) and record verification.
 
 **Verification (initial implementation) 2026-12-17:** `./gradlew test assembleDebug` green —
@@ -438,6 +438,17 @@ dimmed struck completed rows matching the reference. *(Superseded in part by R8.
 H1 becomes red, H-badges are removed, checkboxes become rounded squares.)* Checkbox/heading
 write taps, the state-picker dialog and large-file scrolling were not manually exercised on
 device (phone was in use/locked), so `R8.7` remains unticked for Phase 12 QA.
+
+**Refinement verification 2026-12-17:** `./gradlew test assembleDebug` green — 200 test
+executions, 0 failures (`StateStylesTest` updated incl. 5-column/symbol labels, names, H1
+RED). Device smoke artifact `build/device-qa/20261217-151105`: screenshot shows red H1 with
+no H1–H6 badges, rounded-square checkbox icons, and the outline/reference state icon set.
+Long-pressing a task row opened the bottom-sheet picker (screenshot saved at
+`/tmp/todo-bottom-sheet.png`): slides from the bottom with handle, 5-column tiles, only the
+single symbol/letter under each icon (no names), filled Done and In progress while all other
+icons are outline; Back dismissed it and `/sdcard/Sync/todo.md` sha256 was unchanged (hold
+does not write). Tap-anywhere toggling and collapse writes were not re-run on the user's
+file to avoid modifying it; covered by core edit tests + R12.2 manual QA.
 
 **Exit criteria:** view mode matches `PLAN.md` §7.2; tapping anywhere on a task toggles and
 holding it opens the bottom-sheet variant picker; heading tap behaves as specified; file
