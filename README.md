@@ -62,10 +62,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   and monospace code fences.
 - Task checkboxes in all 22 states from `markview.nvim` (` `, `x`/`X`, `/`, `>`, `<`, `-`,
   `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`) with
-  vector icons following the reference app: rounded-square Todo/Done checkboxes, timer,
-  gray circle-minus Cancelled, `!`, circled `?`, paper plane, briefcase Business, bookmark,
-  flame Fire/Urgent, star, info, compass Location, thumbs up/down, key, zigzag Up/Down stocks
-  lines, birthday cake, and quote/saved/idea.
+  vector icons converted from the reference app's Material Icons font glyphs: rounded-square
+  Todo/Done checkboxes, timer, gray circle-minus Cancelled, `!`, circled `?`, paper plane,
+  briefcase Business, bookmark, flame Fire/Urgent, star, info, compass Location, thumbs
+  up/down, key, zigzag Up/Down stocks lines, birthday cake, and quote/saved/idea.
 - Checked and cancelled tasks are dimmed and struck through; other custom states keep
   readable text and their state icon.
 - Inline formatting in titles and task text: bold, italic, strikethrough, inline code, links,
@@ -102,8 +102,8 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   highlights, and widget refresh icon.
 - App icon picker: six built-in launcher icon variants — the default old-app `todo.md`
   mark (lavender M with green check on a dark tile) plus check, star, question,
-  in-progress and important tiles. Switch from Settings; the choice persists and leaves
-  document data untouched.
+  in-progress and important tiles built from the same reference Material glyphs. Switch
+  from Settings; the choice persists and leaves document data untouched.
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 

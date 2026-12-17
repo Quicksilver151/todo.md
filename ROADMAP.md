@@ -27,8 +27,11 @@ mode) is implemented (R8.1–R8.6) plus owner refinements (R8.8–R8.10: tap-any
 slide-up bottom-sheet symbol-only state picker with the reference icon set, no heading
 badges, H1 red, rounded-square checkboxes) with host tests and device screenshots verified;
 its R8.7 interaction/large-file manual QA subset stays unticked and is carried into Phase 12
-device QA. Next implementation phase: Phase 9 (edit mode and gestures). Work proceeds
-top-down through this roadmap; tick items only after their checks pass.
+device QA. Follow-up owner requests are queued as R8.11–R8.14: replace all hand-drawn icon
+paths with the reference app's Material Icons font glyph outlines (R8.11–R8.12) and rename
+the application ID to `com.renderinguser.tomd` (R8.13–R8.14). Next implementation phase
+after that: Phase 9 (edit mode and gestures). Work proceeds top-down through this roadmap;
+tick items only after their checks pass.
 
 ---
 
@@ -65,7 +68,8 @@ Goal: an installable empty app builds and the test task runs. See `PLAN.md` §2,
       `nix develop -c gradle wrapper --gradle-version 8.14.4 --distribution-type bin`.
 - [x] **R1.3** `:core` module: `kotlin("jvm")`, Java/Kotlin target 17, JUnit 4.13.2,
       placeholder source; `:app` module: `com.android.application` + `kotlin-android`,
-      namespace/applicationId `dev.todomd.app`, compileSdk 36, `buildToolsVersion = "36.0.0"`,
+      namespace/applicationId `com.renderinguser.tomd` (renamed from `dev.todomd.app` by
+      R8.13), compileSdk 36, `buildToolsVersion = "36.0.0"`,
       minSdk 26, targetSdk 36, release minify + shrinkResources + proguard file, no AndroidX,
       depends on `:core`.
 - [x] **R1.4** App shell resources: manifest (launcher `MainActivity`, no permissions),
@@ -213,14 +217,14 @@ devShell toolchain. See `PLAN.md` §3 and §10.
       `adb`/`java` are missing; device selection (`-s/--serial`, `ANDROID_SERIAL`, or the sole
       connected device, with clear zero/multiple/unauthorized/wireless hints and exit 2);
       build `:app:assembleDebug` (skip with `--no-build`); verify APK; `adb install -r` with
-      `Success` check and signing hint; launch `dev.todomd.app/.MainActivity` via `am start
+      `Success` check and signing hint; launch `com.renderinguser.tomd/.MainActivity` via `am start
       -W` (skip with `--no-launch`); `--help`. Verify `bash -n`, `--help`, and the no-device
       error path; on-device run is recorded in Phase 12.
 - [x] **R5.3** Add `scripts/device-smoke.sh`: deploy without launching (or `--no-deploy`;
       `--no-build` forwarded); clear logcat and launch (unless `--no-launch`); settle
       `SMOKE_WAIT_SECONDS` (default 2); assert a `ResumedActivity` for
-      `dev.todomd.app/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
-      `AndroidRuntime: Process: dev.todomd.app` in fresh logcat, `pidof dev.todomd.app` alive,
+      `com.renderinguser.tomd/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
+      `AndroidRuntime: Process: com.renderinguser.tomd` in fresh logcat, `pidof com.renderinguser.tomd` alive,
       and a non-empty `screencap -p` PNG; write `launch.txt`, `activity.txt`, `logcat.txt`,
       `pid.txt`, `screen.png` under `build/device-qa/<timestamp>/`; PASS/FAIL per check and
       non-zero exit on failure; `--help`. Verify `bash -n`, `--help`, and the no-device error
@@ -238,7 +242,8 @@ clear hints when no authorized device is available (attached `RFCTA0B77ZW` is cu
 **On-device run (2026-12-17, device RFCTA0B77ZW now authorized):**
 `nix develop -c scripts/device-smoke.sh` → BUILD SUCCESSFUL, Gradle install via
 `dev-deploy.sh --no-launch`, `adb install -r` Success, launched
-`dev.todomd.app/.MainActivity` (Status ok, LaunchState COLD, TotalTime 1264 ms); PASS:
+`dev.todomd.app/.MainActivity` (pre-R8.13 app id; Status ok, LaunchState COLD, TotalTime
+1264 ms; new id re-verified in R8.14); PASS:
 MainActivity is resumed, no fatal crash in logcat, process running (pid 11129), screenshot
 saved. Artifacts: `build/device-qa/20261217-141610/` (gitignored).
 
@@ -283,7 +288,7 @@ debug APK confirms six exported `activity-alias` entries with per-variant icon/r
 five `enabled=false`, `IconDefault` `enabled=true`; badging shows
 `res/mipmap-anydpi-v26/ic_launcher_default.xml`. On device RFCTA0B77ZW,
 `cmd package resolve-activity --brief -c android.intent.category.LAUNCHER dev.todomd.app`
-returns `dev.todomd.app/.IconDefault`. **Settings-driven icon switching QA not run yet** —
+(pre-R8.13 id) returns `dev.todomd.app/.IconDefault`; id re-verified in R8.14. **Settings-driven icon switching QA not run yet** —
 picker UI is built in Phase 10; full switch/persist/no-duplicate QA tracked in `R10.7` and
 `R12.2`.
 
@@ -429,6 +434,36 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       verify with host tests and device screenshots.
 - [x] **R8.10** Commit the refinements (`feat(ui): refine view-mode toggling, bottom-sheet
       picker and heading/checkbox styles`) and record verification.
+- [ ] **R8.11** Replace all hand-drawn vector icons with 1:1 glyph outlines from the old
+      app's bundled Material Icons font (`MaterialIcons-Regular.otf`): regenerate the 22
+      `ic_state_*` drawables using the reference Flutter glyph mapping (`check_box`,
+      `check_box_outline_blank`, `timelapse`, `remove_circle_outline`, `priority_high`,
+      `help_outline`, `send_outlined`, `business_center_outlined`, `bookmark_border`,
+      `local_fire_department_outlined`, `star_outline`, `info_outline`,
+      `explore_outlined`, `thumb_up_outlined`, `thumb_down_outlined`, `vpn_key_outlined`,
+      `trending_up`, `trending_down`, `cake_outlined`, `format_quote_outlined`,
+      `bookmark_added_outlined`, `lightbulb_outlined`); regenerate toolbar/action vectors
+      (`add`, `arrow_back`, `expand_more`, `chevron_right`, `close`, `delete`,
+      `drag_handle`, `visibility`, `folder_open`, `history`, `edit`, `refresh`, `settings`,
+      `undo`); regenerate alternate launcher foreground/mipmap vectors and `art/icons/*.svg`
+      with the state glyphs/colors inside the existing 108×108 mantle tile/65% transform,
+      keeping `todo-md-default.svg` artwork unchanged. Map font em 512 → 24×24 viewport
+      (`x*24/512`, `24 - y*24/512`); verify rendering via vector/SVG preview.
+- [ ] **R8.12** Commit the Material glyph icon replacement (`feat(ui): replace icons with
+      reference Material glyphs`) with verification notes.
+- [ ] **R8.13** Rename the app identity to `com.renderinguser.tomd`: update
+      `app/build.gradle.kts` `namespace` + `applicationId`, move app Kotlin main/test
+      sources from `dev/todomd/app` to `com/renderinguser/tomd` (package/imports and
+      `IconCatalog` alias class names updated; `:core` stays `dev.todomd.core`), update
+      `AppPreferences`/`AppIconManager` preferences names to
+      `com.renderinguser.tomd.prefs`, update `scripts/dev-deploy.sh` and
+      `scripts/device-smoke.sh` hardcoded id/activity/process checks, and keep docs/UI
+      strings consistent. Note: new app id is a separate install from old `dev.todomd.app`
+      (no migration of old prefs/history/SAF grants).
+- [ ] **R8.14** Commit the app-id rename (`refactor(app): rename application id to
+      com.renderinguser.tomd`); verify `./gradlew test assembleDebug`, fresh install via
+      `dev-deploy.sh`, smoke check under `com.renderinguser.tomd` with artifacts, and
+      `cmd package resolve-activity` returns the new alias.
 
 **Verification (initial implementation) 2026-12-17:** `./gradlew test assembleDebug` green —
 198 test executions, 0 failures (`DocumentRowsTest` 6 new). Device smoke passed (artifact
@@ -452,7 +487,9 @@ file to avoid modifying it; covered by core edit tests + R12.2 manual QA.
 
 **Exit criteria:** view mode matches `PLAN.md` §7.2; tapping anywhere on a task toggles and
 holding it opens the bottom-sheet variant picker; heading tap behaves as specified; file
-content after tap differs only in the expected char.
+content after tap differs only in the expected char; every state/toolbar/alternate-launcher
+vector uses the reference Material glyph artwork and the app installs/launches as
+`com.renderinguser.tomd`.
 
 ---
 
@@ -557,6 +594,8 @@ Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
       (including: ribbon title shows `select file`/open file name and opens the top-left
       quick-switch popup with file names + full paths; long-press forget works; no clock icon;
       tap anywhere on a task toggles empty ↔ checked with rounded-square checkbox icons;
+      state/toolbar icons render the reference Material glyph artwork; app installs as
+      `com.renderinguser.tomd`;
       holding a task slides up the 5-column bottom-sheet variant picker with only single
       symbol letters under the icons (no descriptions), outside/Back cancels without writing;
       H1 red with no H1–H6 badges; every app-icon variant switches from Settings, the default
@@ -585,6 +624,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner supplied the old app APK for its better icon artwork and requested app-id rename. Added Phase 8 follow-ups R8.11–R8.14: replace all hand-drawn state/toolbar/alternate-launcher vectors and SVGs with 1:1 Material Icons font glyph outlines from the APK, then rename namespace/applicationId/Kotlin package/alias classes/prefs/scripts/docs to `com.renderinguser.tomd` (core package unchanged). Updated R1.3, Phase 5–6 live commands/verification history notes, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §1/§2/§3/§4.4/§6.1/§7.7/§10, `README.md` and scripts/package references. | Owner requested Material glyph artwork from the old APK and app ID `com.renderinguser.tomd` (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** icon style rule confirmed — all state icons except the Done checkbox and In progress timer/pie use outline/stroke versions, not filled silhouettes; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4. | Owner clarified outline preference (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner supplied the proper icon set from the old app — scheduled `<` becomes a blue briefcase ("Business"), `f` becomes a peach flame ("Fire / Urgent"), `l` becomes a green compass, `u`/`d` become green/red zigzag stock trend lines, `w` becomes a pink birthday cake, Cancelled gray circle-minus, In progress teal timer, Important red `!`, Question peach circled `?`, Bookmark mauve, Info blue, Con red; state accessibility names updated; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4 and README. | Owner provided reference icon list (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner design refinement for view mode — tapping anywhere on a task row toggles empty ↔ checked (checkbox is purely visual; no text-tap state picker), holding a task row opens the state picker; state picker moves from centered 4-column labelled `AlertDialog` to a slide-up bottom-sheet `Dialog` with a 5-column grid of rounded icon tiles labelled only with the single representative symbol/letter (no descriptions); heading rows lose H1–H6 badges and H1 color becomes red; unchecked/checked checkbox icons become rounded-edge rectangles instead of circles. Reopened Phase 8 with R8.8–R8.10, updated R8.2–R8.4 wording, R9.4 edit-mode menu/tap semantics, R12.2 manual QA and gate; re-read all phases and confirmed order/dependencies unchanged. Spec updated in `PLAN.md` §4.4/§4.5/§7.2/§7.4/§10 and README. | Owner requested these view-mode and visual changes (2026-12-17). |

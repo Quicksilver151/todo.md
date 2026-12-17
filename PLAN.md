@@ -1,7 +1,7 @@
 # todo.md — Development Plan
 
 **App name:** `todo.md`
-**Package / application ID:** `dev.todomd.app`
+**Package / application ID:** `com.renderinguser.tomd`
 **Platform:** Android (minSdk 26, target/compile SDK 36)
 **Repository layout:** single Gradle project, pure-Kotlin `:core` + framework-only `:app`
 
@@ -37,7 +37,7 @@ Reference UI (from the user's earlier Flutter app screenshots, to be reproduced 
   nothing is open); **view/edit toggle** (eye ↔ pencil), **open file** (folder), and
   **settings** (gear) icons on the right. No clock/history icon.
 - View mode: clean list, no handles/FABs; completed items dimmed and struck through; headings
-  big and colored (H1 pink, H2 peach, …); checkbox icons in their state colors.
+  big and colored (H1 red, H2 peach, …); checkbox icons in their state colors.
 - Edit mode: drag-handle (`≡`) on the right of every row, swipe-left to delete a row,
   bottom-right floating **H+** (add heading) and **+** (add task) buttons.
 - Tapping the title with no history opens the system picker (same as folder); once files have
@@ -62,7 +62,7 @@ Reference UI (from the user's earlier Flutter app screenshots, to be reproduced 
 | Parser/editor | Separate Gradle module `:core`, pure Kotlin, no Android imports | JVM-testable, shared by Activity, dialogs and widget provider |
 | Persistence | The user's `.md` file via SAF with persisted URI permission; no database | The file is the single source of truth; Syncthing does the syncing |
 | Widget | `AppWidgetProvider` + `RemoteViews`; `updatePeriodMillis = 1800000` (30 min) | OS minimum, no alarms/services/WorkManager needed (30 min accepted) |
-| Icons | Vector drawables (`VectorDrawable`) mirroring markview's Nerd Font glyph meanings | No Nerd Font on Android; vectors are tiny and tint cleanly |
+| Icons | Vector drawables (`VectorDrawable`) extracted 1:1 from the reference app's bundled Material Icons font glyph outlines (`MaterialIcons-Regular.otf`) | Exact reference artwork, no Nerd Font on Android; vectors are tiny and tint cleanly |
 | Inline rendering | Tiny custom span parser in `:core` → Android `Spannable` built in `:app` | Full control of markview-style output; raw text stays untouched |
 | Build | Gradle Kotlin DSL + wrapper, AGP 8.x, Kotlin 2.x, R8 full mode, resource shrinking | Standard, reproducible |
 | Dev environment | **Nix flake devShell** (nixpkgs `androidenv` SDK, JDK 21, Gradle) | Fully pinned Android SDK/Java toolchain, no Android Studio required |
@@ -91,7 +91,7 @@ todo-md/
 ├── AGENTS.md                   # agent workflow, testing rules, commit format
 ├── README.md                   # user-facing overview, features, build instructions
 ├── art/
-│   └── icons/                  # launcher icon vector sources: todo-md-default.svg (+ alternates in Phase 6)
+│   └── icons/                  # launcher icon SVG sources: todo-md-default.svg + Material-glyph alternates
 ├── scripts/
 │   ├── dev-deploy.sh           # quick debug build → adb install -r → launch MainActivity
 │   └── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
@@ -110,9 +110,9 @@ todo-md/
     ├── build.gradle.kts        # com.android.application, kotlin-android; implementation(project(":core"))
     └── src/main/
         ├── AndroidManifest.xml
-        ├── kotlin/dev/todomd/app/…
+        ├── kotlin/com/renderinguser/tomd/…
         └── res/
-            ├── drawable/       # ~22 state icons + heading/bullet/chevron/refresh/file icons
+            ├── drawable/       # 22 state icons + toolbar/action/lifecycle vectors (Material glyphs)
             ├── mipmap-anydpi-v26/ # adaptive launcher icon XML per icon variant (Phase 6)
             ├── layout/         # widget layouts, empty-state (no app row layouts needed)
             ├── values/         # colors.xml (Mocha), themes.xml, strings.xml, dimens.xml
@@ -211,13 +211,37 @@ just not visible.
 ### 4.4 Checkbox states (markview parity)
 
 Order/names follow `markview.nvim`'s `markdown_inline.checkboxes` config and
-`extras/checkboxes.lua` state table. Android icons are our vector equivalents (Material-style
-names below are the intended glyphs; final paths tuned in Phase 4). Colors are Catppuccin Mocha.
+`extras/checkboxes.lua` state table. Colors are Catppuccin Mocha.
+
+**Icon artwork source:** all state icons, toolbar/action icons, and alternate launcher
+glyphs are converted 1:1 from the glyph outlines in the reference app's bundled Material
+Icons font (`assets/flutter_assets/fonts/MaterialIcons-Regular.otf` in the old todo.md
+APK), never hand-drawn approximations. Font outlines use a 512-unit em and are mapped to the
+24×24 Android vector viewport with `x' = x × 24/512`, `y' = 24 − y × 24/512`. Alternate
+launcher SVGs/vectors reuse the same 108×108 Mocha mantle tile with
+`translate(34.5 34.5) scale(1.625)` (65% glyph placement); the `default` M-and-check mark
+stays as its original source artwork at `art/icons/todo-md-default.svg`.
+
+Glyph mapping (Flutter `Icons.*` names from the old app where present): ` ` →
+`check_box_outline_blank_baseline`, `x`/`X` → `check_box_baseline`, `/` →
+`timelapse_baseline`, `-` → `remove_circle_outline_baseline`, `!` →
+`priority_high_baseline`, `?` → `help_outline_baseline`, `>` → `send_outlined`, `<` →
+`business_center_outlined`, `b` → `bookmark_border_baseline` (`bookmark_outline`), `f` →
+`local_fire_department_outlined`, `*` → `star_outline_baseline`, `i` →
+`info_outline_baseline`, `l` → `explore_outlined`, `p` → `thumb_up_outlined`, `c` →
+`thumb_down_outlined`, `k` → `vpn_key_outlined`, `u` → `trending_up_baseline`, `d` →
+`trending_down_baseline`, `w` → `cake_outlined`, `"` → `format_quote_outlined`, `S` →
+`bookmark_added_outlined`, `I` → `lightbulb_outlined`. Toolbar/action icons use the
+matching baseline Material glyphs (`add`, `arrow_back`, `expand_more`, `chevron_right`,
+`close`, `delete`, `drag_handle`, `visibility`, `folder_open`, `history`, `edit`, `refresh`,
+`settings`, `undo`). Alternate launcher variants use their state glyph: `check` →
+`check_box_baseline`, `star` → `star_baseline`, `question` → `help_outline_baseline`,
+`in-progress` → `timelapse_baseline`, `important` → `priority_high_baseline`.
 
 | Char | State name | Meaning | markview glyph | Android vector (reference app icon list) | Mocha role |
 |---|---|---|---|---|---|
-| ` ` | Todo | unchecked | 󰄰 | rounded-square outline checkbox | overlay2 `#9399b2` |
-| `x` / `X` | Done | checked / done | 󰗠 | rounded-square filled checkbox + check cutout | green `#a6e3a1` |
+| ` ` | Todo | unchecked | 󰄰 | check_box_outline_blank (rounded-square outline) | overlay2 `#9399b2` |
+| `x` / `X` | Done | checked / done | 󰗠 | check_box (filled rounded square + check cutout) | green `#a6e3a1` |
 | `/` | In progress | in progress / partial | 󱎖 | timer / pie ring | teal `#94e2d5` |
 | `>` | Paper Plane | forwarded |  | paper plane (send) | blue `#89b4fa` |
 | `<` | Business | scheduled | 󰃖 | briefcase | blue `#89b4fa` |
@@ -328,7 +352,7 @@ Preconditions & conflict safety:
   `CATEGORY_OPENABLE`, MIME `text/*` plus fallback `*/*` (Syncthing/other providers may report
   `.md` as `application/octet-stream`), initial URI hint to `Documents`/`Download`.
 - On result: `takePersistableUriPermission(uri, READ | WRITE)`; store URI string and display
-  name in `SharedPreferences` (`dev.todomd.app.prefs`). Display name via
+  name in `SharedPreferences` (`com.renderinguser.tomd.prefs`). Display name via
   `OpenableColumns.DISPLAY_NAME`. No storage permissions in the manifest.
 - **Recent files (history):** every opened file is pushed onto a most-recent-first history
   list (max 10 entries), with one entry marked as current. Each entry stores:
@@ -594,11 +618,14 @@ source is saved at `art/icons/todo-md-default.svg` (108×108 viewBox: mantle `#1
 | Id | Name | Artwork |
 |---|---|---|
 | `default` | **todo.md** (default) | Old app mark: lavender M stems + green check on the mantle tile (`art/icons/todo-md-default.svg`) |
-| `check` | Check | Mocha tile with the green check-circle (markview `x`) |
-| `star` | Star | Mocha tile with the yellow star (markview `*`) |
-| `question` | Question | Mocha tile with the yellow question mark (markview `?`) |
-| `in-progress` | In progress | Mocha tile with the yellow pending/timelapse ring (markview `/`) |
-| `important` | Important | Mocha tile with the peach exclamation mark (markview `!`) |
+| `check` | Check | Mocha tile with the green Material `check_box` glyph (markview `x`, `#a6e3a1`) |
+| `star` | Star | Mocha tile with the yellow Material `star` glyph (markview `*`, `#f9e2af`) |
+| `question` | Question | Mocha tile with the peach Material `help_outline` glyph (markview `?`, `#fab387`) |
+| `in-progress` | In progress | Mocha tile with the teal Material `timelapse` glyph (markview `/`, `#94e2d5`) |
+| `important` | Important | Mocha tile with the red Material `priority_high` glyph (markview `!`, `#f38ba8`) |
+
+Alternate launcher glyphs come from the same reference-app Material Icons font outlines as
+the state icons (see §4.4); default artwork stays unchanged.
 
 Adding a variant later means one SVG in `art/icons/`, one adaptive-icon resource set, and
 one catalog/alias entry; the Settings picker is generated from the catalog.
@@ -723,6 +750,10 @@ document untouched; airplane mode (everything works); system bars themed.
 
 ### Device testing flow (adb, real phone)
 
+The application ID is `com.renderinguser.tomd`; it installs as a separate app from any old
+`dev.todomd.app` build (separate prefs/history/SAF permissions), so first launch on a fresh
+install shows the `select file` empty state until a file is picked.
+
 On-device verification uses `adb` from the devShell and two executable scripts. No AndroidX
 instrumentation or test libraries are added: host JVM tests remain the logic gate, and device
 QA is the adb scripts below plus the manual checklist above.
@@ -740,7 +771,7 @@ QA is the adb scripts below plus the manual checklist above.
 - Steps: `./gradlew :app:assembleDebug --console=plain` (unless `--no-build`); verify
   `app/build/outputs/apk/debug/app-debug.apk`; `adb -s SERIAL install -r APK` (a failed install
   or a non-`Success` result exits 1 with a signing/uninstall hint); `adb -s SERIAL shell am
-  start -W -n dev.todomd.app/.MainActivity` (unless `--no-launch`).
+  start -W -n com.renderinguser.tomd/.MainActivity` (unless `--no-launch`).
 - Use this for the fast inner loop: build → install → look at the phone.
 
 **Automated adb smoke — `scripts/device-smoke.sh`**
@@ -750,12 +781,12 @@ QA is the adb scripts below plus the manual checklist above.
   selection/re-exec rules as `dev-deploy.sh`.
 - Flow: deploy via `dev-deploy.sh --no-launch` (skipped with `--no-deploy`; `--no-build` is
   forwarded) → if launching: `adb logcat -c`, `adb shell am start -W -n
-  dev.todomd.app/.MainActivity`, sleep `SMOKE_WAIT_SECONDS` → checks:
+  com.renderinguser.tomd/.MainActivity`, sleep `SMOKE_WAIT_SECONDS` → checks:
   1. `dumpsys activity activities` contains a `ResumedActivity` for
-     `dev.todomd.app/.MainActivity`;
+     `com.renderinguser.tomd/.MainActivity`;
   2. fresh `logcat -d -v threadtime` contains no `FATAL EXCEPTION` and no
-     `AndroidRuntime: Process: dev.todomd.app`;
-  3. `pidof dev.todomd.app` reports a running pid;
+     `AndroidRuntime: Process: com.renderinguser.tomd`;
+  3. `pidof com.renderinguser.tomd` reports a running pid;
   4. `exec-out screencap -p` writes a non-empty PNG.
 - Every run writes artifacts to `build/device-qa/<YYYYmmdd-HHMMSS>/` (gitignored):
   `launch.txt`, `activity.txt`, `logcat.txt`, `pid.txt`, `screen.png`. Each check prints
