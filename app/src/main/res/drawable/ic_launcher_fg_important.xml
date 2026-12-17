@@ -11,6 +11,6 @@
         android:scaleY="1.625">
         <path
             android:fillColor="#fab387"
-            android:pathData="M9.5,3h5v11h-5zM9.5,16.5h5v4.5h-5z" />
+            android:pathData="M9.98 18.98C9.98 17.91 10.88 17.02 12 17.02C13.12 17.02 14.02 17.91 14.02 18.98C14.02 20.11 13.12 21 12 21C10.88 21 9.98 20.11 9.98 18.98ZM9.98 3H14.02V15H9.98V3Z" />
     </group>
 </vector>

@@ -41,7 +41,7 @@ class StateStylesTest {
             TaskStateKind.SCHEDULED to (AccentRole.BLUE to null),
             TaskStateKind.CANCELLED to (null to BaseRole.OVERLAY2),
             TaskStateKind.QUESTION to (AccentRole.PEACH to null),
-            TaskStateKind.IMPORTANT to (AccentRole.RED to null),
+            TaskStateKind.IMPORTANT to (AccentRole.PEACH to null),
             TaskStateKind.STAR to (AccentRole.YELLOW to null),
             TaskStateKind.QUOTE to (AccentRole.MAUVE to null),
             TaskStateKind.LOCATION to (AccentRole.GREEN to null),
@@ -76,7 +76,7 @@ class StateStylesTest {
         assertEquals(0xFFA6E3A1.toInt(), StateStyles.of(TaskStateKind.CHECKED).argb(mocha))
         assertEquals(0xFF9399B2.toInt(), StateStyles.of(TaskStateKind.UNCHECKED).argb(mocha))
         assertEquals(0xFF9399B2.toInt(), StateStyles.of(TaskStateKind.CANCELLED).argb(mocha))
-        assertEquals(0xFFF38BA8.toInt(), StateStyles.of(TaskStateKind.IMPORTANT).argb(mocha))
+        assertEquals(0xFFFAB387.toInt(), StateStyles.of(TaskStateKind.IMPORTANT).argb(mocha))
         assertEquals(0xFFF38BA8.toInt(), StateStyles.of(TaskStateKind.THUMBS_DOWN).argb(mocha))
         assertEquals(0xFF94E2D5.toInt(), StateStyles.of(TaskStateKind.IN_PROGRESS).argb(mocha))
 

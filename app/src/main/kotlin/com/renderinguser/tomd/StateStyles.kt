@@ -37,7 +37,7 @@ object StateStyles {
         StateStyle(TaskStateKind.SCHEDULED, R.drawable.ic_state_scheduled, accentRole = AccentRole.BLUE),
         StateStyle(TaskStateKind.CANCELLED, R.drawable.ic_state_cancelled, baseRole = BaseRole.OVERLAY2, strikeText = true),
         StateStyle(TaskStateKind.QUESTION, R.drawable.ic_state_question, accentRole = AccentRole.PEACH),
-        StateStyle(TaskStateKind.IMPORTANT, R.drawable.ic_state_important, accentRole = AccentRole.RED),
+        StateStyle(TaskStateKind.IMPORTANT, R.drawable.ic_state_important, accentRole = AccentRole.PEACH),
         StateStyle(TaskStateKind.STAR, R.drawable.ic_state_star, accentRole = AccentRole.YELLOW),
         StateStyle(TaskStateKind.QUOTE, R.drawable.ic_state_quote, accentRole = AccentRole.MAUVE),
         StateStyle(TaskStateKind.LOCATION, R.drawable.ic_state_location, accentRole = AccentRole.GREEN),
