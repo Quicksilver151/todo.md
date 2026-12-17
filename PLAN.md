@@ -481,7 +481,16 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     the 24dp checkbox icon is purely visual (the whole row is the hit target).
   - **Hold** (long-press) anywhere on a task row → the bottom-sheet Set state picker for the
     other variants (below). Holding alone does not modify the file until a variant is chosen.
-  - Tap a heading (or its chevron) → toggle its collapsed flag on disk.
+  - Tap a heading (or its chevron) → toggle its collapsed flag on disk. **Collapsing an
+    expanded heading animates (R9.19):** a quick (~180ms) framework `ValueAnimator` slides
+    the heading's visible descendant rows upward toward the heading (clipped below the
+    heading's bottom edge so they disappear into it) while every row after that cascading
+    section slides up by the same collapsed height to its new layout position; the old view
+    height is retained during the animation and shrinks to the collapsed height on finish.
+    The animation is purely visual over the already-updated collapsed document (file bytes
+    unchanged by the animation); any touch, theme/mode change or newer document update
+    finishes/cancels it immediately to the final layout, and system animation scale is
+    respected. Expanding a collapsed heading remains instant.
   - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
     no-ops.
   - **Scrolling/touch cancellation cancels any pending long-press:** holding a finger down
@@ -494,7 +503,8 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     dialog)**; tapping a heading chevron toggles collapse; holding a task row opens the
     state picker; **holding a heading opens the heading-level bottom sheet**; holding a drag
     handle opens its context menu (heading handle menu: rename inline, change level, add
-    below/after, move section, expand/collapse, delete).
+    below/after, move section, expand/collapse, delete); collapsing via the menu or heading
+    chevron/tap uses the same slide-into-heading collapse animation.
   - Inline text editing: the overlay sits exactly over the row's text area (same color/
     size/bold styling and wrapping where practical), commits on IME Done or focus loss via
     the conflict-safe edit engine, cancels on Back, and keeps the checkbox/chevron and

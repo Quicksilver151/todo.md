@@ -116,6 +116,9 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
   original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for
   confirmation when children are involved.
+- Collapsing a heading animates its items sliding up into the heading (~180ms) while the
+  rows below close smoothly; the file's collapse flag is still written immediately and
+  expanding remains instant.
 - Context menus for tasks/bullets/headings (hold the handle): set state, edit text (inline),
   add task/heading below, change heading level, move up/down, indent/outdent,
   expand/collapse, delete. Holding a heading itself opens a compact bottom-sheet vertical

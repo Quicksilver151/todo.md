@@ -870,6 +870,15 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       monotonic gap sequence 0/100/190/340, gap above H2a = Before H2a (H3 right under H1),
       original-slot gap deduped no-op, end gap deduped ChildOf H1; coincident Before/section
       boundary tests updated. Device QA not run — no device access per owner.
+- [ ] **R9.19** Animate heading collapse: on a real expanded→collapsed document transition,
+      run a quick (~180ms) framework `ValueAnimator` (respecting system animation scale)
+      that slides the old visible descendant rows upward into/behind the heading's bottom
+      edge (clipped) while new rows after the section slide up from their old positions to
+      the collapsed layout; keep old view height during animation then shrink; any touch,
+      theme/mode change or new document update finishes/cancels immediately; expanding stays
+      instant. Add pure `CollapseAnimation` geometry/transition helper + JVM tests, wire into
+      DocumentView setDocument/onDraw/onMeasure/touch handling; verify tests/build (no device
+      access), commit (`feat(ui): animate heading collapse`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
@@ -1011,6 +1020,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested a quick animation when collapsing under a heading so items move up into the heading instead of disappearing instantly. Added R9.19 and updated PLAN §7.2/README: ~180ms ValueAnimator slides visible descendant rows up clipped under the heading bottom while following rows slide up to collapsed positions; old height retained during animation, touch/update cancels, expand stays instant. No phase/order change. | Owner requested heading collapse animation (2026-12-18). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner reported heading drag placement jumps all over up/down while moving slowly. Replaced nearest-heading-row/half targeting with deterministic nearest-valid-gap snapping (gaps above headings + section ends + original no-op slot, excluding dragged subtree, deduped coincident gaps); added R9.18 and updated PLAN §7.3/README. No phase/order change. | Owner reported unstable heading placement during slow drags (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner still could not move H3 to right under H1, only between H2a/H2b, because higher-level heading targets always resolved ChildOf regardless of pointer half, so Before(H2a) was unreachable. Added R9.17 and updated PLAN §7.3/README: upper half of any heading row (including higher-level/ancestor) resolves Before(target) with line above it; lower half keeps ChildOf for higher-level or After for same/deeper. No phase/order change. | Owner could not place H3 right under H1 before H2a (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner said "dont use bullets. this is a todo app" after a QA fixture rendered a plain `- item` bullet dot. Added R9.16 and updated AGENTS.md testing rules, PLAN §10 and R9.14 examples/changelog to use task items `- [ ] ...` in QA/manual fixtures and doc examples; bullet Markdown stays supported by parser tests. No phase/order change. | Owner requires task items instead of bullets in QA/examples (2026-12-17). |
