@@ -407,9 +407,12 @@ icon buttons on top, document list in the middle, floating **H+** / **+** button
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp + top inset, mantle background)
 
 - Left: a clickable **file-switcher title**, bold, ~22sp, active main-accent color (lavender
-  `#b4befe` by default), ellipsized, with a selectable/ripple touch area. Its text is the
-  open document's display name; when no file is open it reads **`select file`** (not
-  `todo.md`).
+  `#b4befe` by default), ellipsized to a max width that leaves room for the three icon
+  buttons, with a flexible spacer pushing the buttons right (title width wraps its text).
+  **Tap feedback is a bounded rounded-rectangle ripple clipped to the title's own bounds
+  (never a borderless circle) and must not extend up into the status/notification-bar
+  area.** Its text is the open document's display name; when no file is open it reads
+  **`select file`** (not `todo.md`).
   - No recent files yet → tapping performs the same action as the folder icon (opens the SAF
     document picker).
   - Recent history non-empty → tapping opens the quick-switch popup anchored at the top-left
@@ -836,7 +839,8 @@ text editing of task/bullet/heading text (no popup; commits on Done/focus loss, 
 cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
 keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
 finishes inline editing and hides keyboard/cursor first); landscape header ribbon spans
-full width behind side insets; + appends empty task at bottom
+full width behind side insets; title tap feedback bounded rounded rect (not a borderless
+circle into notification area); + appends empty task at bottom
 of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
 keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
