@@ -1,53 +1,19 @@
 # todo.md
 
 An ultra-lightweight Android todo app that is really a surgical Markdown editor. Point it at
-a plain `.md` file (for example one kept in sync by Syncthing) and it renders your headings
-and checklist items, while every interaction writes back only the exact character or line
-that changed — the rest of the file stays byte-for-byte untouched.
-
-- Opens one Markdown file via Android's document picker, remembers it, and keeps a history
-  of recently opened files to switch between.
-- Renders Markdown headings (with a `# > heading` collapsed-section marker), nested lists,
-  and all 22 checkbox states from `markview.nvim`, with matching icons and a Catppuccin Mocha
-  theme.
-- Strict source fidelity: CRLF/LF, BOM, trailing newline, spacing, and untouched lines are
-  preserved. Tasks inside code fences or HTML comments are never treated as tasks.
-- Check tasks with a tap, edit text, add/delete/reorder items by drag handle or swipe, and
-  change any task to any markview state. External file changes reload live without clobbering
-  edits.
-- Settings screen with built-in themes (Catppuccin Mocha/Macchiato/Frappé/Latte, Nord,
-  Gruvbox, and more) and a selectable main accent color. Default: Catppuccin Mocha with a
-  lavender accent.
-- Optional home-screen widget that refreshes every 30 minutes and lets you tick off tasks
-  without opening the app.
-- Offline only: no accounts, no cloud, no network permissions. Sync is left entirely to
-  whatever tool you already use on the file.
+a plain `.md` file — for example one kept in sync by Syncthing — and it turns your headings
+and checklist items into a fast, themed todo list. Every tap, edit, or reorder writes back
+only the exact characters that changed; the rest of your file stays byte-for-byte untouched.
+No account, no cloud, no network.
 
 ## Repository availability
 
 ## Installation
 
-## Build and run
-
-The toolchain is pinned in a Nix flake devShell. With Nix (flakes enabled):
-
-```sh
-nix develop
-```
-
-This provides JDK 21, Gradle, and Android SDK 36 (platform, build-tools, platform-tools) —
-no Android Studio required. Once the Gradle project is present (see [PLAN.md](PLAN.md)):
-
-```sh
-./gradlew test             # JVM tests for the parser/editor core
-./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
 ## AI disclosure
 
 This project uses the [0RWX](https://0rwx.com/) framework, extended with separate human/AI
-permission groups (same method as [NixGui](https://github.com/Quicksilver151/NixGui#ai-disclosure)).
+permission groups.
 
 | Actor | Permissions | Role |
 | --- | --- | --- |
@@ -65,3 +31,99 @@ docs have been hand-written; if that changes, the label becomes `rwx:rwx`.
 For AI, `x` covers repository-local builds, tests, and agentic tool use. It does not cover
 installing and using the app on the owner's phone, or the owner's Syncthing setup; those are
 human-run.
+
+## Features
+
+### Files and sync
+
+- Opens a Markdown file through Android's system document picker (SAF) and keeps read/write
+  access across launches. No storage permissions.
+- Keeps a history of up to 10 recently opened files; the history button switches between
+  them without re-picking, and entries can be forgotten.
+- Detects external changes while the app is open (on resume and by a lightweight 1-second
+  metadata poll) and reloads automatically.
+- Before every write, re-reads the file and verifies nothing changed underneath; if
+  Syncthing (or anything else) modified the file, the app refreshes instead of clobbering it.
+- Writes only the complete text rebuilt from preserved lines, so CRLF/LF, BOM, trailing
+  newline, odd spacing, and untouched lines survive every edit.
+
+### Markdown rendering
+
+- ATX headings H1–H6 with sized, colored titles (pink H1, peach H2, …) and level icons.
+- `# > heading` marks a collapsed section: everything until the next heading of the same or
+  higher level is hidden. Toggling collapse changes only that heading line.
+- Nested lists with indent guides, ordered lists, bullets, continuation lines, muted prose,
+  and monospace code fences.
+- Task checkboxes in all 22 states from `markview.nvim` (` `, `x`/`X`, `/`, `>`, `<`, `-`,
+  `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`) with
+  vector icons and colors mapped from markview's highlight groups.
+- Checked and cancelled tasks are dimmed and struck through; other custom states keep
+  readable text and their state icon.
+- Inline formatting in titles and task text: bold, italic, strikethrough, inline code, links,
+  and backslash escapes. Raw Markdown is always what gets edited.
+- Tasks and headings inside fenced code blocks or HTML comments are ignored and never
+  modified.
+
+### Editing
+
+- **View mode:** tap a checkbox to toggle done/undone; tap task text to pick any of the 22
+  states from an icon grid; tap a heading to expand/collapse it; long-press for the full
+  context menu.
+- **Edit mode:** everything above, plus a `≡` drag handle on every row, swipe-left to delete,
+  tap task text to edit, and floating **H+** (add heading) and **+** (add task) buttons.
+- Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
+  edge auto-scroll; indentation follows the new siblings.
+- Swipe-left to delete a block or subtree, with a short-lived **Undo** pill that restores the
+  original bytes. Menu deletes ask for confirmation when children are involved.
+- Context menus for tasks and headings: set state, edit text, add task/heading below, change
+  heading level, move up/down, indent/outdent, expand/collapse, delete.
+- Tapping the checkbox preserves whether the file used `x` or `X`; checking a fresh task
+  follows the document's dominant casing (default `x`).
+
+### Themes and settings
+
+- Settings screen (gear icon) with live preview and instant application.
+- Built-in themes: Catppuccin Mocha (default), Macchiato, Frappé, Latte; Nord; Gruvbox Dark
+  and Light; Dracula; Tokyo Night; One Dark; Rosé Pine; Solarized Dark and Light.
+- Main accent color picker: 14 swatches from the active theme's accent palette, plus reset to
+  the theme default. The accent drives the title, top-bar icons, H+ button, dialog buttons,
+  highlights, and widget refresh icon.
+- Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
+  icons, dialogs, system bars, and widget consistently; settings persist across launches.
+
+### Home-screen widget
+
+- Resizable card in the active theme showing up to 8 open tasks (respecting collapsed
+  sections) grouped under their headings.
+- Tick a task directly from the widget; the change is written to the Markdown file
+  immediately, with the same stale-file safety check.
+- Refresh button, plus automatic refresh every 30 minutes (the Android system minimum),
+  after in-app edits, and on widget interactions. No alarms, services, or background polling.
+- Clear fallback states when no file is chosen, the file is unavailable, or everything is
+  done.
+
+### Lightweight by design
+
+- Release APK target under 500 KB: no AndroidX, no Compose, no Material Components, no
+  database, no third-party runtime libraries.
+- Custom-drawn document view renders only visible rows; typical files parse in under a
+  millisecond.
+- Zero network permissions, zero telemetry, zero background services. Everything works in
+  airplane mode.
+
+## Build and run
+
+The toolchain is pinned in a Nix flake devShell. With Nix (flakes enabled):
+
+```sh
+nix develop
+```
+
+This provides JDK 21, Gradle, and Android SDK 36 (platform, build-tools, platform-tools) —
+no Android Studio required. Once the Gradle project is present (see [PLAN.md](PLAN.md)):
+
+```sh
+./gradlew test             # JVM tests for the parser/editor core
+./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
