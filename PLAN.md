@@ -88,7 +88,10 @@ todo-md/
 ├── AGENTS.md                   # agent workflow, testing rules, commit format
 ├── README.md                   # user-facing overview, features, build instructions
 ├── art/
-│   └── icons/                  # launcher icon vector sources: todo-md-default.svg (+ alternates in Phase 5)
+│   └── icons/                  # launcher icon vector sources: todo-md-default.svg (+ alternates in Phase 6)
+├── scripts/
+│   ├── dev-deploy.sh           # quick debug build → adb install -r → launch MainActivity
+│   └── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -107,7 +110,7 @@ todo-md/
         ├── kotlin/dev/todomd/app/…
         └── res/
             ├── drawable/       # ~22 state icons + heading/bullet/chevron/refresh/file icons
-            ├── mipmap-anydpi-v26/ # adaptive launcher icon XML per icon variant (Phase 5)
+            ├── mipmap-anydpi-v26/ # adaptive launcher icon XML per icon variant (Phase 6)
             ├── layout/         # widget layouts, empty-state (no app row layouts needed)
             ├── values/         # colors.xml (Mocha), themes.xml, strings.xml, dimens.xml
             └── xml/            # todo_widget_info.xml (appwidget-provider)
@@ -126,15 +129,19 @@ todo-md/
 - `ANDROID_HOME` / `ANDROID_SDK_ROOT` exported; `shellHook` writes `local.properties`
   (`sdk.dir=…`, gitignored) and ensures `gradlew` is executable.
 - Basic tools: `git`, `curl`, `unzip`, `zip`.
+- `adb` (36.0.2) comes from the shared `androidenv` platform-tools set already in the
+  package list (`android.platform-tools` + the SDK's `platform-tools` directory on `PATH`);
+  no duplicate adb package is added. `adb version` works inside `nix develop`.
 
 Usage:
 
 ```sh
 nix develop                 # or `direnv allow` with .envrc
-./gradlew test              # JVM tests for :core
+./gradlew test              # JVM tests for :core / :app
 ./gradlew assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease   # unsigned/minified release build
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+scripts/dev-deploy.sh       # build debug APK, adb install -r, launch on connected phone
+scripts/device-smoke.sh     # deploy + adb smoke checks; logs/screenshot in build/device-qa/
 ```
 
 Gradle itself downloads AGP/Kotlin/JUnit artifacts from Google Maven and Maven Central on
@@ -621,7 +628,7 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   valid `#rrggbb` colors; its default accent role exists; Catppuccin Mocha defaults equal the
   documented hex values; role keys are identical across themes so accent choices carry over.
 
-### Manual QA checklist (run in ROADMAP Phase 11)
+### Manual QA checklist (run in ROADMAP Phase 12)
 
 SAF pick + persist across reboot; recent-files history: open several files, switch between
 them via history, forget an entry, revoked permission handling; Syncthing edit while app open
@@ -634,6 +641,59 @@ first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable
 switch each variant from Settings, verify the default matches `art/icons/todo-md-default.svg`,
 launcher updates after refresh, choice survives restart/reboot, no duplicate launcher entries,
 document untouched; airplane mode (everything works); system bars themed.
+
+### Device testing flow (adb, real phone)
+
+On-device verification uses `adb` from the devShell and two executable scripts. No AndroidX
+instrumentation or test libraries are added: host JVM tests remain the logic gate, and device
+QA is the adb scripts below plus the manual checklist above.
+
+**Quick debug loop — `scripts/dev-deploy.sh`**
+
+- Usage: `scripts/dev-deploy.sh [-s SERIAL] [--no-build] [--no-launch]` (`--help` prints
+  usage). Works from any directory (resolves the repo root) and re-executes itself inside
+  `nix develop "$ROOT" -c bash …` if `adb`/`java` are missing, unless already in the
+  devShell. `--no-build` reuses the existing debug APK; `--no-launch` installs only.
+- Device selection: `-s/--serial`, else `ANDROID_SERIAL`, else the only `device` entry from
+  `adb devices`. Zero devices → prints `adb devices -l` plus USB-debugging and
+  `adb connect <ip>:<port>` (wireless debugging) hints and exits 2. Multiple devices → lists
+  them and exits 2. A specified serial not in the `device` state → exits 2.
+- Steps: `./gradlew :app:assembleDebug --console=plain` (unless `--no-build`); verify
+  `app/build/outputs/apk/debug/app-debug.apk`; `adb -s SERIAL install -r APK` (a failed install
+  or a non-`Success` result exits 1 with a signing/uninstall hint); `adb -s SERIAL shell am
+  start -W -n dev.todomd.app/.MainActivity` (unless `--no-launch`).
+- Use this for the fast inner loop: build → install → look at the phone.
+
+**Automated adb smoke — `scripts/device-smoke.sh`**
+
+- Usage: `scripts/device-smoke.sh [-s SERIAL] [--no-build] [--no-deploy] [--no-launch]`
+  (`SMOKE_WAIT_SECONDS`, default `2`, controls the settle delay after launch). Same device
+  selection/re-exec rules as `dev-deploy.sh`.
+- Flow: deploy via `dev-deploy.sh --no-launch` (skipped with `--no-deploy`; `--no-build` is
+  forwarded) → if launching: `adb logcat -c`, `adb shell am start -W -n
+  dev.todomd.app/.MainActivity`, sleep `SMOKE_WAIT_SECONDS` → checks:
+  1. `dumpsys activity activities` contains a `ResumedActivity` for
+     `dev.todomd.app/.MainActivity`;
+  2. fresh `logcat -d -v threadtime` contains no `FATAL EXCEPTION` and no
+     `AndroidRuntime: Process: dev.todomd.app`;
+  3. `pidof dev.todomd.app` reports a running pid;
+  4. `exec-out screencap -p` writes a non-empty PNG.
+- Every run writes artifacts to `build/device-qa/<YYYYmmdd-HHMMSS>/` (gitignored):
+  `launch.txt`, `activity.txt`, `logcat.txt`, `pid.txt`, `screen.png`. Each check prints
+  `PASS`/`FAIL`; the script exits non-zero if any check fails.
+- `--no-deploy --no-build` relaunches and checks an already-installed build; `--no-launch`
+  inspects the current device state without clearing logs (installing only if deploying).
+- It is a launch/crash smoke gate, not a substitute for the manual QA checklist (SAF,
+  Syncthing live reload, gestures, widget, theme/icon switching, etc.).
+
+**Recording results / no-device honesty**
+
+- After a successful device run, record the timestamped artifact folder and pass/fail/skipped
+  notes in the commit body and roadmap tick. Device-only QA items stay unticked with
+  "not run — no device" when no physical phone is attached; never claim a device run that did
+  not happen. Host tests (`./gradlew test`) still run and pass without a device.
+- If instrumentation tests are ever wanted, propose a framework-only runner + test-only JUnit
+  in this plan with owner approval first.
 
 ---
 
@@ -671,6 +731,7 @@ never push.
 | Launcher icon switching lag / interrupted alias switch / launcher cache | Enable new alias before disabling old ones; reconcile aliases with `app_icon_id` on startup; finish/relaunch cleanly; manual QA across launches/reboot; Settings note that launcher refresh may take a moment |
 | Gradle/AGP on NixOS (aapt2 binary) | SDK/build-tools come from nixpkgs `androidenv`; if AGP fetches its own aapt2, pin `android.aapt2FromMavenOverride` or set `android.builder.sdkDownload=false` in the devShell |
 | Kotlin stdlib bloating APK | R8 full mode, release minify + shrinkResources; check APK with `unzip -l` |
+| No physical phone attached during automated work | `dev-deploy.sh`/`device-smoke.sh` fail fast with device-list hints before building; device-only QA items stay unticked as "not run — no device"; smoke artifacts + manual checklist are recorded whenever a device is available |
 
 ---
 

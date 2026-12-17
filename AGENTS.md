@@ -137,6 +137,18 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - **Android build:** `./gradlew assembleDebug` and `./gradlew assembleRelease` must succeed.
   Release also verifies R8/resource shrinking, the ≤ 500 KB APK budget, and `unzip -l`
   contents; remember the read-only Nix SDK needs `buildToolsVersion = "36.0.0"`.
+- **Device testing (real phone over adb):** `adb` is already provided by the devShell's
+  shared `androidenv` platform-tools set (no separate adb package). Use
+  `scripts/dev-deploy.sh` for the fast debug loop (build → `adb install -r` → `am start`) and
+  `scripts/device-smoke.sh` for the adb smoke gate (resumed `MainActivity`, no fatal logcat
+  entry, process alive, screenshot/logcat under `build/device-qa/<timestamp>/`). Both accept
+  `-s SERIAL` / `ANDROID_SERIAL`, `--no-build`, re-exec inside `nix develop`, and fail cleanly
+  when no device is connected. Run the smoke script before calling UI/widget/SAF work
+  verified on device and record the artifact folder. Device-only checks stay unticked as
+  "not run — no device" when no phone is attached — never claim a device run you did not do.
+  Do not add AndroidX instrumentation/test libraries; on-device verification is these adb
+  scripts plus the `PLAN.md` §10 manual checklist (framework-only instrumentation would need
+  plan-first owner approval).
 - **Tests are not optional.** Never delete, skip, or weaken a test to get green; fix the code
   or, if the spec changed, update the spec and test together. Do not mark a roadmap item done
   while its checks fail.
@@ -228,7 +240,8 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 
 - `PLAN.md` — full app specification (start with §1 Vision and §2 Stack decisions).
 - `ROADMAP.md` — the phased checklist; work top-down and only on unticked items.
-- `PLAN.md` §10 — test requirements and manual QA checklist.
+- `PLAN.md` §10 — test requirements, manual QA checklist and the adb device testing flow.
+- `scripts/dev-deploy.sh`, `scripts/device-smoke.sh` — quick phone deploy and adb smoke gate.
 - `flake.nix` / `flake.lock` — pinned devShell (JDK 21, Gradle, Android SDK 36).
 - `README.md` — user-facing docs; keep its feature list in sync with user-visible changes.
 

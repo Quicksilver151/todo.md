@@ -18,14 +18,22 @@ The toolchain is pinned in a Nix flake devShell. With Nix (flakes enabled):
 nix develop
 ```
 
-This provides JDK 21, Gradle, and Android SDK 36 (platform, build-tools, platform-tools) —
-no Android Studio required. Once the Gradle project is present (see [PLAN.md](PLAN.md)):
+This provides JDK 21, Gradle, `adb`, and Android SDK 36 (platform, build-tools,
+platform-tools) — no Android Studio required. Once the Gradle project is present (see
+[PLAN.md](PLAN.md)):
 
 ```sh
 ./gradlew test             # JVM tests for the parser/editor core
 ./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease  # import/export/release build (minified)
+
+# On a phone with USB debugging (or after `adb connect <ip>:<port>` for wireless):
+scripts/dev-deploy.sh      # quick debug deploy: build, adb install -r, launch on the phone
+scripts/device-smoke.sh    # deploy + adb smoke check; saves screenshot/logcat to build/device-qa/
 ```
+
+Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--help`. See
+[PLAN.md](PLAN.md) §10 for the device testing flow.
 
 ## Features
 

@@ -23,10 +23,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 ## Current gate
 
 **Implementation gate: OPEN.** Phases 1–4 (project skeleton, core parser, surgical edit
-engine, themes/palettes/icons) are complete. Next up: Phase 5 (app icon variants & launcher
-switching) after the plan update that added it; the owner has asked for the plan/roadmap and
-default SVG only so far — no implementation of Phase 5 yet. Work proceeds top-down through
-this roadmap; tick items only after their checks pass.
+engine, themes/palettes/icons) are complete. Next up: Phase 5 (device testing & deploy
+tooling) — just added and approved by the owner for implementation now. Phase 6 (app icon
+variants & launcher switching) is planned; the owner asked only for the plan/roadmap and
+default SVG so far — no Phase 6 implementation yet. Work proceeds top-down through this
+roadmap; tick items only after their checks pass.
 
 ---
 
@@ -199,92 +200,128 @@ vectors only (no PNGs/bitmaps).
 
 ---
 
-## Phase 5 — App icon variants & launcher switching
+## Phase 5 — Device testing & deploy tooling
+
+Goal: a quick, reliable phone-based debug/test loop using adb from the existing shared
+devShell toolchain. See `PLAN.md` §3 and §10.
+
+- [ ] **R5.1** Keep adb in the shared devShell toolchain: `androidenv` platform-tools (`adb`
+      36.0.2) stays on `PATH` and `android.platform-tools` stays in the shared package set —
+      no duplicate adb package; verify `adb version` inside `nix develop`.
+- [ ] **R5.2** Add `scripts/dev-deploy.sh`: repo-root resolution and Nix devShell re-exec when
+      `adb`/`java` are missing; device selection (`-s/--serial`, `ANDROID_SERIAL`, or the sole
+      connected device, with clear zero/multiple/unauthorized/wireless hints and exit 2);
+      build `:app:assembleDebug` (skip with `--no-build`); verify APK; `adb install -r` with
+      `Success` check and signing hint; launch `dev.todomd.app/.MainActivity` via `am start
+      -W` (skip with `--no-launch`); `--help`. Verify `bash -n`, `--help`, and the no-device
+      error path; on-device run is recorded in Phase 12.
+- [ ] **R5.3** Add `scripts/device-smoke.sh`: deploy without launching (or `--no-deploy`;
+      `--no-build` forwarded); clear logcat and launch (unless `--no-launch`); settle
+      `SMOKE_WAIT_SECONDS` (default 2); assert a `ResumedActivity` for
+      `dev.todomd.app/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
+      `AndroidRuntime: Process: dev.todomd.app` in fresh logcat, `pidof dev.todomd.app` alive,
+      and a non-empty `screencap -p` PNG; write `launch.txt`, `activity.txt`, `logcat.txt`,
+      `pid.txt`, `screen.png` under `build/device-qa/<timestamp>/`; PASS/FAIL per check and
+      non-zero exit on failure; `--help`. Verify `bash -n`, `--help`, and the no-device error
+      path; on-device run is recorded in Phase 12.
+- [ ] **R5.4** Update docs: `PLAN.md` (§3 layout/devShell, §10 device testing flow, risks),
+      `AGENTS.md` (device testing rules + where-to-find), `README.md` (build/run + deploy/smoke
+      commands) and this roadmap (whole-roadmap refactor + change log).
+- [ ] **R5.5** Commit tools (`chore(tools): add adb deploy and device smoke scripts`).
+
+**Exit criteria:** adb available from the existing devShell set with no duplicate packages;
+scripts pass syntax/help checks and fail fast with clear hints when no device is connected;
+on-device smoke + manual QA are executed and recorded in Phase 12 when a phone is available,
+or honestly marked "not run — no device".
+
+---
+
+## Phase 6 — App icon variants & launcher switching
 
 Goal: ship multiple built-in launcher icon variants switchable from Settings, with the old
 app's `todo.md` M-check mark as the default. See `PLAN.md` §7.7.
 
-- [ ] **R5.1** Icon source set in `art/icons/`: default `todo-md-default.svg` is already saved
+- [ ] **R6.1** Icon source set in `art/icons/`: default `todo-md-default.svg` is already saved
       (Catppuccin Mocha mantle tile, lavender M stems + wedge, green check); author the
       starter alternates (`check`, `star`, `question`, `in-progress`, `important`) as SVGs
       using the same 108×108 grid and Mocha palette roles.
-- [ ] **R5.2** Android icon resources per variant: adaptive icon background color + vector
+- [ ] **R6.2** Android icon resources per variant: adaptive icon background color + vector
       foreground drawables converted from the SVGs, `mipmap-anydpi-v26/ic_launcher_<id>.xml`
       (and round icon) plus legacy fallback for API 26; vectors only, no bitmaps.
-- [ ] **R5.3** Manifest launcher aliases: remove the MAIN/LAUNCHER filter from
+- [ ] **R6.3** Manifest launcher aliases: remove the MAIN/LAUNCHER filter from
       `MainActivity`; add one exported `<activity-alias>` per variant targeting
       `.MainActivity` with its own icon/roundIcon and label (`default` enabled, all others
       `android:enabled="false"`).
-- [ ] **R5.4** `AppIconManager` + `IconCatalog` in `:app`: stable variant ids, display names,
+- [ ] **R6.4** `AppIconManager` + `IconCatalog` in `:app`: stable variant ids, display names,
       drawable + alias component names; read/write the `app_icon_id` pref (default `default`,
       unknown value falls back to `default`); on switch enable the chosen alias first, then
       disable every other alias via `PackageManager.setComponentEnabledSetting`; reconcile
       alias state with the pref on app start; never touch document data or widgets.
-- [ ] **R5.5** Pure unit tests: catalog completeness/uniqueness, default variant exists,
+- [ ] **R6.5** Pure unit tests: catalog completeness/uniqueness, default variant exists,
       id → alias/icon mapping, pref fallback and the alias-reconciliation decision helper.
-- [ ] **R5.6** Manual QA notes: switching each icon updates the launcher (allow launcher
+- [ ] **R6.6** Manual QA notes: switching each icon updates the launcher (allow launcher
       refresh lag), reverts cleanly, survives reboot, no duplicate launcher entries; record
       "not run — no device" honestly until tested on device.
-- [ ] **R5.7** Commit (`feat(app): add launcher icon variants and switching`).
+- [ ] **R6.7** Commit (`feat(app): add launcher icon variants and switching`).
 
 **Exit criteria:** catalog + six SVG sources exist, adaptive icons and default alias compile,
 `AppIconManager` pure logic unit-tested, no duplicate launcher entries; Settings UI hookup is
-completed in Phase 9 (`R9.6`–`R9.7`).
+completed in Phase 10 (`R10.6`–`R10.7`).
 
 ---
 
-## Phase 6 — App shell, file access, and recent-files history
+## Phase 7 — App shell, file access, and recent-files history
 
 Goal: open, persist, reload, write, and switch files safely, wrapped in the reference top
 bar. See `PLAN.md` §6, §7.1.
 
-- [ ] **R6.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
+- [ ] **R7.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
       bar, navigation bar; `MainActivity` skeleton with themed root.
-- [ ] **R6.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
+- [ ] **R7.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
       (eye/pencil, persisted default view), folder, gear buttons; empty state with "Open a
       Markdown file".
-- [ ] **R6.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
+- [ ] **R7.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
       fallback), `takePersistableUriPermission(READ|WRITE)`, display name via
       `OpenableColumns.DISPLAY_NAME`, persist current URI.
-- [ ] **R6.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
+- [ ] **R7.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
       top, current marker, forget releases non-current permission) + history dialog with
       switch and long-press forget; history serialization unit-tested in `:core` or app test.
-- [ ] **R6.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
+- [ ] **R7.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
       while resumed (mtime/size, byte-compare fallback); write path (re-read → snapshot
       compare → render new text → `openOutputStream("wt")` → update snapshot → notify widget);
       anchor re-apply or reload + notice on conflict; serialized writes; error banners and
       toasts; missing-permission handling.
-- [ ] **R6.6** Widget-refresh hook placeholder (implemented in Phase 10) and unit tests for
+- [ ] **R7.6** Widget-refresh hook placeholder (implemented in Phase 11) and unit tests for
       the pure parts (history, conflict decision helper).
-- [ ] **R6.7** Commit (`feat(app): …`, may be split into file-access and shell commits).
+- [ ] **R7.7** Commit (`feat(app): …`, may be split into file-access and shell commits).
 
 **Exit criteria:** pick → render data available; switching files via history works; external
 file change reloads; concurrent external edit prevents clobber and surfaces a notice.
 
 ---
 
-## Phase 7 — Document view and view mode
+## Phase 8 — Document view and view mode
 
 Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
 changes. See `PLAN.md` §4.5, §7.2, §7.4.
 
-- [ ] **R7.1** `DocumentView` inside `ScrollView`: flatten visible rows (respect collapse),
+- [ ] **R8.1** `DocumentView` inside `ScrollView`: flatten visible rows (respect collapse),
       row kinds (`HeadingRow`, `TaskRow`, `BulletRow`, `ContinuationRow`, `ProseRow`,
       `CodeRow`; comments hidden), `StaticLayout` with inline spans, cached per width/doc,
       measure full height, draw only rows inside `clipBounds`.
-- [ ] **R7.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
+- [ ] **R8.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
       checkbox icons tinted by state, checked/cancelled dimmed + struck, indentation guides
       (18dp per depth, capped), continuation/prose/code styling, touch targets ≥ 40dp,
       section spacing.
-- [ ] **R7.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
+- [ ] **R8.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
       DocumentStore); heading/chevron toggles collapse on disk; continuation/prose no-op.
-- [ ] **R7.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
+- [ ] **R8.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
       `GridLayout` of all 22 states (icon + name + `[char]`, selected highlighted), opened
       by tapping task text in view mode; sets state through edit engine.
-- [ ] **R7.5** Long-press hook on rows (menu implementation completed in Phase 8).
-- [ ] **R7.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
+- [ ] **R8.5** Long-press hook on rows (menu implementation completed in Phase 9).
+- [ ] **R8.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
       politely on external reload; empty/error states.
-- [ ] **R7.7** Manual QA subset: theme readability, collapse, state changes, large file
+- [ ] **R8.7** Manual QA subset: theme readability, collapse, state changes, large file
       scroll performance; commit (`feat(ui): …`).
 
 **Exit criteria:** view mode matches `PLAN.md` §7.2; tapping checkbox/heading/task behaves
@@ -292,30 +329,30 @@ as specified; file content after tap differs only in the expected char.
 
 ---
 
-## Phase 8 — Edit mode and gestures
+## Phase 9 — Edit mode and gestures
 
 Goal: full editing UX from the reference: handles, drag reorder, swipe delete + undo, FABs,
 menus, text editing. See `PLAN.md` §5, §7.2–7.5.
 
-- [ ] **R8.1** Mode toggle wiring: pencil/eye switch, persisted, default view; in edit mode
+- [ ] **R9.1** Mode toggle wiring: pencil/eye switch, persisted, default view; in edit mode
       draw `≡` handle at right of task/bullet/heading rows and show **H+** / **+** FABs
       (56dp rounded squares, accent colors, bottom-right); hide in view mode.
-- [ ] **R8.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
+- [ ] **R9.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
       target resolution by y + x/indent hint, valid drop, section boundary rule, invalid
       snap-back) + DocumentView integration: row translation, 2dp drop indicator, edge
       auto-scroll, `requestDisallowInterceptTouchEvent`, write subtree move/reorder on drop.
-- [ ] **R8.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
+- [ ] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
       subtree delete through edit engine; "Deleted · Undo" pill (bottom-left, ~5 s) restoring
       exact bytes through precondition check.
-- [ ] **R8.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
+- [ ] **R9.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
       by tapping task text in edit mode; long-press menus for tasks and headings with all
       operations from `PLAN.md` §7.4 (set state, edit, add task/heading below, move, indent/
       outdent, change level, expand/collapse, delete with child-count confirmation).
-- [ ] **R8.5** FAB actions: **+** opens add-task dialog and inserts at end of current section
+- [ ] **R9.5** FAB actions: **+** opens add-task dialog and inserts at end of current section
       (track last-interacted section; fallback last section/end); **H+** opens level picker
       H1–H6 + title dialog and inserts at end of current section with blank-line separation.
-- [ ] **R8.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
+- [ ] **R9.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
       swipe threshold decisions); manual gesture QA checklist; commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
@@ -323,28 +360,28 @@ undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gestur
 
 ---
 
-## Phase 9 — Settings screen: themes, accent and app icon
+## Phase 10 — Settings screen: themes, accent and app icon
 
 Goal: user-facing theme, main-accent and app-icon selection that applies live everywhere and
 persists. See `PLAN.md` §7.6 and §7.7.
 
-- [ ] **R9.1** `SettingsActivity` registered in manifest, opened by gear; themed top bar
+- [ ] **R10.1** `SettingsActivity` registered in manifest, opened by gear; themed top bar
       with back arrow + "Settings"; apply theme to system bars.
-- [ ] **R9.2** Theme section: list of theme cards with mini preview (base strip, heading
+- [ ] **R10.2** Theme section: list of theme cards with mini preview (base strip, heading
       sample, check, text sample, name, selected indicator); tap applies immediately and
       persists theme id.
-- [ ] **R9.3** Accent section: grid of the active theme's 14 accent swatches, selected ring/
+- [ ] **R10.3** Accent section: grid of the active theme's 14 accent swatches, selected ring/
       check, content descriptions, "Reset to theme default"; persist accent role key.
-- [ ] **R9.4** Live propagation: MainActivity, dialogs, and future widgets re-render on
-      change (widget refresh broadcast wired in Phase 10); recreate only if system bars need
+- [ ] **R10.4** Live propagation: MainActivity, dialogs, and future widgets re-render on
+      change (widget refresh broadcast wired in Phase 11); recreate only if system bars need
       it.
-- [ ] **R9.5** QA: every theme switches live, each accent selectable, reset works, persists
+- [ ] **R10.5** QA: every theme switches live, each accent selectable, reset works, persists
       after restart, first-run default is Mocha + lavender, light themes readable.
-- [ ] **R9.6** App icon section in Settings: preview grid/list of every `IconCatalog` variant
+- [ ] **R10.6** App icon section in Settings: preview grid/list of every `IconCatalog` variant
       (current marked, default labeled "todo.md"), tap applies through `AppIconManager` and
       persists; short note that the launcher may take a moment to refresh and document data
       is untouched.
-- [ ] **R9.7** QA: switch every icon variant from Settings, verify default matches
+- [ ] **R10.7** QA: switch every icon variant from Settings, verify default matches
       `art/icons/todo-md-default.svg`, choice survives restart, no duplicate launcher entries;
       commit (`feat(settings): …`) covering themes, accent and app icon picker.
 
@@ -353,26 +390,26 @@ remain in any UI surface; the app icon can be switched from Settings and persist
 
 ---
 
-## Phase 10 — Home-screen widget
+## Phase 11 — Home-screen widget
 
 Goal: themed 30-minute-refresh widget with minimal interaction. See `PLAN.md` §8.
 
-- [ ] **R10.1** `TodoWidgetProvider` + manifest receiver (`APPWIDGET_UPDATE`,
+- [ ] **R11.1** `TodoWidgetProvider` + manifest receiver (`APPWIDGET_UPDATE`,
       `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`), `res/xml` appwidget-provider
       (`updatePeriodMillis=1800000`, resize horizontal|vertical, targetCellWidth 3 /
       targetCellHeight 2, initial layout, `widgetCategory="home_screen"`), RemoteViews
       layouts (card, header, task row, fallback).
-- [ ] **R10.2** Rendering: read current doc via DocumentStore path, take up to 8 open tasks
+- [ ] **R11.2** Rendering: read current doc via DocumentStore path, take up to 8 open tasks
       (not checked) respecting collapsed sections, group under small heading labels, header
       with `todo.md` title + file name/progress + refresh button; empty/all-clear/unavailable
       fallbacks; apply active theme + accent colors.
-- [ ] **R10.3** Interactions: per-row checkbox broadcast with line index + old state + new
+- [ ] **R11.3** Interactions: per-row checkbox broadcast with line index + old state + new
       state + expected raw line hash; receiver verifies line, writes single char (toggle
       rule), refreshes all widgets either way; refresh button re-reads; title opens app.
-- [ ] **R10.4** Run on quick worker thread/`goAsync` with completion guard; no alarms,
+- [ ] **R11.4** Run on quick worker thread/`goAsync` with completion guard; no alarms,
       services, or polling; widget refresh triggered after every in-app write and on theme/
       accent change.
-- [ ] **R10.5** Manual widget QA (toggle, stale conflict, refresh, 30-min declaration, boot,
+- [ ] **R11.5** Manual widget QA (toggle, stale conflict, refresh, 30-min declaration, boot,
       permission missing, resizing, theme change); commit (`feat(widget): …`).
 
 **Exit criteria:** widget meets `PLAN.md` §8; toggling from the widget changes only the
@@ -380,26 +417,27 @@ state char in the file; no background components beyond the widget provider/rece
 
 ---
 
-## Phase 11 — QA, polish, and release
+## Phase 12 — QA, polish, and release
 
 Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
 
-- [ ] **R11.1** Full test suite green (`./gradlew test`); benchmarks recorded (parse 100
+- [ ] **R12.1** Full test suite green (`./gradlew test`); benchmarks recorded (parse 100
       tasks < 5 ms, 1 MB < 100 ms).
-- [ ] **R11.2** Run the complete manual QA checklist from `PLAN.md` §10 on a device
+- [ ] **R12.2** Run `scripts/device-smoke.sh` (record the `build/device-qa/<timestamp>/`
+      artifact folder) and the complete manual QA checklist from `PLAN.md` §10 on a device
       (including: every app-icon variant switches from Settings, the default matches
       `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher entries);
       fix failures; record pass/not-run notes in the commit body.
-- [ ] **R11.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
+- [ ] **R12.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
       verify APK ≤ 500 KB (stretch ≤ 350 KB) with `ls -l`/`unzip -l`; remove any dead
       resources/code revealed.
-- [ ] **R11.4** Spot-check cold start (≤ 200 ms warm target), memory, and idle behavior (no
+- [ ] **R12.4** Spot-check cold start (≤ 200 ms warm target), memory, and idle behavior (no
       work when closed); fix regressions.
-- [ ] **R11.5** Docs: update `README.md` features/build steps to shipped reality (including
+- [ ] **R12.5** Docs: update `README.md` features/build steps to shipped reality (including
       the switchable app icon variants); keep *Repository availability* and *Installation*
       blank unless the owner supplies URLs/binaries; update `PLAN.md` open questions/defaults;
       AI disclosure stays at the bottom.
-- [ ] **R11.6** Ensure every roadmap item is ticked or explicitly moved/removed with a
+- [ ] **R12.6** Ensure every roadmap item is ticked or explicitly moved/removed with a
       change-log entry; tick this one; final release commit (`chore(release): …`), no push.
 
 **Exit criteria:** release APK within budget, QA checklist complete, docs consistent, clean
@@ -413,6 +451,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (device testing & deploy tooling, R5.1–R5.5); renumbered old Phases 5–11 to Phases 6–12 with all task IDs shifted; added `scripts/device-smoke.sh` run to Phase 12 QA (`R12.2`); re-read and verified dependencies (adb tooling first, then icon variants, app shell, settings, widget, QA/release). | Owner needs adb-based phone testing tools and a quick debug-deploy script; adb already exists in the shared devShell set so no duplicate package is added. |
 | 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (app icon variants & launcher switching, R5.1–R5.7); renumbered old Phases 5–10 to Phases 6–11 with all task IDs shifted accordingly; added Settings icon-picker tasks R9.6–R9.7 and updated Phase 11 QA/docs items. Re-read and verified dependency order (assets/manifest/switching before app shell, Settings UI, widget, release). | Owner requested multiple switchable app icons with the old app image as the default variant and a changers section in Settings; plan updated in `PLAN.md` §7.7 + `art/icons/todo-md-default.svg` saved. |
 | 2026-12-17 | Corrected Phase 4 R4.1 base-role count from 15 to 12 (the 12 roles listed and defined in `PLAN.md` §4.5/§7.6); no phase/order/scope change. | Typo fix found while implementing Phase 4. |
 | 2026-12-17 | Initial roadmap created from the draft commit/milestone sections of `PLAN.md`; `PLAN.md` trimmed to spec-only with a pointer here. Phases 0–10 established (incl. themes/settings phase, reference-UI gestures, whole-roadmap refactor rules). | Owner asked for plan-first workflow, `PLAN.md` as full spec, and a checklist roadmap as the integration process; process details moved to `AGENTS.md`. |
