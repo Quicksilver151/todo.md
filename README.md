@@ -54,14 +54,18 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 ### Markdown rendering
 
-- ATX headings H1–H6 with sized, colored titles (pink H1, peach H2, …) and level icons.
+- ATX headings H1–H6 with a collapse chevron and sized, colored bold titles (red H1,
+  peach H2, …) — no H1–H6 badges or level text.
 - `# > heading` marks a collapsed section: everything until the next heading of the same or
   higher level is hidden. Toggling collapse changes only that heading line.
 - Nested lists with indent guides, ordered lists, bullets, continuation lines, muted prose,
   and monospace code fences.
 - Task checkboxes in all 22 states from `markview.nvim` (` `, `x`/`X`, `/`, `>`, `<`, `-`,
   `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`) with
-  vector icons and colors mapped from markview's highlight groups.
+  vector icons following the reference app: rounded-square Todo/Done checkboxes, timer,
+  gray circle-minus Cancelled, `!`, circled `?`, paper plane, briefcase Business, bookmark,
+  flame Fire/Urgent, star, info, compass Location, thumbs up/down, key, zigzag Up/Down stocks
+  lines, birthday cake, and quote/saved/idea.
 - Checked and cancelled tasks are dimmed and struck through; other custom states keep
   readable text and their state icon.
 - Inline formatting in titles and task text: bold, italic, strikethrough, inline code, links,
@@ -71,11 +75,14 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 ### Editing
 
-- **View mode:** tap a checkbox to toggle done/undone; tap task text to pick any of the 22
-  states from an icon grid; tap a heading to expand/collapse it; long-press for the full
-  context menu.
-- **Edit mode:** everything above, plus a `≡` drag handle on every row, swipe-left to delete,
-  tap task text to edit, and floating **H+** (add heading) and **+** (add task) buttons.
+- **View mode:** tap anywhere on a task row to toggle empty ↔ checked (rounded-square
+  checkbox icons); hold a task row to slide up a bottom-sheet state picker with all 22
+  states as 5-column icon tiles labelled only with their single symbol character (`x`, `/`,
+  `?`, `!`, …) and no descriptions; tap a heading to expand/collapse it; hold heading/bullet
+  rows for their context menu.
+- **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
+  toggle, tap task text to edit, hold handle for the task menu, and floating **H+** (add
+  heading) and **+** (add task) buttons.
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
   edge auto-scroll; indentation follows the new siblings.
 - Swipe-left to delete a block or subtree, with a short-lived **Undo** pill that restores the

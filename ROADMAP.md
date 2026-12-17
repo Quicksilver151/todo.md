@@ -24,9 +24,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 **Implementation gate: OPEN.** Phases 1–7 are complete. Phase 8 (document view and view
 mode) is implemented (R8.1–R8.6) with host tests and device rendering verified; its R8.7
-interaction/large-file manual QA subset stays unticked and is carried into Phase 12 device
-QA. Next implementation phase: Phase 9 (edit mode and gestures). Work proceeds top-down
-through this roadmap; tick items only after their checks pass.
+interaction/large-file manual QA subset stays unticked (carried into Phase 12), and a small
+owner design change is queued as R8.8–R8.9 (tap anywhere on a task toggles; hold opens the
+bottom-sheet state picker with symbol-only tiles; remove H-badges; H1 red; rounded-square
+checkbox icons). Next implementation phase after that: Phase 9 (edit mode and gestures).
+Work proceeds top-down through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -372,7 +374,7 @@ notice.
 
 ---
 
-## Phase 8 — Document view and view mode (implementation complete; R8.7 device QA pending)
+## Phase 8 — Document view and view mode (implementation complete; R8.8–R8.9 refinements + R8.7 device QA pending)
 
 Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
 changes. See `PLAN.md` §4.5, §7.2, §7.4.
@@ -381,15 +383,19 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       row kinds (`HeadingRow`, `TaskRow`, `BulletRow`, `ContinuationRow`, `ProseRow`,
       `CodeRow`; comments hidden), `StaticLayout` with inline spans, cached per width/doc,
       measure full height, draw only rows inside `clipBounds`.
-- [x] **R8.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
+- [x] **R8.2** Visual spec: themed colors via roles, heading chevron/colors/sizes, task
       checkbox icons tinted by state, checked/cancelled dimmed + struck, indentation guides
       (18dp per depth, capped), continuation/prose/code styling, touch targets ≥ 40dp,
-      section spacing.
-- [x] **R8.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
-      DocumentStore); heading/chevron toggles collapse on disk; continuation/prose no-op.
-- [x] **R8.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
-      `GridLayout` of all 22 states (icon + name + `[char]`, selected highlighted), opened
-      by tapping task text in view mode; sets state through edit engine.
+      section spacing. *(Refined by R8.9: no H1–H6 badges, H1 red, rounded-square checkbox
+      icons.)*
+- [x] **R8.3** Hit testing + tap: whole task row toggles empty ↔ checked (optimistic repaint
+      + write via DocumentStore); heading/chevron toggles collapse on disk; continuation/
+      prose no-op; hold hook. *(Refined by R8.8: tap-anywhere toggle, hold opens state
+      picker.)*
+- [x] **R8.4** Set state picker: themed bottom-sheet grid of all 22 states with icon tiles
+      and single symbol/letter labels (selected highlighted), opened by holding a task row;
+      sets state through edit engine. *(Refined by R8.9: 5-column bottom sheet, symbol-only
+      tiles, no descriptions.)*
 - [x] **R8.5** Long-press hook on rows (menu implementation completed in Phase 9).
 - [x] **R8.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
       politely on external reload; empty/error states.
@@ -398,16 +404,44 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       subset pending** (theme readability observed in device screenshot; collapse/state
       picker/large-file interaction QA carried to Phase 12 `R12.2`).
 
-**Verification 2026-12-17:** `./gradlew test assembleDebug` green — 198 test executions,
-0 failures (`DocumentRowsTest` 6 new). Device smoke passed (artifact
+- [ ] **R8.8** View-mode interaction refinement: tap anywhere on a task row (icon, text or
+      blank area) toggles empty ↔ checked (no separate text-tap action; the 24dp checkbox
+      is purely visual); holding a task row opens the state picker without writing until a
+      variant is chosen; heading tap still collapses; hold heading/bullet row hook; update
+      strings/accessibility and commit.
+- [ ] **R8.9** Bottom-sheet state picker + visual refinements: replace the centered
+      `AlertDialog` with a slide-up bottom-sheet `Dialog` (transparent window,
+      `Gravity.BOTTOM`, full width, rounded top `SURFACE0` sheet, centered handle, 5-column
+      grid of 58dp rounded tiles showing only the state icon + single representative
+      symbol/letter below — no names/descriptions rendered; selected `SURFACE2` + accent
+      stroke; outside/Back cancels; external reload/pause dismisses). Remove H1–H6 badge/icon
+      from heading rows (chevron + title only); set H1 accent role to **RED** (`#f38ba8`);
+      replace checkbox icons with rounded-edge rectangles (unchecked outline, checked
+      filled green with check cutout). Replace state icons/roles with the reference app list:
+      In progress teal timer; Cancelled gray circle-minus; Important red `!`; Question peach
+      circled `?`; Paper Plane blue; Business (`<`) blue briefcase; Bookmark mauve; Fire /
+      Urgent (`f`) peach flame; Star yellow; Info blue; Location (`l`) green compass; Pro green
+      / Con red thumbs; Key yellow; Up/Down stocks (`u`/`d`) green/red zigzag trend lines;
+      Birthday cake (`w`) pink cake; **use outline/stroke versions for all state icons
+      except the filled Done checkbox and filled In progress timer/pie**; update state
+      accessibility names accordingly. Update
+      `HeadingStyles`/`StatePickerStyles`/`StateStylesTest` and `DocumentView`/`MainActivity`;
+      verify with host tests and device screenshots.
+- [ ] **R8.10** Commit the refinements (`feat(ui): refine view-mode toggling, bottom-sheet
+      picker and heading/checkbox styles`) and record verification.
+
+**Verification (initial implementation) 2026-12-17:** `./gradlew test assembleDebug` green —
+198 test executions, 0 failures (`DocumentRowsTest` 6 new). Device smoke passed (artifact
 `build/device-qa/20261217-145720`); screenshot shows the rendered document view: pink H1
 `Uni`/`Archived`, peach H2, yellow H3, chevrons + H1–H3 badges, green check icons with
-dimmed struck completed rows matching the reference. Checkbox/heading write taps, the
-state-picker dialog and large-file scrolling were not manually exercised on device (phone
-was in use/locked), so `R8.7` remains unticked for Phase 12 QA.
+dimmed struck completed rows matching the reference. *(Superseded in part by R8.8–R8.9:
+H1 becomes red, H-badges are removed, checkboxes become rounded squares.)* Checkbox/heading
+write taps, the state-picker dialog and large-file scrolling were not manually exercised on
+device (phone was in use/locked), so `R8.7` remains unticked for Phase 12 QA.
 
-**Exit criteria:** view mode matches `PLAN.md` §7.2; tapping checkbox/heading/task behaves
-as specified; file content after tap differs only in the expected char.
+**Exit criteria:** view mode matches `PLAN.md` §7.2; tapping anywhere on a task toggles and
+holding it opens the bottom-sheet variant picker; heading tap behaves as specified; file
+content after tap differs only in the expected char.
 
 ---
 
@@ -428,9 +462,11 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       subtree delete through edit engine; "Deleted · Undo" pill (bottom-left, ~5 s) restoring
       exact bytes through precondition check.
 - [ ] **R9.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
-      by tapping task text in edit mode; long-press menus for tasks and headings with all
-      operations from `PLAN.md` §7.4 (set state, edit, add task/heading below, move, indent/
-      outdent, change level, expand/collapse, delete with child-count confirmation).
+      by tapping task text in edit mode (checkbox tap toggles; holding task row opens the
+      bottom-sheet state picker); edit-mode context menus opened by holding the `≡` drag
+      handle (tasks/bullets) or heading row, with all operations from `PLAN.md` §7.4 (set
+      state, edit text, add task/heading below, move, indent/outdent, change level,
+      expand/collapse, delete with child-count confirmation).
 - [ ] **R9.5** FAB actions: **+** opens add-task dialog and inserts at end of current section
       (track last-interacted section; fallback last section/end); **H+** opens level picker
       H1–H6 + title dialog and inserts at end of current section with blank-line separation.
@@ -509,9 +545,12 @@ Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
       artifact folder) and the complete manual QA checklist from `PLAN.md` §10 on a device
       (including: ribbon title shows `select file`/open file name and opens the top-left
       quick-switch popup with file names + full paths; long-press forget works; no clock icon;
-      every app-icon variant switches from Settings, the default matches
-      `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher entries);
-      fix failures; record pass/not-run notes in the commit body.
+      tap anywhere on a task toggles empty ↔ checked with rounded-square checkbox icons;
+      holding a task slides up the 5-column bottom-sheet variant picker with only single
+      symbol letters under the icons (no descriptions), outside/Back cancels without writing;
+      H1 red with no H1–H6 badges; every app-icon variant switches from Settings, the default
+      matches `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher
+      entries); fix failures; record pass/not-run notes in the commit body.
 - [ ] **R12.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
       verify APK ≤ 500 KB (stretch ≤ 350 KB) with `ls -l`/`unzip -l`; remove any dead
       resources/code revealed.
@@ -535,6 +574,9 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** icon style rule confirmed — all state icons except the Done checkbox and In progress timer/pie use outline/stroke versions, not filled silhouettes; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4. | Owner clarified outline preference (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner supplied the proper icon set from the old app — scheduled `<` becomes a blue briefcase ("Business"), `f` becomes a peach flame ("Fire / Urgent"), `l` becomes a green compass, `u`/`d` become green/red zigzag stock trend lines, `w` becomes a pink birthday cake, Cancelled gray circle-minus, In progress teal timer, Important red `!`, Question peach circled `?`, Bookmark mauve, Info blue, Con red; state accessibility names updated; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4 and README. | Owner provided reference icon list (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner design refinement for view mode — tapping anywhere on a task row toggles empty ↔ checked (checkbox is purely visual; no text-tap state picker), holding a task row opens the state picker; state picker moves from centered 4-column labelled `AlertDialog` to a slide-up bottom-sheet `Dialog` with a 5-column grid of rounded icon tiles labelled only with the single representative symbol/letter (no descriptions); heading rows lose H1–H6 badges and H1 color becomes red; unchecked/checked checkbox icons become rounded-edge rectangles instead of circles. Reopened Phase 8 with R8.8–R8.10, updated R8.2–R8.4 wording, R9.4 edit-mode menu/tap semantics, R12.2 manual QA and gate; re-read all phases and confirmed order/dependencies unchanged. Spec updated in `PLAN.md` §4.4/§4.5/§7.2/§7.4/§10 and README. | Owner requested these view-mode and visual changes (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner design change — top ribbon title becomes the clickable file switcher (`select file` when none open, otherwise the open file name; opens picker with empty history or a top-left anchored quick-switch popup with file name + full path in small text otherwise); clock/history icon removed from the ribbon (title + mode/folder/gear only). Reopened Phase 7 with follow-up tasks R7.8–R7.10, updated R7.2/R7.4 summaries/exit criteria and Phase 12 QA wording; re-read all phases and confirmed order/dependencies unchanged (no renumbering needed). Spec updated in `PLAN.md` §1/§6.1/§7.1/§10 and README. | Owner changed the top-bar design decision (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (device testing & deploy tooling, R5.1–R5.5); renumbered old Phases 5–11 to Phases 6–12 with all task IDs shifted; added `scripts/device-smoke.sh` run to Phase 12 QA (`R12.2`); re-read and verified dependencies (adb tooling first, then icon variants, app shell, settings, widget, QA/release). | Owner needs adb-based phone testing tools and a quick debug-deploy script; adb already exists in the shared devShell set so no duplicate package is added. |
 | 2026-12-17 | **Whole-roadmap refactor:** inserted new Phase 5 (app icon variants & launcher switching, R5.1–R5.7); renumbered old Phases 5–10 to Phases 6–11 with all task IDs shifted accordingly; added Settings icon-picker tasks R9.6–R9.7 and updated Phase 11 QA/docs items. Re-read and verified dependency order (assets/manifest/switching before app shell, Settings UI, widget, release). | Owner requested multiple switchable app icons with the old app image as the default variant and a changers section in Settings; plan updated in `PLAN.md` §7.7 + `art/icons/todo-md-default.svg` saved. |

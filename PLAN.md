@@ -214,30 +214,42 @@ Order/names follow `markview.nvim`'s `markdown_inline.checkboxes` config and
 `extras/checkboxes.lua` state table. Android icons are our vector equivalents (Material-style
 names below are the intended glyphs; final paths tuned in Phase 4). Colors are Catppuccin Mocha.
 
-| Char | Meaning | markview glyph | markview hl group | Android vector (intent) | Mocha color |
+| Char | State name | Meaning | markview glyph | Android vector (reference app icon list) | Mocha role |
 |---|---|---|---|---|---|
-| ` ` | unchecked | 󰄰 | CheckboxUnchecked | radio_button_unchecked | overlay2 `#9399b2` |
-| `x` / `X` | checked / done | 󰗠 | CheckboxChecked | check_circle | green `#a6e3a1` |
-| `/` | in progress / partial | 󱎖 | CheckboxPending | pending / timelapse | yellow `#f9e2af` |
-| `>` | forwarded |  | CheckboxCancelled | send | blue `#89b4fa` |
-| `<` | scheduled | 󰃖 | CheckboxCancelled | event | sapphire `#74c7ec` |
-| `-` | cancelled | 󰍶 | CheckboxCancelled + Striked | block / cancel | red `#f38ba8`, text struck through |
-| `?` | question | 󰋗 | CheckboxPending | help | yellow `#f9e2af` |
-| `!` | important | 󰀦 | CheckboxUnchecked | priority_high / error | peach `#fab387` |
-| `*` | star / favorite | 󰓎 | CheckboxPending | star | yellow `#f9e2af` |
-| `"` | quote | 󰸥 | CheckboxCancelled | format_quote | mauve `#cba6f7` |
-| `l` | location | 󰆋 | CheckboxProgress | location_on | sapphire `#74c7ec` |
-| `b` | bookmark | 󰃀 | CheckboxProgress | bookmark | sapphire `#74c7ec` |
-| `i` | info | 󰰄 | CheckboxChecked | info | green `#a6e3a1` |
-| `S` | saved / signed |  | CheckboxChecked | bookmark_added | green `#a6e3a1` |
-| `I` | idea | 󰛨 | CheckboxPending | lightbulb | yellow `#f9e2af` |
-| `p` | thumbs up |  | CheckboxChecked | thumb_up | green `#a6e3a1` |
-| `c` | thumbs down |  | CheckboxUnchecked | thumb_down | overlay2 `#9399b2` |
-| `f` | flag | 󱠇 | CheckboxUnchecked | flag | overlay2 `#9399b2` |
-| `k` | key |  | CheckboxPending | key | yellow `#f9e2af` |
-| `w` | win / celebrate |  | CheckboxProgress | celebration | sapphire `#74c7ec` |
-| `u` | up | 󰔵 | CheckboxChecked | arrow_circle_up | green `#a6e3a1` |
-| `d` | down | 󰔳 | CheckboxUnchecked | arrow_circle_down | overlay2 `#9399b2` |
+| ` ` | Todo | unchecked | 󰄰 | rounded-square outline checkbox | overlay2 `#9399b2` |
+| `x` / `X` | Done | checked / done | 󰗠 | rounded-square filled checkbox + check cutout | green `#a6e3a1` |
+| `/` | In progress | in progress / partial | 󱎖 | timer / pie ring | teal `#94e2d5` |
+| `>` | Paper Plane | forwarded |  | paper plane (send) | blue `#89b4fa` |
+| `<` | Business | scheduled | 󰃖 | briefcase | blue `#89b4fa` |
+| `-` | Cancelled | cancelled (struck) | 󰍶 | circle with minus | overlay2 `#9399b2`, text dimmed + struck |
+| `?` | Question | question | 󰋗 | circled question mark | peach `#fab387` |
+| `!` | Important | important | 󰀦 | exclamation mark | red `#f38ba8` |
+| `*` | Star | star / favorite | 󰓎 | star | yellow `#f9e2af` |
+| `"` | Quote | quote | 󰸥 | format_quote | mauve `#cba6f7` |
+| `l` | Location | location | 󰆋 | compass (explore) | green `#a6e3a1` |
+| `b` | Bookmark | bookmark | 󰃀 | bookmark | mauve `#cba6f7` |
+| `i` | Info | info | 󰰄 | circled info | blue `#89b4fa` |
+| `S` | Saved | saved / signed |  | bookmark_added | green `#a6e3a1` |
+| `I` | Idea | idea | 󰛨 | lightbulb | yellow `#f9e2af` |
+| `p` | Pro | thumbs up |  | thumbs up | green `#a6e3a1` |
+| `c` | Con | thumbs down |  | thumbs down | red `#f38ba8` |
+| `f` | Fire / Urgent | flag replacement | 󱠇 | flame / fire | peach `#fab387` |
+| `k` | Key | key |  | key | yellow `#f9e2af` |
+| `w` | Birthday cake | celebrate |  | birthday cake with candle | pink `#f5c2e7` |
+| `u` | Up stocks | up | 󰔵 | zigzag trending-up line | green `#a6e3a1` |
+| `d` | Down stocks | down | 󰔳 | zigzag trending-down line | red `#f38ba8` |
+
+**Icon set follows the reference app list:** rounded-square Todo / green Done checkboxes,
+teal timer for In progress, gray circle-minus for Cancelled, red `!` Important, circled
+question, paper-plane, **briefcase for Business (`<`)**, bookmark, **flame for Fire / Urgent
+(`f`)**, star, info, **compass for Location (`l`)**, thumbs up/down, key, **zigzag up/down
+stock lines for `u`/`d`** (not circled arrows), and a **birthday cake for `w`** (not a party
+cone). State names above are used for accessibility descriptions only; the picker tiles show
+only the single symbol/letter. **Only two state icons are filled: the Done checkbox and the
+In progress timer/pie**; every other state icon uses its **outline/line (stroke-based)
+version**, never a filled silhouette. UNCHECKED and CHECKED use **rounded-edge rectangle
+checkboxes**, not circles: unchecked is an `OVERLAY2` rounded-square outline; checked is a
+`GREEN` rounded-square tile with a transparent (dark) check cutout.
 
 Checked letter casing: reading accepts both `x` and `X`. Writing preserves the casing of a
 task that was already checked; checking a previously unchecked task uses the document's
@@ -257,10 +269,9 @@ See 7.6 for themes and the main accent setting.
   pink `#f5c2e7`, mauve `#cba6f7`, red `#f38ba8`, maroon `#eba0ac`, peach `#fab387`,
   yellow `#f9e2af`, green `#a6e3a1`, teal `#94e2d5`, sky `#89dceb`, sapphire `#74c7ec`,
   blue `#89b4fa`, lavender `#b4befe`.
-- Headings H1–H6: level icon (H1‑style badges / format_h1…h6 vectors) + colored bold title
-  using accent roles: H1 pink, H2 peach, H3 yellow, H4 green, H5 sapphire, H6 mauve
-  (H1 pink / H2 peach match the reference app). Text size scales down with level
-  (H1 ~24sp … H6 ~16sp).
+- Headings H1–H6: **chevron + colored bold title only — no H1–H6 badge/icon or level text
+  before the title**. Accent roles: **H1 red `#f38ba8`**, H2 peach, H3 yellow, H4 green,
+  H5 sapphire, H6 mauve. Text size scales down with level (H1 ~24sp … H6 ~16sp).
 - Collapse chevron: `expand_more` when expanded, `chevron_right` when collapsed, tinted with
   the heading color; tapping the heading toggles.
 - List markers (markview colors): minus bullet `●`/vector dot in yellow/peach, plus `◈` in
@@ -428,16 +439,25 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   indentation = 18dp per depth (capped at 10 levels with guide lines in surface1); checkbox
   icons ~24dp with a 40dp hit target; 16dp horizontal page padding; generous spacing between
   top-level sections like the reference.
+- **Checkbox icons:** rounded-edge rectangles, not circles — unchecked is a rounded-square
+  `OVERLAY2` outline; checked is a filled `GREEN` rounded square with a transparent check
+  cutout.
 - **View mode** (eye):
-  - Tap on checkbox hit-area of a task → toggle immediately (optimistic repaint, then write).
-  - Tap on task text → Set state picker (quick state change without leaving view mode).
-  - Tap on a heading (or its chevron) → toggle its collapsed flag on disk.
-  - Long-press a row → context menu (below).
+  - Tap **anywhere on a task row** (checkbox icon, text, or blank row area) → toggle between
+    empty (` `) and checked (`x`/`X`); checked → empty; any other custom state → checked.
+    Optimistic repaint, then conflict-safe write. There is no separate text-tap action and
+    the 24dp checkbox icon is purely visual (the whole row is the hit target).
+  - **Hold** (long-press) anywhere on a task row → the bottom-sheet Set state picker for the
+    other variants (below). Holding alone does not modify the file until a variant is chosen.
+  - Tap a heading (or its chevron) → toggle its collapsed flag on disk.
+  - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
+    no-ops.
   - No drag handles, no FABs, no inline text editing.
 - **Edit mode** (pencil):
-  - Everything from view mode, plus: `≡` drag handle at the right edge of every task,
-    bullet, and heading row (subtext0 color); swipe-left on a row deletes it; tap on task
-    text opens the Edit text dialog.
+  - Adds `≡` drag handle at the right edge of every task, bullet, and heading row (subtext0
+    color); swipe-left on a row deletes it; tap checkbox toggles; tap task text opens the
+    Edit text dialog; holding a task row still opens the bottom-sheet state picker; edit-mode
+    context menus open by holding the drag handle (or heading row).
   - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
     view mode): **H+** (main accent; Mocha default lavender `#b4befe`, crust-colored glyph)
     → add heading; **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
@@ -466,19 +486,28 @@ exact original bytes.
 
 ### 7.4 Menus & dialogs
 
-**Task long-press menu** (`AlertDialog` with items, title = task text preview):
-Set state… · Edit text · Add task below · Add heading below · Move up · Move down ·
-Indent · Outdent · Delete.
+**Edit-mode task menu (hold `≡` handle):** `AlertDialog` with items (title = task text
+preview): Set state… · Edit text · Add task below · Add heading below · Move up · Move down ·
+Indent · Outdent · Delete. (View-mode hold on a task opens the state bottom sheet; heading /
+bullet hold opens their menus.)
 
-**Heading long-press menu:** Rename heading · Change level (H1–H6) · Add task below heading ·
+**Heading hold menu:** Rename heading · Change level (H1–H6) · Add task below heading ·
 Add heading after · Move section up/down · Expand/Collapse · Delete section (confirm when it
 contains tasks).
 
-**Set state picker:** custom `AlertDialog` with a 4-column `GridLayout` (scrollable) showing
-all 22 states: icon in its Mocha color + state name + `[char]` sample; selected state
-highlighted with surface2 background; tapping sets the state and dismisses. This is the
-canonical way to reach every markview variant; tap-toggle on the checkbox remains for
-done/undone.
+**Set state picker (bottom sheet, not centered dialog):** opened by holding a task row.
+Implemented as a framework `Dialog` with a transparent window, `Gravity.BOTTOM`, full width,
+and slide-up/slide-down window animations; the sheet has rounded top corners (~24dp) in
+`SURFACE0`, a centered 44×4dp `OVERLAY0` drag handle, and bottom system-bar padding. Inside
+is a 5-column `GridLayout` (scrollable if needed) of all 22 states. Each cell is a rounded
+square tile (58dp, 14dp radius, `SURFACE1`; the selected state uses `SURFACE2` + 2dp accent
+stroke) showing the state's icon tinted in its state color and, directly beneath it, **only
+the single representative symbol/letter** (`x`, `/`, `-`, `!`, `?`, `>`, `<`, `b`, `f`, `*`,
+`i`, `l`, `p`, `c`, `k`, `u`, `d`, `w`, `S`, `I`, `"`; blank for space) in small bold text.
+**No full state names or descriptions are rendered on the tiles** (they remain in
+accessibility content descriptions). Tapping a tile applies that state (casing rule in
+§4.4) and dismisses the sheet; tapping outside or Back cancels; external reload/pause
+dismisses it. Holding does not write until a variant is chosen.
 
 **Edit text dialog:** multiline `EditText` prefilled with raw inline Markdown, surface0 field,
 buttons Cancel / Save.
@@ -679,7 +708,11 @@ file's name plus its full path in small text; tap switches files, long-press for
 non-current entry, current cannot be forgotten, old v1 history entries decode with derived
 paths; no clock/history icon on the ribbon; revoked permission handling; Syncthing edit while app open
 and while closed; widget toggle/edit/conflict; widget after 30-min update; permission revoked;
-file deleted; rotation; large file scrolling; view ↔ edit mode toggle; drag-handle reorder
+file deleted; rotation; large file scrolling; tap anywhere on a task toggles empty ↔ checked
+(rounded-square checkbox icons, H1 red with no H1–H6 badge before titles; scheduler `<` briefcase, `f` flame, `l` compass, `u`/`d` zigzag stock lines, `w` birthday cake, cancelled gray circle-minus); hold a task opens
+the slide-up bottom-sheet variant grid (5 columns, icon tiles with only the single symbol
+letter below, no descriptions; selected tile outlined; tap sets state and dismisses, outside/
+Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
 (including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the
