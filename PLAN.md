@@ -351,7 +351,7 @@ Preconditions & conflict safety:
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
 Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
-blue/mauve buttons). Layout mirrors the reference screenshots: title + three icon buttons on
+blue/mauve buttons). Layout mirrors the reference screenshots: title + four icon buttons on
 top, document list in the middle, floating **H+** / **+** buttons in edit mode.
 
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp, mantle background)
@@ -365,6 +365,12 @@ top, document list in the middle, floating **H+** / **+** buttons in edit mode.
      switches modes (persisted across launches; default view mode).
   3. **Folder**: opens the SAF document picker and switches to the chosen file.
   4. **Settings** (gear): opens Settings (see 7.6).
+- **Window insets / edge-to-edge:** the activity draws edge-to-edge (enforced on Android 15+
+  with targetSdk 36, enabled explicitly on API 26–34). The top bar's mantle background extends
+  behind the status bar and its content is padded down by the status-bar/cutout top inset
+  (height = 56dp + top inset) so status-bar icons never overlap the title or ribbon icons;
+  content clears the navigation bar via bottom padding and landscape cutouts via horizontal
+  insets.
 - No other chrome in the top bar. Empty state: centered title, one-line explanation, and an
   "Open a Markdown file" button.
 

@@ -323,7 +323,12 @@ IconCatalog 7, RecentFilesLogic 9, DocumentSyncRules 4). Device `RFCTA0B77ZW`:
 logcat crash, process alive, screenshot captured (artifacts
 `build/device-qa/20261217-143159`). The device was dozing/locked during the run, so visual
 empty-state/top-bar QA, SAF picking, history switching/forget and external Syncthing reload
-are not manually exercised yet — covered by Phase 12 manual QA (`R12.2`).
+are not manually exercised yet — covered by Phase 12 manual QA (`R12.2`). **Follow-up
+(edge-to-edge insets):** the first unlocked-device screenshot showed the targetSdk-36
+edge-to-edge window letting status-bar icons overlap the top bar; `PLAN.md` §7.1 now specifies
+window-inset padding and the shell pads the top bar (56dp + status-bar/cutout top inset, mantle
+background behind the status bar) and content (horizontal + navigation-bar insets). Re-verified
+on device: status bar is clear of the title and ribbon icons.
 
 **Exit criteria:** pick → render data available; switching files via history works; external
 file change reloads; concurrent external edit prevents clobber and surfaces a notice.
