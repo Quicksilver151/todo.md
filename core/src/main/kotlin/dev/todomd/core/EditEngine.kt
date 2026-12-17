@@ -398,18 +398,15 @@ object EditEngine {
         if (target.startLine in heading.startLine..draggedEndLine) {
             return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop a heading into its own subtree")
         }
-        when (position) {
-            is DropPosition.Before, is DropPosition.After -> {
-                if (heading.level != target.level) {
-                    return failure(EditFailure.CROSS_SECTION, "Only headings of the same level can be reordered")
-                }
-            }
-            is DropPosition.ChildOf -> {
-                if (target.level >= heading.level) {
-                    return failure(EditFailure.CROSS_SECTION, "Parent heading must be a higher level")
-                }
-            }
+        if (position is DropPosition.ChildOf && target.level >= heading.level) {
+            return failure(EditFailure.CROSS_SECTION, "Parent heading must be a higher level")
         }
+        val samePosition = when (position) {
+            is DropPosition.Before -> target.startLine == draggedEndLine + 1
+            is DropPosition.After -> headingSectionEndLine(doc, target, lines) + 1 == heading.startLine
+            is DropPosition.ChildOf -> false
+        }
+        if (samePosition) return failure(EditFailure.NO_CHANGE, "Already in position")
         val draggedContentEnd = lastNonBlankLine(lines, heading.startLine, draggedEndLine)
             .let { if (it < heading.startLine) heading.startLine else it }
         var removeEnd = draggedContentEnd
@@ -428,20 +425,28 @@ object EditEngine {
                 remaining.removeAt(remaining.size - 1)
             }
         }
-        fun adjust(line: Int): Int = if (line > removeEnd) line - removedCount else line
+        fun insertionBeforeLine(line: Int): Int =
+            if (line > removeEnd) line - removedCount else line
+        fun insertionAfterContentEnd(contentEnd: Int): Int = when {
+            contentEnd < heading.startLine -> contentEnd + 1
+            contentEnd > removeEnd -> contentEnd - removedCount + 1
+            // Target is an ancestor whose last content was inside the dragged section:
+            // after removal the section ends at the removal boundary.
+            else -> heading.startLine
+        }
         val insertionIndex: Int = when (position) {
-            is DropPosition.Before -> adjust(target.startLine)
+            is DropPosition.Before -> insertionBeforeLine(target.startLine)
             is DropPosition.After -> {
                 val tEnd = headingSectionEndLine(doc, target, lines)
                 val tContentEnd = lastNonBlankLine(lines, target.startLine, tEnd)
                     .let { if (it < target.startLine) target.startLine else it }
-                adjust(tContentEnd) + 1
+                insertionAfterContentEnd(tContentEnd)
             }
             is DropPosition.ChildOf -> {
                 val tEnd = headingSectionEndLine(doc, target, lines)
                 val tContentEnd = lastNonBlankLine(lines, target.startLine, tEnd)
                     .let { if (it < target.startLine) target.startLine else it }
-                adjust(tContentEnd) + 1
+                insertionAfterContentEnd(tContentEnd)
             }
         }.coerceIn(0, remaining.size)
         val dominant = doc.source.dominantEol
@@ -460,6 +465,7 @@ object EditEngine {
         newLines.addAll(inserted)
         newLines.addAll(remaining.subList(insertionIndex, remaining.size))
         normalizeMovedEol(newLines, dominant, lines.lastOrNull()?.eol ?: "")
+        if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
         val touchedStart = minOf(heading.startLine, target.startLine)
         val touchedEnd = maxOf(draggedEndLine, headingSectionEndLine(doc, target, lines))
         return successFromLines(doc.source, newLines, touchedLines = (touchedStart..touchedEnd).toList())
@@ -561,35 +567,35 @@ object EditEngine {
         }
         val targetBlock = doc.block(targetId)
             ?: return failure(EditFailure.INVALID_DROP_TARGET, "Drop target not found")
-        val target = targetBlock as? ListItem
-            ?: return failure(EditFailure.INVALID_DROP_TARGET, "Drop target must be a list item")
-        if (targetId == itemId || target.startLine in item.startLine..item.endLine) {
+        if (targetId == itemId || targetBlock.startLine in item.startLine..item.endLine) {
             return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop an item into its own subtree")
         }
-        if (sectionIndexForLine(doc, item.startLine) != sectionIndexForLine(doc, target.startLine)) {
-            return failure(EditFailure.CROSS_SECTION, "Cannot move items across headings")
+        val target = targetBlock as? ListItem
+        if (position is DropPosition.ChildOf && target == null) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Child drop target must be a list item")
         }
-
-        val context = siblingContext(doc, itemId)
-        when (position) {
-            is DropPosition.Before ->
-                if (context?.next?.id == targetId && item.markerColumn == target.markerColumn) {
-                    return failure(EditFailure.NO_CHANGE, "Already in position")
-                }
-            is DropPosition.After ->
-                if (context?.prev?.id == targetId && item.markerColumn == target.markerColumn) {
-                    return failure(EditFailure.NO_CHANGE, "Already in position")
-                }
-            is DropPosition.ChildOf ->
-                if (target.children.lastOrNull()?.id == itemId) {
-                    return failure(EditFailure.NO_CHANGE, "Already the last child")
-                }
-        }
-
         val desiredMarkerColumn = when (position) {
-            is DropPosition.ChildOf -> target.markerColumn + INDENT_STEP
-            else -> target.markerColumn
+            is DropPosition.ChildOf -> (targetBlock as ListItem).markerColumn + INDENT_STEP
+            else -> (targetBlock as? ListItem)?.markerColumn ?: 0
         }
+        val context = siblingContext(doc, itemId)
+        val topIndex = if (item.depth == 0) doc.blocks.indexOfFirst { it.id == itemId } else -1
+        val samePosition = when (position) {
+            is DropPosition.ChildOf ->
+                target?.children?.lastOrNull()?.id == itemId
+            is DropPosition.Before ->
+                desiredMarkerColumn == item.markerColumn && (
+                    (target != null && context?.next?.id == targetId) ||
+                        (topIndex >= 0 && doc.blocks.getOrNull(topIndex + 1)?.id == targetId)
+                    )
+            is DropPosition.After ->
+                desiredMarkerColumn == item.markerColumn && (
+                    (target != null && context?.prev?.id == targetId) ||
+                        (topIndex > 0 && doc.blocks[topIndex - 1].id == targetId)
+                    )
+        }
+        if (samePosition) return failure(EditFailure.NO_CHANGE, "Already in position")
+
         val delta = desiredMarkerColumn - item.markerColumn
         val lines = doc.source.lines
         val moved = (item.startLine..item.endLine).map { ln ->
@@ -597,9 +603,9 @@ object EditEngine {
             if (isBlankText(raw.text)) raw else RawLine(adjustIndentColumns(raw.text, delta), raw.eol)
         }
         val rawInsertIndex = when (position) {
-            is DropPosition.Before -> target.startLine
-            is DropPosition.After -> target.endLine + 1
-            is DropPosition.ChildOf -> target.endLine + 1
+            is DropPosition.Before -> targetBlock.startLine
+            is DropPosition.After -> targetBlock.endLine + 1
+            is DropPosition.ChildOf -> targetBlock.endLine + 1
         }
         val remaining = ArrayList<RawLine>(lines.size - moved.size)
         remaining.addAll(lines.subList(0, item.startLine))
@@ -610,7 +616,8 @@ object EditEngine {
         }
         val originalEndedWithNewline = lines.lastOrNull()?.eol?.isNotEmpty() == true
         val newLines = spliceMovedLines(remaining, insertionIndex, moved, originalEndedWithNewline, doc.source.dominantEol)
-        val touched = (minOf(item.startLine, target.startLine)..maxOf(item.endLine, target.endLine)).toList()
+        if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
+        val touched = (minOf(item.startLine, targetBlock.startLine)..maxOf(item.endLine, targetBlock.endLine)).toList()
         return successFromLines(doc.source, newLines, touchedLines = touched)
     }
 

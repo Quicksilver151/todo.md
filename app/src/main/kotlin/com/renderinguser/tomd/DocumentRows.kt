@@ -61,8 +61,17 @@ object DocumentRows {
      * Flatten visible blocks. [forceCollapsedHeadingLevel] temporarily treats every heading
      * of that level as collapsed (used while dragging a heading section so same-level
      * headings compactly reorder as cascading sections).
+     *
+     * [forceCollapsedHeadingId] temporarily collapses just that one heading during a drag
+     * (R9.13): all normal document rows/items remain visible in place, only the dragged
+     * heading's own cascading descendant section (child headings and their content/items)
+     * is hidden so the single grabbed heading floats without reshuffling the list.
      */
-    fun build(document: ParsedDocument, forceCollapsedHeadingLevel: Int? = null): List<DocumentRow> {
+    fun build(
+        document: ParsedDocument,
+        forceCollapsedHeadingLevel: Int? = null,
+        forceCollapsedHeadingId: Int? = null,
+    ): List<DocumentRow> {
         val rows = ArrayList<DocumentRow>()
         var hiddenBelowLevel: Int? = null
         for (block in document.blocks) {
@@ -75,7 +84,12 @@ object DocumentRows {
                 }
             }
             appendBlock(document, block, rows)
-            if (block is Heading && (block.collapsed || block.level == forceCollapsedHeadingLevel)) {
+            if (block is Heading && (
+                    block.collapsed ||
+                        block.level == forceCollapsedHeadingLevel ||
+                        block.id == forceCollapsedHeadingId
+                    )
+            ) {
                 hiddenBelowLevel = block.level
             }
         }

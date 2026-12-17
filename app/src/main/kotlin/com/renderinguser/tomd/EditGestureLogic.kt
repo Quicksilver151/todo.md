@@ -26,6 +26,15 @@ data class GestureDrop(
     val position: DropPosition,
     val indicatorY: Float,
     val indicatorLeft: Float,
+    /** True when dropping here leaves the block exactly where it started (no edit/write). */
+    val noChange: Boolean = false,
+)
+
+private data class HeadingDropSlot(
+    val y: Float,
+    val drop: GestureDrop,
+    val priority: Int,
+    val order: Int,
 )
 
 /**
@@ -74,44 +83,114 @@ object EditGestureLogic {
     ): GestureDrop? {
         if (rows.isEmpty()) return null
         val dragged = rows.firstOrNull { it.blockId == draggedBlockId } ?: return null
+        fun originalSlot(): GestureDrop = GestureDrop(
+            targetBlockId = dragged.blockId,
+            position = DropPosition.Before(dragged.blockId),
+            indicatorY = dragged.top,
+            indicatorLeft = dragged.indentLeft,
+            noChange = true,
+        )
+        val overOwnSlot = dragCenterY >= dragged.top && dragCenterY <= dragged.bottom
         if (dragged.kind == GestureRowKind.HEADING) {
-            val candidates = rows.filter {
-                it.kind == GestureRowKind.HEADING &&
-                    it.blockId != draggedBlockId &&
-                    it.headingLevel in 1..dragged.headingLevel &&
-                    (it.startLine > draggedEndLine || it.endLine < draggedStartLine)
-            }
-            if (candidates.isEmpty()) return null
-            val target = candidates.minByOrNull { abs((it.top + it.bottom) / 2f - dragCenterY) } ?: return null
-            if (target.headingLevel < dragged.headingLevel) {
-                return GestureDrop(
-                    targetBlockId = target.blockId,
-                    position = DropPosition.ChildOf(target.blockId),
-                    indicatorY = target.bottom,
-                    indicatorLeft = target.indentLeft + indentStepPx,
+            val draggedLines = draggedStartLine..draggedEndLine
+            fun inDraggedSubtree(row: GestureRow): Boolean =
+                row.blockId == draggedBlockId || row.startLine in draggedLines
+            val slots = ArrayList<HeadingDropSlot>()
+            var order = 0
+            // Returning to the original slot is always a valid no-op gap.
+            slots.add(
+                HeadingDropSlot(
+                    y = dragged.top,
+                    drop = GestureDrop(
+                        targetBlockId = dragged.blockId,
+                        position = DropPosition.Before(dragged.blockId),
+                        indicatorY = dragged.top,
+                        indicatorLeft = dragged.indentLeft,
+                        noChange = true,
+                    ),
+                    priority = 0,
+                    order = order++,
+                ),
+            )
+            for (h in rows) {
+                if (h.kind != GestureRowKind.HEADING) continue
+                if (inDraggedSubtree(h)) continue
+                // Valid gap 1: immediately above a visible heading (Before that heading).
+                // Skip the boundary right after the dragged section: it is the original slot
+                // (already represented by the no-op gap) even though it sits at dragged.bottom.
+                if (h.startLine != draggedEndLine + 1) {
+                    slots.add(
+                        HeadingDropSlot(
+                            y = h.top,
+                            drop = GestureDrop(
+                                targetBlockId = h.blockId,
+                                position = DropPosition.Before(h.blockId),
+                                indicatorY = h.top,
+                                indicatorLeft = h.indentLeft,
+                            ),
+                            priority = 1,
+                            order = order++,
+                        ),
+                    )
+                }
+                // Valid gap 2: end of h's cascading section — bottom of its last visible
+                // non-dragged row. This is where After/ChildOf actually inserts.
+                var bottom = h.bottom
+                for (r in rows) {
+                    if (r.startLine in h.startLine..h.endLine && !inDraggedSubtree(r)) {
+                        if (r.bottom > bottom) bottom = r.bottom
+                    }
+                }
+                val child = h.headingLevel < dragged.headingLevel
+                slots.add(
+                    HeadingDropSlot(
+                        y = bottom,
+                        drop = GestureDrop(
+                            targetBlockId = h.blockId,
+                            position = if (child) DropPosition.ChildOf(h.blockId) else DropPosition.After(h.blockId),
+                            indicatorY = bottom,
+                            indicatorLeft = if (child) h.indentLeft + indentStepPx else h.indentLeft,
+                        ),
+                        priority = 2,
+                        order = order++,
+                    ),
                 )
             }
-            val before = dragCenterY < (target.top + target.bottom) / 2f
-            return GestureDrop(
-                targetBlockId = target.blockId,
-                position = if (before) DropPosition.Before(target.blockId) else DropPosition.After(target.blockId),
-                indicatorY = if (before) target.top else target.bottom,
-                indicatorLeft = target.indentLeft,
+            // Collapse coincident gap lines (after previous section = before next heading =
+            // child of containing heading) deterministically: no-op > Before > section end.
+            val sorted = slots.sortedWith(
+                compareBy<HeadingDropSlot> { it.y }.thenBy { it.priority }.thenBy { it.order },
             )
+            val unique = ArrayList<HeadingDropSlot>(sorted.size)
+            for (slot in sorted) {
+                val last = unique.lastOrNull()
+                if (last != null && abs(slot.y - last.y) < 0.5f) {
+                    if (slot.priority < last.priority ||
+                        (slot.priority == last.priority && slot.order < last.order)
+                    ) {
+                        unique[unique.lastIndex] = slot
+                    }
+                } else {
+                    unique.add(slot)
+                }
+            }
+            return unique.minWithOrNull(
+                compareBy<HeadingDropSlot> { abs(it.y - dragCenterY) }
+                    .thenBy { it.priority }
+                    .thenBy { it.order },
+            )?.drop
         }
         if (dragged.kind != GestureRowKind.TASK && dragged.kind != GestureRowKind.BULLET) return null
         val candidates = rows.filter {
-            (it.kind == GestureRowKind.TASK || it.kind == GestureRowKind.BULLET) &&
-                it.sectionIndex == draggedSectionIndex &&
-                it.blockId != draggedBlockId &&
-                (it.startLine > draggedEndLine || it.endLine < draggedStartLine)
+            it.blockId != draggedBlockId &&
+                it.startLine !in draggedStartLine..draggedEndLine
         }
-        if (candidates.isEmpty()) return null
+        if (candidates.isEmpty()) return if (overOwnSlot) originalSlot() else null
         val target = candidates.minByOrNull { abs((it.top + it.bottom) / 2f - dragCenterY) } ?: return null
         val step = if (indentStepPx > 0f) indentStepPx else 1f
-        val nestThreshold = target.indentLeft + step * 0.75f
         val effectiveIndent = dragged.indentLeft + horizontalDragPx
-        return if (effectiveIndent >= nestThreshold) {
+        val canNest = target.kind == GestureRowKind.TASK || target.kind == GestureRowKind.BULLET
+        val drop = if (canNest && effectiveIndent >= target.indentLeft + step * 0.75f) {
             GestureDrop(
                 targetBlockId = target.blockId,
                 position = DropPosition.ChildOf(target.blockId),
@@ -133,5 +212,7 @@ object EditGestureLogic {
                 indicatorLeft = target.indentLeft,
             )
         }
+        // Back over its own row (without an intentional horizontal nest) -> leave it in place.
+        return if (overOwnSlot && drop.position !is DropPosition.ChildOf) originalSlot() else drop
     }
 }

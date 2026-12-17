@@ -114,7 +114,7 @@ class DocumentView(context: Context) : View(context) {
     private var rows: List<DocumentRow> = emptyList()
     private val optimisticStates = HashMap<Int, Char>()
     private var editingBlockId: Int? = null
-    private var dragCollapseLevel: Int? = null
+    private var dragCollapsedHeading = false
     private var rowLayouts: List<RowLayout> = emptyList()
     private var layoutsReady = false
     private var layoutWidth = -1
@@ -968,9 +968,9 @@ class DocumentView(context: Context) : View(context) {
 
     private fun resetTransientGestures() {
         removeCallbacks(dragAutoScroll)
-        val hadCollapse = dragCollapseLevel != null
-        dragCollapseLevel = null
-        if (hadCollapse) {
+        val hadCollapsedHeading = dragCollapsedHeading
+        dragCollapsedHeading = false
+        if (hadCollapsedHeading) {
             rows = document?.let { DocumentRows.build(it) } ?: emptyList()
             invalidateLayouts()
         }
@@ -998,12 +998,12 @@ class DocumentView(context: Context) : View(context) {
         dragOffsetY = 0f
         var workingInfo = info
         var workingDownY = event.y
+        var workingTouchY = event.y
+        var initialOffsetY = 0f
         if (info.row is HeadingRow) {
             val heading = info.row.heading
-            val oldTop = info.top.toFloat()
-            val grabOffsetY = event.y - oldTop
-            dragCollapseLevel = heading.level
-            rows = DocumentRows.build(doc, dragCollapseLevel)
+            dragCollapsedHeading = true
+            rows = DocumentRows.build(doc, forceCollapsedHeadingId = heading.id)
             invalidateLayouts()
             val w = if (width > 0) width else layoutWidth
             if (w > 0) buildLayouts(w)
@@ -1011,12 +1011,17 @@ class DocumentView(context: Context) : View(context) {
                 (it.row as? HeadingRow)?.heading?.id == heading.id
             } ?: info
             val delta = newInfo.top - info.top
-            if (delta != 0) {
-                findScrollView()?.scrollBy(0, delta)
-                workingDownY = event.y + delta
-            }
+            val sv = findScrollView()
+            val before = sv?.scrollY ?: 0
+            if (sv != null && delta != 0) sv.scrollBy(0, delta)
+            val actual = ((sv?.scrollY ?: 0) - before).toFloat()
+            initialOffsetY = actual - delta
+            workingDownY = event.y + delta
+            workingTouchY = event.y + actual
             workingInfo = newInfo
         }
+        dragOffsetY = initialOffsetY
+        dragTouchY = workingTouchY
         dragInfo = workingInfo
         dragBlockId = workingInfo.row.blockId
         val block = doc.block(dragBlockId)
@@ -1028,7 +1033,6 @@ class DocumentView(context: Context) : View(context) {
         }
         dragSectionIndex = sectionIndexForLine(dragStartLine)
         dragDownY = workingDownY
-        dragTouchY = workingDownY
         dragRows = buildGestureRows()
         dragRowIds = rowLayouts.filter { rowInfo ->
             val rowBlock = doc.block(rowInfo.row.blockId)
@@ -1087,7 +1091,7 @@ class DocumentView(context: Context) : View(context) {
         val blockId = dragBlockId
         val target = dragTarget
         endDragState()
-        if (target != null && blockId >= 0) {
+        if (target != null && !target.noChange && blockId >= 0) {
             listener?.onReorderDrop(blockId, target.position)
         }
     }
@@ -1098,15 +1102,15 @@ class DocumentView(context: Context) : View(context) {
 
     private fun endDragState() {
         removeCallbacks(dragAutoScroll)
-        val hadCollapse = dragCollapseLevel != null
-        dragCollapseLevel = null
+        val hadCollapsedHeading = dragCollapsedHeading
+        dragCollapsedHeading = false
         dragging = false
         dragInfo = null
         dragTarget = null
         dragRows = emptyList()
         dragRowIds = emptySet()
         dragBlockId = -1
-        if (hadCollapse) {
+        if (hadCollapsedHeading) {
             rows = document?.let { DocumentRows.build(it) } ?: emptyList()
             invalidateLayouts()
             val w = if (width > 0) width else layoutWidth

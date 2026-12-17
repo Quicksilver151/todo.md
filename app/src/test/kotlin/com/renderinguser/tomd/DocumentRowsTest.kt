@@ -1,5 +1,6 @@
 package com.renderinguser.tomd
 
+import dev.todomd.core.Heading
 import dev.todomd.core.MarkdownParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -187,5 +188,36 @@ class DocumentRowsTest {
         val h1Rows = DocumentRows.build(doc, forceCollapsedHeadingLevel = 1)
         assertEquals(listOf("A", "B"), h1Rows.filterIsInstance<HeadingRow>().map { it.heading.title })
         assertTrue(h1Rows.none { it is TaskRow || it is HeadingRow && it.heading.level > 1 })
+    }
+
+    @Test
+    fun forceCollapsedHeadingIdHidesOnlyDraggedSubtreeKeepingNormalItems() {
+        val doc = MarkdownParser.parse(
+            "# H1\n- [ ] h1 item\n## A\n- [ ] a item\n### A1\n- [ ] a1 item\n## B\n- [ ] b item\n# H2\n- [ ] h2 item\n",
+        )
+        fun headingId(title: String) = doc.blocks.filterIsInstance<Heading>().first { it.title == title }.id
+        fun summarize(out: List<DocumentRow>): List<String> = out.mapNotNull {
+            when (it) {
+                is HeadingRow -> "H:" + it.heading.title
+                is TaskRow -> "T:" + it.task.text
+                else -> null
+            }
+        }
+        // Dragging A collapses only A's own section (A item, A1 and A1 item); every other
+        // heading and item stays visible in place (no headings-only compaction).
+        val draggedA = DocumentRows.build(doc, forceCollapsedHeadingId = headingId("A"))
+        assertEquals(
+            listOf("H:H1", "T:h1 item", "H:A", "H:B", "T:b item", "H:H2", "T:h2 item"),
+            summarize(draggedA),
+        )
+        // Dragging H1 collapses its whole cascading section (items and child headings) until H2.
+        val draggedH1 = DocumentRows.build(doc, forceCollapsedHeadingId = headingId("H1"))
+        assertEquals(listOf("H:H1", "H:H2", "T:h2 item"), summarize(draggedH1))
+        // Dragging B hides B's own content item, leaving all other rows visible in place.
+        val draggedB = DocumentRows.build(doc, forceCollapsedHeadingId = headingId("B"))
+        assertEquals(
+            listOf("H:H1", "T:h1 item", "H:A", "T:a item", "H:A1", "T:a1 item", "H:B", "H:H2", "T:h2 item"),
+            summarize(draggedB),
+        )
     }
 }

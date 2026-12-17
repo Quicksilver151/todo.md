@@ -552,22 +552,55 @@ class EditEngineTest {
     }
 
     @Test
+    fun reorderItemsAcrossHeadingSectionsKeepsBytesAndHierarchy() {
+        val text = "# A\n- [ ] a1\n- [ ] a2\n# B\n- [ ] b1\n"
+        val doc = parse(text)
+        val r = EditEngine.reorder(doc, doc.task("a2").id, DropPosition.After(doc.task("b1").id)).ok()
+        assertEquals("# A\n- [ ] a1\n# B\n- [ ] b1\n- [ ] a2\n", r.after.render())
+        val back = EditEngine.reorder(r.document, r.document.task("a2").id, DropPosition.After(r.document.task("a1").id)).ok()
+        assertEquals(text, back.after.render())
+        // Nest under an item in another section.
+        val nested = EditEngine.reorder(doc, doc.task("a1").id, DropPosition.ChildOf(doc.task("b1").id)).ok()
+        assertEquals("# A\n- [ ] a2\n# B\n- [ ] b1\n  - [ ] a1\n", nested.after.render())
+    }
+
+    @Test
+    fun reorderItemBetweenHeadingsAndBeforeAfterBlocks() {
+        // Exact owner example: item under H4 can move between H3 and H4 (or anywhere).
+        val text = "# h1\n# h2\n## h3\n## h4\n- [ ] item\n"
+        val doc = parse(text)
+        val item = doc.task("item")
+        val h4 = doc.heading("h4")
+        val h3 = doc.heading("h3")
+        val beforeH4 = EditEngine.reorder(doc, item.id, DropPosition.Before(h4.id)).ok()
+        assertEquals("# h1\n# h2\n## h3\n- [ ] item\n## h4\n", beforeH4.after.render())
+        val afterH3 = EditEngine.reorder(doc, item.id, DropPosition.After(h3.id)).ok()
+        assertEquals("# h1\n# h2\n## h3\n- [ ] item\n## h4\n", afterH3.after.render())
+        val beforeH1 = EditEngine.reorder(doc, item.id, DropPosition.Before(doc.heading("h1").id)).ok()
+        assertEquals("- [ ] item\n# h1\n# h2\n## h3\n## h4\n", beforeH1.after.render())
+        // Prose/code blocks are valid placement anchors too.
+        val mixed = parse("intro\n- [ ] i\n\n```\ncode\n```\n")
+        val prose = mixed.blocks.filterIsInstance<Prose>().single()
+        val fence = mixed.blocks.filterIsInstance<CodeFence>().single()
+        val itemMixed = mixed.task("i")
+        assertEquals("intro\n\n```\ncode\n```\n- [ ] i\n", EditEngine.reorder(mixed, itemMixed.id, DropPosition.After(fence.id)).ok().after.render())
+        assertEquals("- [ ] i\nintro\n\n```\ncode\n```\n", EditEngine.reorder(mixed, itemMixed.id, DropPosition.Before(prose.id)).ok().after.render())
+    }
+
+    @Test
     fun reorderForbidsInvalidDrops() {
         val doc = parse("# H\n- [ ] A\n  - [ ] A1\n- [ ] B\n# Other\n- [ ] D\n")
         val a = doc.task("A")
         val a1 = doc.task("A1")
         val b = doc.task("B")
         val d = doc.task("D")
-        // Crossing heading boundary.
-        assertEquals(EditFailure.CROSS_SECTION, EditEngine.reorder(doc, a.id, DropPosition.Before(d.id)).err().reason)
-        assertEquals(EditFailure.CROSS_SECTION, EditEngine.reorder(doc, d.id, DropPosition.After(b.id)).err().reason)
         // Into own subtree / self.
         assertEquals(EditFailure.INVALID_DROP_TARGET, EditEngine.reorder(doc, a.id, DropPosition.Before(a1.id)).err().reason)
         assertEquals(EditFailure.INVALID_DROP_TARGET, EditEngine.reorder(doc, a.id, DropPosition.ChildOf(a.id)).err().reason)
-        // Non-list target / missing target.
-        val heading = doc.heading("H")
-        assertEquals(EditFailure.INVALID_DROP_TARGET, EditEngine.reorder(doc, a.id, DropPosition.After(heading.id)).err().reason)
+        // Missing target; ChildOf non-list is still refused.
         assertEquals(EditFailure.INVALID_DROP_TARGET, EditEngine.reorder(doc, a.id, DropPosition.After(999)).err().reason)
+        val heading = doc.heading("H")
+        assertEquals(EditFailure.INVALID_DROP_TARGET, EditEngine.reorder(doc, a.id, DropPosition.ChildOf(heading.id)).err().reason)
         // Wrong item type.
         assertEquals(EditFailure.WRONG_BLOCK_TYPE, EditEngine.reorder(doc, heading.id, DropPosition.After(b.id)).err().reason)
         // No-op positions.
@@ -804,5 +837,73 @@ class EditEngineTest {
         // Non-adjacent sibling reorder preserves gaps and nested content.
         val reordered = EditEngine.reorderSection(doc, doc.heading("A").id, doc.heading("C").id, after = true).ok()
         assertEquals("# B\n- [ ] b\n\n# C\n- [ ] c\n\n# A\n- [ ] a\n## A1\n- [ ] a1\n", reordered.after.render())
+    }
+
+    @Test
+    fun reorderInPlaceReturnsNoChangePreservingBlankLinesAndIndent() {
+        val text = "# H\n\n- [ ] a\n  - [ ] a1\n- [ ] b\n\n# K\n- [ ] k\n"
+        val doc = parse(text)
+        val a = doc.task("a")
+        val b = doc.task("b")
+        val k = doc.task("k")
+        // Dropping at the equivalent adjacent boundary is a byte-preserving no-op.
+        assertEquals(EditFailure.NO_CHANGE, EditEngine.reorder(doc, a.id, DropPosition.Before(b.id)).err().reason)
+        assertEquals(EditFailure.NO_CHANGE, EditEngine.reorder(doc, b.id, DropPosition.After(a.id)).err().reason)
+        // First item after a heading with a blank separator: After(heading) must not move the blank line.
+        assertEquals(EditFailure.NO_CHANGE, EditEngine.reorder(doc, a.id, DropPosition.After(doc.heading("H").id)).err().reason)
+        // First/last block before/after a non-list block.
+        assertEquals(EditFailure.NO_CHANGE, EditEngine.reorder(doc, k.id, DropPosition.After(doc.heading("K").id)).err().reason)
+        // A genuine move still succeeds and changes bytes only where expected.
+        val moved = EditEngine.reorder(doc, k.id, DropPosition.Before(a.id)).ok()
+        assertEquals("# H\n\n- [ ] k\n- [ ] a\n  - [ ] a1\n- [ ] b\n\n# K\n", moved.after.render())
+        // Nested child returned to its sibling slot is also NO_CHANGE.
+        val nested = parse("- [ ] p\n  - [ ] c1\n  - [ ] c2\n")
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.reorder(nested, nested.task("c1").id, DropPosition.Before(nested.task("c2").id)).err().reason,
+        )
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.reorder(nested, nested.task("c2").id, DropPosition.After(nested.task("c1").id)).err().reason,
+        )
+    }
+
+    @Test
+    fun moveSectionUnderAncestorHeadingAppendsAtSectionEnd() {
+        val text = "# H1\n## H2a\n### H3\n## H2b\n### H3b\n"
+        val doc = parse(text)
+        val moved = EditEngine.moveSectionUnder(doc, doc.heading("H3").id, doc.heading("H1").id).ok()
+        assertEquals("# H1\n## H2a\n## H2b\n### H3b\n### H3\n", moved.after.render())
+        // Before H2a places H3 right under H1 (before H2a's subsection).
+        val beforeH2a = EditEngine.reorderSection(doc, doc.heading("H3").id, doc.heading("H2a").id, after = false).ok()
+        assertEquals("# H1\n### H3\n## H2a\n## H2b\n### H3b\n", beforeH2a.after.render())
+        // Already the last subsection under its immediate parent -> NO_CHANGE.
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.moveSectionUnder(doc, doc.heading("H3").id, doc.heading("H2a").id).err().reason,
+        )
+    }
+
+    @Test
+    fun headingReorderInPlaceReturnsNoChange() {
+        val text = "# A\n- [ ] a\n## A1\n- [ ] a1\n\n# B\n- [ ] b\n\n# C\n- [ ] c\n"
+        val doc = parse(text)
+        val a = doc.heading("A")
+        val b = doc.heading("B")
+        val c = doc.heading("C")
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.reorderSection(doc, a.id, b.id, after = false).err().reason,
+        )
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.reorderSection(doc, b.id, a.id, after = true).err().reason,
+        )
+        assertEquals(
+            EditFailure.NO_CHANGE,
+            EditEngine.reorderSection(doc, b.id, c.id, after = false).err().reason,
+        )
+        val moved = EditEngine.reorderSection(doc, c.id, a.id, after = false).ok()
+        assertEquals("# C\n- [ ] c\n\n# A\n- [ ] a\n## A1\n- [ ] a1\n\n# B\n- [ ] b\n", moved.after.render())
     }
 }
