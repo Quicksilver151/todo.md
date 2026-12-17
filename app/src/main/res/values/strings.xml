@@ -15,6 +15,10 @@
     <string name="empty_body">Open a Markdown file to turn its tasks into a todo list. Your file stays wherever you keep it — nothing is uploaded.</string>
     <string name="action_open_markdown">Open a Markdown file</string>
     <string name="loading_document">Loading…</string>
+    <string name="document_view_description">Markdown document</string>
+    <string name="set_state_title">Set state</string>
+    <string name="state_cell_desc">%1$s %2$s</string>
+    <string name="edit_unavailable">Couldn’t apply the change — no document is open.</string>
     <string name="document_summary_format">%1$d tasks · %2$d headings</string>
 
     <!-- Recent files -->

@@ -21,18 +21,23 @@ import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
+import dev.todomd.core.EditEngine
 import dev.todomd.core.Heading
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.Task
+import dev.todomd.core.TaskStateKind
+import dev.todomd.core.TaskStates
 
 /**
  * Single Activity shell (PLAN.md §7.1): themed top bar with a clickable file-switcher title
@@ -40,7 +45,7 @@ import dev.todomd.core.Task
  * empty state, SAF picking, recent-files quick-switch popup and the background [DocumentStore].
  * The document view/editor arrives in later phases.
  */
-class MainActivity : Activity(), DocumentStore.Listener {
+class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private lateinit var prefs: AppPreferences
     private lateinit var themeManager: ThemeManager
     private lateinit var recentFiles: RecentFilesStore
@@ -59,10 +64,13 @@ class MainActivity : Activity(), DocumentStore.Listener {
     private lateinit var emptyBody: TextView
     private lateinit var emptyButton: Button
     private lateinit var documentPlaceholder: TextView
+    private lateinit var documentScroll: ScrollView
+    private lateinit var documentView: DocumentView
 
     private var currentDocument: ParsedDocument? = null
     private var editMode = false
     private var fileSwitcherPopup: PopupWindow? = null
+    private var stateDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,6 +147,8 @@ class MainActivity : Activity(), DocumentStore.Listener {
         super.onPause()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
+        stateDialog?.dismiss()
+        stateDialog = null
         if (::documentStore.isInitialized) documentStore.stopPolling()
     }
 
@@ -146,6 +156,8 @@ class MainActivity : Activity(), DocumentStore.Listener {
         super.onDestroy()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
+        stateDialog?.dismiss()
+        stateDialog = null
         if (::documentStore.isInitialized) documentStore.close()
     }
 
@@ -239,6 +251,22 @@ class MainActivity : Activity(), DocumentStore.Listener {
             },
         )
 
+        documentView = DocumentView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            listener = this@MainActivity
+        }
+        documentScroll = ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            isFillViewport = false
+            visibility = View.GONE
+            addView(documentView)
+        }
         documentPlaceholder = TextView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -254,6 +282,7 @@ class MainActivity : Activity(), DocumentStore.Listener {
 
         contentFrame.addView(emptyView)
         contentFrame.addView(documentPlaceholder)
+        contentFrame.addView(documentScroll)
         root.addView(topBar)
         root.addView(bannerView)
         root.addView(contentFrame)
@@ -295,6 +324,8 @@ class MainActivity : Activity(), DocumentStore.Listener {
         emptyButton.setTextColor(theme.baseArgb(BaseRole.CRUST))
         emptyButton.backgroundTintList = ColorStateList.valueOf(accent)
         documentPlaceholder.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+        documentScroll.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+        documentView.setTheme(theme, themeManager.accentRole())
         updateModeButtonIcon()
         themeManager.applyToWindow(this)
     }
@@ -335,6 +366,10 @@ class MainActivity : Activity(), DocumentStore.Listener {
 
     private fun loadDocument(uri: Uri) {
         currentDocument = null
+        stateDialog?.dismiss()
+        stateDialog = null
+        documentView.setDocument(null)
+        documentScroll.visibility = View.GONE
         documentPlaceholder.text = getString(R.string.loading_document)
         emptyView.visibility = View.GONE
         documentPlaceholder.visibility = View.VISIBLE
@@ -342,6 +377,8 @@ class MainActivity : Activity(), DocumentStore.Listener {
     }
 
     private fun showEmptyState() {
+        documentView.setDocument(null)
+        documentScroll.visibility = View.GONE
         emptyView.visibility = View.VISIBLE
         documentPlaceholder.visibility = View.GONE
     }
@@ -356,17 +393,22 @@ class MainActivity : Activity(), DocumentStore.Listener {
     }
 
     override fun onDocumentUpdate(document: ParsedDocument, reason: DocumentUpdateReason) {
+        stateDialog?.dismiss()
+        stateDialog = null
         currentDocument = document
         hideBanner()
         val current = recentFiles.state().current()
         val name = current?.displayName?.takeIf { it.isNotBlank() } ?: getString(R.string.select_file)
         setTitleText(name)
         emptyView.visibility = View.GONE
-        documentPlaceholder.visibility = View.VISIBLE
-        val blocks = document.allBlocks()
-        val tasks = blocks.count { it is Task }
-        val headings = blocks.count { it is Heading }
-        documentPlaceholder.text = name + "\n" + getString(R.string.document_summary_format, tasks, headings)
+        documentPlaceholder.visibility = View.GONE
+        documentScroll.visibility = View.VISIBLE
+        val keepScroll = documentView.hasDocument() && reason != DocumentUpdateReason.LOADED
+        val savedScroll = documentScroll.scrollY
+        documentView.setDocument(document)
+        documentScroll.post {
+            documentScroll.scrollTo(0, if (keepScroll) savedScroll else 0)
+        }
     }
 
     override fun onNotice(message: String) {
@@ -375,7 +417,148 @@ class MainActivity : Activity(), DocumentStore.Listener {
 
     override fun onError(message: String) {
         showBanner(message)
-        if (currentDocument == null) showEmptyState()
+        if (currentDocument == null) {
+            showEmptyState()
+        } else {
+            documentView.clearOptimisticStates()
+        }
+    }
+
+    // ----- Document view interactions (view mode) ----------------------------------------
+
+    override fun onTaskCheckboxClick(task: Task) {
+        val document = currentDocument ?: return
+        val nextState = when {
+            task.state == TaskStates.UNCHECKED_CHAR -> document.dominantCheckedChar
+            task.isChecked -> TaskStates.UNCHECKED_CHAR
+            else -> document.dominantCheckedChar
+        }
+        documentView.showOptimisticState(task.id, nextState)
+        if (!documentStore.applyPending(EditEngine.pendingToggle(document, task.id))) {
+            documentView.clearOptimisticStates()
+            Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onTaskTextClick(task: Task) {
+        val document = currentDocument ?: return
+        showStatePicker(task, document)
+    }
+
+    override fun onHeadingClick(heading: Heading) {
+        val document = currentDocument ?: return
+        documentStore.applyPending(EditEngine.pendingSetCollapsed(document, heading.id, !heading.collapsed))
+    }
+
+    override fun onRowLongPress(row: DocumentRow, x: Float, y: Float) {
+        // Context menus are implemented in Phase 9.
+    }
+
+    private fun showStatePicker(task: Task, document: ParsedDocument) {
+        val appTheme = themeManager.theme()
+        val accent = themeManager.mainAccentArgb()
+        val normalText = appTheme.baseArgb(BaseRole.TEXT)
+        val subtext = appTheme.baseArgb(BaseRole.SUBTEXT0)
+        val grid = GridLayout(this).apply {
+            columnCount = 4
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        var dialogRef: AlertDialog? = null
+        for (kind in TaskStateKind.entries) {
+            val style = StateStyles.of(kind)
+            val selected = task.stateKind == kind
+            val sampleText = "[${kind.canonicalChar}]"
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(12).toFloat()
+                    if (selected) {
+                        setColor(appTheme.baseArgb(BaseRole.SURFACE2))
+                        setStroke(dp(2), accent)
+                    } else {
+                        setColor(android.graphics.Color.TRANSPARENT)
+                    }
+                }
+                isClickable = true
+                contentDescription = getString(R.string.state_cell_desc, kind.displayName, sampleText)
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(style.iconRes)
+                setColorFilter(style.argb(appTheme))
+            }
+            cell.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)))
+            val nameView = TextView(this).apply {
+                text = kind.displayName
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) accent else normalText)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            cell.addView(
+                nameView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) },
+            )
+            val sampleView = TextView(this).apply {
+                text = sampleText
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(subtext)
+                setTypeface(Typeface.MONOSPACE)
+            }
+            cell.addView(
+                sampleView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(2) },
+            )
+            cell.setOnClickListener {
+                val newState = when (kind) {
+                    TaskStateKind.CHECKED -> if (task.isChecked) task.state else document.dominantCheckedChar
+                    TaskStateKind.UNCHECKED -> TaskStates.UNCHECKED_CHAR
+                    else -> kind.canonicalChar
+                }
+                dialogRef?.dismiss()
+                stateDialog = null
+                documentView.showOptimisticState(task.id, newState)
+                if (!documentStore.applyPending(EditEngine.pendingSetState(document, task.id, newState))) {
+                    documentView.clearOptimisticStates()
+                    Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }
+            val params = GridLayout.LayoutParams().apply {
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
+                width = 0
+                height = dp(92)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+            grid.addView(cell, params)
+        }
+        val scroll = ScrollView(this).apply {
+            addView(grid)
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+            .setTitle(R.string.set_state_title)
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnDismissListener {
+            if (stateDialog === dialog) stateDialog = null
+        }
+        dialogRef = dialog
+        stateDialog = dialog
+        dialog.show()
     }
 
     // ----- SAF picker ---------------------------------------------------------------------
