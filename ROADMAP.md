@@ -58,9 +58,9 @@ with normal item rows kept visible and only its own child section collapsed (R9.
 leaving any dragged block at its original slot as a no-op drop (R9.12), heading drop lines
 only at valid heading boundaries (R9.14), heading drops onto higher-level ancestor headings
 (R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
-(R9.17/R9.18), and animated heading collapse sliding items up into the heading (R9.19;
-release APK 146,284 bytes). Next implementation phase: Phase 10 (settings screen: themes,
-accent and app icon). Work proceeds top-down
+(R9.17/R9.18), and bidirectional heading collapse/expand animation including heading-drag
+collapse/restore (R9.19/R9.20; release APK 146,528 bytes). Next implementation phase:
+Phase 10 (settings screen: themes, accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -886,7 +886,7 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       (H1 hides nested H2 and content until sibling H1; H2 hides its own content), and
       collapsing/following offset geometry with clamping. Device QA not run — no device
       access per owner.
-- [ ] **R9.20** Animate the reverse expansion too and animate heading-drag temporary
+- [x] **R9.20** Animate the reverse expansion too and animate heading-drag temporary
       collapse/restore: add EXPAND animation mode (new expanded rows after heading start
       shifted up as collapsed layout and slide down; descendants emerge clipped from under
       heading bottom; old view height grows to final), detect single collapsed→expanded
@@ -895,6 +895,11 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       offset supports growth/shrink, touch/theme/mode/new-doc cancels; add helper/tests for
       expand transition/offset, update PLAN/README/tests; build/tests only (no device
       access), commit (`feat(ui): animate heading expansion and drag collapse`).
+      **Verified 2026-12-18 (host only):** 251 test executions 0 failures; release APK
+      146,528 bytes. `CollapseAnimationTest` now covers expand-direction transition
+      detection (collapsed→expanded vs reverse/unrelated/null) and reverse expanding offset
+      geometry/clamping. Header/drag integration compiles in app build. Device QA not run —
+      no device access per owner.
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
