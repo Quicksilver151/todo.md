@@ -935,6 +935,12 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       horizontal row; scrolled-to-bottom screenshot shows task 30 and its drag handle fully
       above the FABs (artifacts `build/device-qa/20261218-phase9/qa-long-list-top.png`,
       `qa-long-list-bottom.png`). Test file used; user file untouched.
+- [ ] **R9.24** Fix drag edge auto-scroll for both items and headings: `dragAutoScroll`
+      used `parent as? ScrollView` but DocumentView's parent is the `documentContainer`
+      FrameLayout, so it returned early and never scrolled; use `findScrollView()` ancestor
+      lookup, keep offset/pointer coordinate tracking correct while scrolling, extract pure
+      edge-delta helper + JVM tests (top/bottom/inside/step); build/tests only (no device per
+      owner), commit (`fix(ui): enable edge auto-scroll while dragging any row`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
@@ -1076,6 +1082,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported dragging only works within visible rows and edge auto-scroll doesn't scroll for items/headings; root cause dragAutoScroll looked up direct parent as ScrollView but parent is documentContainer FrameLayout. Added R9.24 and updated PLAN §7.3: ancestor findScrollView lookup + pure edge delta helper/tests. No phase/order change. | Owner reported missing edge auto-scroll during drag (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported +/H+ FABs cover bottom row drag handles in long lists; asked to put H+ left of + and add bottom scroll padding. Added R9.23 and updated PLAN §7.2/README: horizontal bottom-right FAB row (H+ left of +), edit-mode scroll content bottom padding (~88dp) so last rows/handles scroll above FABs, scroll-into-view accounting. No phase/order change. | Owner reported FABs covering item drag handles (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported expansion animation missing unless a bottom row remains visible; root cause view height stayed at old collapsed height during animation so clip below heading had zero height when no following rows existed. Added R9.22 and updated PLAN §7.2: view height animates each frame with content bottom during collapse/expand. No phase/order change. | Owner reported unhide animation blinking when all below rows are hidden (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported heading-grab collapse animation missing; root cause touch handler cancelled animation on every touch event including drag MOVE. Added R9.21 and clarified PLAN §7.2: animations cancel only on new ACTION_DOWN, surviving the drag's own gesture events. No phase/order change. | Owner reported grab collapse animation missing (2026-12-18). |

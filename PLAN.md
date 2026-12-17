@@ -549,7 +549,14 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
 `ScrollView` interception is disabled for the gesture). The dragged row floats with the
 finger; other rows stay put while a 2dp accent gap line marks the drop position (before or
 after a row of the same heading section, or inside a parent when horizontal position/indent
-target indicates nesting). Auto-scroll when near the top/bottom edge. On release the whole
+target indicates nesting). Auto-scroll when the drag pointer is within ~48dp of the
+top/bottom viewport edge, continuously each animation frame (10dp/frame, ~600dp/s) while
+held near the edge; the scroll is resolved through the ancestor `ScrollView` chain (the
+document view is wrapped in `documentContainer`, so never assume the direct parent is the
+`ScrollView`), keeps the floating row under the stationary finger by advancing the drag
+offset/pointer content coordinate by the actual scrolled amount, and re-resolves the drop
+target against the full document rows so both items and headings can be dragged beyond
+what was initially visible. On release the whole
 subtree (children + continuation lines) is moved as one block to the drop position; indent is
 adopted from the new siblings (or nests under the preceding task), and the edit is written.
 **Reordering list items (tasks/bullets) has full placement freedom:** a dragged task or
