@@ -19,13 +19,12 @@ nix develop
 ```
 
 This provides JDK 21, Gradle, `adb`, and Android SDK 36 (platform, build-tools,
-platform-tools) — no Android Studio required. Once the Gradle project is present (see
-[PLAN.md](PLAN.md)):
+platform-tools) — no Android Studio required. From the repository root:
 
 ```sh
-./gradlew test             # JVM tests for the parser/editor core
+./gradlew test             # JVM tests for :core and :app
 ./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease  # import/export/release build (minified)
+./gradlew assembleRelease  # minified release build
 
 # On a phone with USB debugging (or after `adb connect <ip>:<port>` for wireless):
 scripts/dev-deploy.sh      # quick debug deploy: build, adb install -r, launch on the phone
