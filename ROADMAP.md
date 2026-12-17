@@ -51,15 +51,16 @@ collapse and cross-parent/under-parent moves, inline editing with IME resize and
 cursor/keyboard dismissal, bottom-appended +/H+ with H+ long-press level picker, heading
 level bottom sheet, menus/delete confirmations with cascading counts, red+trash swipe
 delete and action-specific Undo pills, plus landscape full-width header ribbon; verified by
-245 test executions, debug/release builds and device QA on a test file, plus bounded title
+251 test executions, debug/release builds and device QA on a test file, plus bounded title
 ripple, bottom-add IME scroll fixes (R9.8), cross-heading item moves (R9.9), full item
 placement freedom before/after any heading/item/prose/code row (R9.10), dragging a heading
 with normal item rows kept visible and only its own child section collapsed (R9.11/R9.13),
 leaving any dragged block at its original slot as a no-op drop (R9.12), heading drop lines
 only at valid heading boundaries (R9.14), heading drops onto higher-level ancestor headings
-(R9.15), and stable monotonic heading gap snapping with before-drop above any target
-boundary (R9.17/R9.18; release APK 144,440 bytes). Next implementation phase: Phase 10
-(settings screen: themes, accent and app icon). Work proceeds top-down
+(R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
+(R9.17/R9.18), and animated heading collapse sliding items up into the heading (R9.19;
+release APK 146,284 bytes). Next implementation phase: Phase 10 (settings screen: themes,
+accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -870,7 +871,7 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       monotonic gap sequence 0/100/190/340, gap above H2a = Before H2a (H3 right under H1),
       original-slot gap deduped no-op, end gap deduped ChildOf H1; coincident Before/section
       boundary tests updated. Device QA not run — no device access per owner.
-- [ ] **R9.19** Animate heading collapse: on a real expanded→collapsed document transition,
+- [x] **R9.19** Animate heading collapse: on a real expanded→collapsed document transition,
       run a quick (~180ms) framework `ValueAnimator` (respecting system animation scale)
       that slides the old visible descendant rows upward into/behind the heading's bottom
       edge (clipped) while new rows after the section slide up from their old positions to
@@ -879,6 +880,12 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       instant. Add pure `CollapseAnimation` geometry/transition helper + JVM tests, wire into
       DocumentView setDocument/onDraw/onMeasure/touch handling; verify tests/build (no device
       access), commit (`feat(ui): animate heading collapse`).
+      **Verified 2026-12-18 (host only):** 251 test executions 0 failures; release APK
+      146,284 bytes. `CollapseAnimationTest` covers single expanded→collapsed transition
+      detection (ignores expansion/unrelated/null), cascading descendant row index selection
+      (H1 hides nested H2 and content until sibling H1; H2 hides its own content), and
+      collapsing/following offset geometry with clamping. Device QA not run — no device
+      access per owner.
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
