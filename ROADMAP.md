@@ -22,11 +22,10 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–4 (project skeleton, core parser, surgical edit
-engine, themes/palettes/icons) are complete. Next up: Phase 5 (device testing & deploy
-tooling) — just added and approved by the owner for implementation now. Phase 6 (app icon
-variants & launcher switching) is planned; the owner asked only for the plan/roadmap and
-default SVG so far — no Phase 6 implementation yet. Work proceeds top-down through this
+**Implementation gate: OPEN.** Phases 1–5 (project skeleton, core parser, surgical edit
+engine, themes/palettes/icons, device testing & deploy tooling) are complete. Next up:
+Phase 6 (app icon variants & launcher switching) — the owner asked only for the plan/roadmap
+and default SVG so far; no Phase 6 implementation yet. Work proceeds top-down through this
 roadmap; tick items only after their checks pass.
 
 ---
@@ -200,22 +199,22 @@ vectors only (no PNGs/bitmaps).
 
 ---
 
-## Phase 5 — Device testing & deploy tooling
+## Phase 5 — Device testing & deploy tooling (complete)
 
 Goal: a quick, reliable phone-based debug/test loop using adb from the existing shared
 devShell toolchain. See `PLAN.md` §3 and §10.
 
-- [ ] **R5.1** Keep adb in the shared devShell toolchain: `androidenv` platform-tools (`adb`
+- [x] **R5.1** Keep adb in the shared devShell toolchain: `androidenv` platform-tools (`adb`
       36.0.2) stays on `PATH` and `android.platform-tools` stays in the shared package set —
       no duplicate adb package; verify `adb version` inside `nix develop`.
-- [ ] **R5.2** Add `scripts/dev-deploy.sh`: repo-root resolution and Nix devShell re-exec when
+- [x] **R5.2** Add `scripts/dev-deploy.sh`: repo-root resolution and Nix devShell re-exec when
       `adb`/`java` are missing; device selection (`-s/--serial`, `ANDROID_SERIAL`, or the sole
       connected device, with clear zero/multiple/unauthorized/wireless hints and exit 2);
       build `:app:assembleDebug` (skip with `--no-build`); verify APK; `adb install -r` with
       `Success` check and signing hint; launch `dev.todomd.app/.MainActivity` via `am start
       -W` (skip with `--no-launch`); `--help`. Verify `bash -n`, `--help`, and the no-device
       error path; on-device run is recorded in Phase 12.
-- [ ] **R5.3** Add `scripts/device-smoke.sh`: deploy without launching (or `--no-deploy`;
+- [x] **R5.3** Add `scripts/device-smoke.sh`: deploy without launching (or `--no-deploy`;
       `--no-build` forwarded); clear logcat and launch (unless `--no-launch`); settle
       `SMOKE_WAIT_SECONDS` (default 2); assert a `ResumedActivity` for
       `dev.todomd.app/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
@@ -224,10 +223,18 @@ devShell toolchain. See `PLAN.md` §3 and §10.
       `pid.txt`, `screen.png` under `build/device-qa/<timestamp>/`; PASS/FAIL per check and
       non-zero exit on failure; `--help`. Verify `bash -n`, `--help`, and the no-device error
       path; on-device run is recorded in Phase 12.
-- [ ] **R5.4** Update docs: `PLAN.md` (§3 layout/devShell, §10 device testing flow, risks),
+- [x] **R5.4** Update docs: `PLAN.md` (§3 layout/devShell, §10 device testing flow, risks),
       `AGENTS.md` (device testing rules + where-to-find), `README.md` (build/run + deploy/smoke
       commands) and this roadmap (whole-roadmap refactor + change log).
-- [ ] **R5.5** Commit tools (`chore(tools): add adb deploy and device smoke scripts`).
+- [x] **R5.5** Commit tools (`chore(tools): add adb deploy and device smoke scripts`).
+
+**Verification 2026-12-17:** `adb` 36.0.2 is available in `nix develop` from the shared
+`androidenv` platform-tools set (`flake.nix` unchanged, no duplicate package). `bash -n` OK on
+both scripts; `--help` works outside the devShell; both scripts fail fast with exit 2 and
+clear hints when no authorized device is available (attached `RFCTA0B77ZW` is currently
+`unauthorized`); the `nix develop` re-exec path was exercised from the host without adb.
+**On-device deploy + smoke not run — no authorized device attached; to be run in Phase 12
+QA.**
 
 **Exit criteria:** adb available from the existing devShell set with no duplicate packages;
 scripts pass syntax/help checks and fail fast with clear hints when no device is connected;
