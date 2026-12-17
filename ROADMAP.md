@@ -686,7 +686,9 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       translation, 2dp drop indicator, edge auto-scroll, `requestDisallowInterceptTouchEvent`,
       write subtree move/reorder on drop; **grabbing a heading handle temporarily collapses
       all headings of that level (nested content hidden) so same-level heading sections move
-      as cascading sections, restoring presentation after drop**.
+      as cascading sections, restoring presentation after drop; headings can move before/
+      after same-level headings under different higher-level parents, or be dropped onto a
+      higher-level heading to become a child subsection**.
 - [ ] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
       subtree delete through edit engine; **while swiping reveal a red (`RED`) backing with a
@@ -726,7 +728,8 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       +/H+, H+ long-press level picker adding chosen-level heading at bottom, heading level
       bottom sheet, heading-drag same-level collapse and cascading delete confirm counting
       nested tasks, keyboard resizing, cursor/keyboard removed on keyboard close and on any
-      other interaction without overlap); commit (`feat(ui): …`).
+      other interaction without overlap, cross-parent heading moves and drop-under-higher-
+      level parent); commit (`feat(ui): …`).
 - [ ] **R9.7** Fix landscape edge-to-edge header ribbon: remove horizontal root padding so
       the mantle top bar spans the full screen width including landscape side insets; apply
       left/right insets only to top-bar inner padding and content area padding; verify
@@ -839,6 +842,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner request during Phase 9 — allow headings to move under different higher-level headings. Updated R9.2: same-level heading reorder across parents (before/after target sibling) and dropping a heading onto a higher-level heading inserts its cascading section as that parent's child subsection; drops into own subtree/deeper-level heading refused. No phase/order change. | Owner requested cross-parent heading moves (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — landscape header ribbon did not cover the full width on the left because horizontal insets padded the root. Documented/queued R9.7: ribbon background edge-to-edge full width, horizontal insets only on top-bar inner padding + content area padding. Updated PLAN §7.1/§10, README and change log; no phase/order change. | Owner reported landscape ribbon inset bug (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner changes during Phase 9 — new **+** tasks and **H+** headings append at the bottom of the list/document (not current section); **holding H+** opens the bottom-sheet H1–H6 vertical picker and creates the empty heading at the chosen level from the start. Updated PLAN §7.2/§7.4/§10, README, R9.5/R9.6 and change log; no phase/order change. | Owner requested bottom insertion and H+ long-press level picker (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — inline editor cursor/keyboard lingered and overlapped when moving items, collapsing headings, or other actions. Documented that closing keyboard or any other interaction (outside touch—first consumed—scroll, drag/reorder, swipe, heading collapse, menus/pickers, FABs, top-bar/file controls) finishes inline editing and hides cursor+keyboard before proceeding. Updated PLAN §7.2/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported inline editor cursor/keyboard overlap (2026-12-17). |
