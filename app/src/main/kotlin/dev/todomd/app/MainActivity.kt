@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -14,6 +15,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
@@ -67,11 +69,60 @@ class MainActivity : Activity(), DocumentStore.Listener {
         editMode = prefs.editMode
         documentStore = DocumentStore(this, this)
 
+        enableEdgeToEdge()
         buildUi()
         themeManager.applyToWindow(this)
         applyTheme()
+        root.requestApplyInsets()
         updateModeButton()
         restoreCurrentDocument()
+    }
+
+    /** Draw behind the system bars on every supported API; insets pad the top bar/content. */
+    @Suppress("DEPRECATION")
+    private fun enableEdgeToEdge() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+    }
+
+    private fun applyWindowInsets(insets: WindowInsets) {
+        val left: Int
+        val top: Int
+        val right: Int
+        val bottom: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            left = bars.left
+            top = bars.top
+            right = bars.right
+            bottom = bars.bottom
+        } else {
+            @Suppress("DEPRECATION")
+            left = insets.systemWindowInsetLeft
+            @Suppress("DEPRECATION")
+            top = insets.systemWindowInsetTop
+            @Suppress("DEPRECATION")
+            right = insets.systemWindowInsetRight
+            @Suppress("DEPRECATION")
+            bottom = insets.systemWindowInsetBottom
+        }
+        // The mantle top bar extends behind the status bar; its content starts below it.
+        topBar.setPadding(dp(16), top, dp(4), 0)
+        val params = topBar.layoutParams
+        val wantedHeight = dp(56) + top
+        if (params.height != wantedHeight) {
+            params.height = wantedHeight
+            topBar.layoutParams = params
+        }
+        // Keep content clear of the gesture/navigation bar and landscape cutouts.
+        contentFrame.setPadding(0, 0, 0, bottom)
+        root.setPadding(left, 0, right, 0)
     }
 
     override fun onResume() {
@@ -192,6 +243,10 @@ class MainActivity : Activity(), DocumentStore.Listener {
         root.addView(topBar)
         root.addView(bannerView)
         root.addView(contentFrame)
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            applyWindowInsets(insets)
+            insets
+        }
         setContentView(root)
     }
 
