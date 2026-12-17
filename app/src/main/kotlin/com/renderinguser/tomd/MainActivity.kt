@@ -85,6 +85,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private lateinit var fabTask: TextView
     private lateinit var fabHeading: TextView
+    private var scrollFabPaddingPx = 0
     private lateinit var undoPill: TextView
 
     private var currentDocument: ParsedDocument? = null
@@ -389,6 +390,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
         val fabSize = dp(56)
         val fabMargin = dp(16)
+        val fabGap = dp(12)
+        scrollFabPaddingPx = fabSize + fabMargin + dp(16)
         contentFrame.addView(
             fabTask,
             FrameLayout.LayoutParams(fabSize, fabSize, Gravity.BOTTOM or Gravity.END).apply {
@@ -399,8 +402,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         contentFrame.addView(
             fabHeading,
             FrameLayout.LayoutParams(fabSize, fabSize, Gravity.BOTTOM or Gravity.END).apply {
-                rightMargin = fabMargin
-                bottomMargin = fabMargin + fabSize + dp(12)
+                rightMargin = fabMargin + fabSize + fabGap
+                bottomMargin = fabMargin
             },
         )
         undoPill = TextView(this).apply {
@@ -529,6 +532,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (::fabTask.isInitialized) {
             fabTask.visibility = if (showChrome) View.VISIBLE else View.GONE
             fabHeading.visibility = if (showChrome) View.VISIBLE else View.GONE
+        }
+        if (::documentView.isInitialized) {
+            documentView.setContentBottomPadding(if (showChrome) scrollFabPaddingPx else 0)
         }
         if (!editMode) hideUndoPill()
     }

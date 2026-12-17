@@ -121,6 +121,7 @@ class DocumentView(context: Context) : View(context) {
     private var rows: List<DocumentRow> = emptyList()
     private val optimisticStates = HashMap<Int, Char>()
     private var editingBlockId: Int? = null
+    private var contentBottomPadding = 0
     private var dragCollapsedHeading = false
     private var dragCollapsedHeadingId = -1
     private var rowLayouts: List<RowLayout> = emptyList()
@@ -252,6 +253,15 @@ class DocumentView(context: Context) : View(context) {
         editMode = edit
         resetTransientGestures()
         invalidateLayouts()
+        requestLayout()
+        invalidate()
+    }
+
+    /** Extra scrollable blank space below the last row (edit-mode FAB clearance). */
+    fun setContentBottomPadding(px: Int) {
+        val coerced = px.coerceAtLeast(0)
+        if (contentBottomPadding == coerced) return
+        contentBottomPadding = coerced
         requestLayout()
         invalidate()
     }
@@ -470,8 +480,8 @@ class DocumentView(context: Context) : View(context) {
             val viewportTop = sv.scrollY.toFloat()
             val viewportBottom = viewportTop + sv.height
             val marginTop = dp(72f)
-            val marginBottom = dp(24f)
-            val maxScroll = (totalHeight - sv.height).coerceAtLeast(0)
+            val marginBottom = maxOf(dp(24f), contentBottomPadding + dp(8f))
+            val maxScroll = (totalHeight + contentBottomPadding - sv.height).coerceAtLeast(0)
             val target = when {
                 info.top < viewportTop + marginTop ->
                     (info.top - marginTop).toInt()
@@ -516,7 +526,7 @@ class DocumentView(context: Context) : View(context) {
             if (it > 0) it else resources.displayMetrics.widthPixels
         }
         buildLayouts(width)
-        setMeasuredDimension(width, totalHeight + collapseHeightOffset)
+        setMeasuredDimension(width, totalHeight + contentBottomPadding + collapseHeightOffset)
     }
 
     private fun ensureLayouts() {
