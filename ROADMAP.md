@@ -924,6 +924,11 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       (artifacts `build/device-qa/20261218-phase9/qa-bottom-expand-anim.mp4`,
       `qa-bottom-expand-frames.png`); grab animation recording `qa-grab-anim.mp4`. File bytes
       restored expanded after two chevron taps.
+- [ ] **R9.23** Move H+ FAB left of + in a horizontal bottom-right row and add edit-mode
+      bottom clearance padding to the scroll list so last rows/drag handles scroll above the
+      FAB row (not covered in long lists); view mode no extra padding; scrollBlockIntoView /
+      bottom-add scroll accounting for padding; verify on device with long list screenshot
+      scrolled to bottom, commit (`fix(ui): move H+ beside + and pad list above FABs`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
@@ -1065,6 +1070,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported +/H+ FABs cover bottom row drag handles in long lists; asked to put H+ left of + and add bottom scroll padding. Added R9.23 and updated PLAN §7.2/README: horizontal bottom-right FAB row (H+ left of +), edit-mode scroll content bottom padding (~88dp) so last rows/handles scroll above FABs, scroll-into-view accounting. No phase/order change. | Owner reported FABs covering item drag handles (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported expansion animation missing unless a bottom row remains visible; root cause view height stayed at old collapsed height during animation so clip below heading had zero height when no following rows existed. Added R9.22 and updated PLAN §7.2: view height animates each frame with content bottom during collapse/expand. No phase/order change. | Owner reported unhide animation blinking when all below rows are hidden (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported heading-grab collapse animation missing; root cause touch handler cancelled animation on every touch event including drag MOVE. Added R9.21 and clarified PLAN §7.2: animations cancel only on new ACTION_DOWN, surviving the drag's own gesture events. No phase/order change. | Owner reported grab collapse animation missing (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner asked for reverse animation when uncollapsing and for the collapse/restore done when grabbing and releasing a heading to move. Added R9.20 and updated PLAN §7.2/README: reverse expand animation (expanded rows slide down out from heading while following rows move down; old height grows) and heading-drag temporary collapse/restore animations use same animator; signed height offset. No phase/order change. | Owner requested uncollapse reverse animation and heading-drag collapse/restore animation (2026-12-18). |

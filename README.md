@@ -91,7 +91,9 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   touch/gesture/move/collapse/menu action finishes editing and removes the cursor/keyboard),
   hold a heading for the vertical H1–H6
   level picker, hold a handle for its context menu,
-  and floating **H+** and **+** buttons. **+** appends an empty task at the bottom of the
+  and floating **H+** and **+** buttons side by side bottom-right (**H+** left of **+**),
+  with extra bottom scroll padding in edit mode so the last rows and drag handles scroll
+  above the buttons. **+** appends an empty task at the bottom of the
   list and immediately opens the inline editor/keyboard; **H+** appends an empty H1 heading
   (the highest level) at the bottom and immediately opens the inline editor/keyboard; hold
   **H+** to pick a heading level from a bottom sheet and add that level from the start.

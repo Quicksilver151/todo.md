@@ -523,17 +523,23 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     handle visible/operable. The window uses `SOFT_INPUT_ADJUST_RESIZE` and applies live
     **IME insets to the content bottom padding** so the list (and FABs/undo pill) resizes
     above the on-screen keyboard and bottom rows are never covered by it.
-  - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
-    view mode): **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
-    accent; crust-colored glyph) immediately appends an **empty task (`- [ ]`) at the very
-    bottom of the list/document**, scrolls/navigates to it if needed and opens the inline
-    editor with the keyboard; **H+** (main accent; Mocha default lavender `#b4befe`,
-    crust-colored glyph) immediately appends an **empty heading at default level H1 (the
-    highest level) at the bottom of the document** with blank-line separation, navigates to
-    it and opens the inline editor with the keyboard. **Holding H+ opens the bottom-sheet
-    H1–H6 level picker first; choosing a level appends the new empty heading at that level
-    from the start** (then scrolls/opens inline keyboard). No add-task/add-heading popup
-    dialogs.
+  - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, hidden in view mode)
+    sit in a **horizontal row: H+ to the LEFT of +**, both bottom-aligned at the content
+    bottom-right (`+` at the corner, `H+` immediately left): **+** (theme blue role
+    `#89b4fa`, or lavender when blue is the chosen accent; crust-colored glyph) immediately
+    appends an **empty task (`- [ ]`) at the very bottom of the list/document**,
+    scrolls/navigates to it if needed and opens the inline editor with the keyboard; **H+**
+    (main accent; Mocha default lavender `#b4befe`, crust-colored glyph) immediately appends
+    an **empty heading at default level H1 (the highest level) at the bottom of the
+    document** with blank-line separation, navigates to it and opens the inline editor with
+    the keyboard. **Holding H+ opens the bottom-sheet H1–H6 level picker first; choosing a
+    level appends the new empty heading at that level from the start** (then scrolls/opens
+    inline keyboard). No add-task/add-heading popup dialogs. **Edit-mode scroll list bottom
+    clearance:** because the FAB row overlays the list at bottom-right, edit-mode scroll
+    content gets bottom padding (FAB height + bottom margin + breathing room, ~88dp) so the
+    last rows and their `≡` handles can scroll fully above the FABs; view mode has no extra
+    padding, and auto-scroll/inline-edit `scrollBlockIntoView` accounts for this padding so
+    newly added/edited bottom rows stay visible above the FABs (and above IME).
 - Accessibility baseline: row content descriptions, checkbox click action names; deeper
   TalkBack virtual-node support is a stretch goal (not required for v1).
 
