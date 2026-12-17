@@ -27,9 +27,22 @@ Hard constraints:
 - **Home-screen widget** — auto-refreshes every 30 minutes and allows minimal interaction
   (toggle a task, refresh, open app).
 
-Non-goals for v1: cloud sync, accounts, collaboration, multiple open files, folder browser,
-drag-and-drop reordering, reminders/notifications, recurring tasks, tags database, iOS/desktop,
-AndroidX/Compose, Play Store distribution (sideloaded; no `MANAGE_EXTERNAL_STORAGE` anyway).
+Non-goals for v1: cloud sync, accounts, collaboration, folder browser, reminders/notifications,
+recurring tasks, tags database, iOS/desktop, AndroidX/Compose, Play Store distribution
+(sideloaded; no `MANAGE_EXTERNAL_STORAGE` anyway).
+
+Reference UI (from the user's earlier Flutter app screenshots, to be reproduced in spirit):
+
+- Top bar: title on the left; **history**, **view/edit toggle** (eye ↔ pencil), **open file**
+  (folder), and **settings** (gear) icons on the right.
+- View mode: clean list, no handles/FABs; completed items dimmed and struck through; headings
+  big and colored (H1 pink, H2 peach, …); checkbox icons in their state colors.
+- Edit mode: drag-handle (`≡`) on the right of every row, swipe-left to delete a row,
+  bottom-right floating **H+** (add heading) and **+** (add task) buttons.
+- History button swaps between previously opened files; folder button opens a Markdown file
+  via the system picker; gear button opens Settings.
+- Settings: switch between popular themes (Catppuccin family, Nord, Gruvbox, …) and pick one
+  main accent color. Default: **Catppuccin Mocha with lavender accent**.
 
 ---
 
@@ -47,6 +60,7 @@ AndroidX/Compose, Play Store distribution (sideloaded; no `MANAGE_EXTERNAL_STORA
 | Inline rendering | Tiny custom span parser in `:core` → Android `Spannable` built in `:app` | Full control of markview-style output; raw text stays untouched |
 | Build | Gradle Kotlin DSL + wrapper, AGP 8.x, Kotlin 2.x, R8 full mode, resource shrinking | Standard, reproducible |
 | Dev environment | **Nix flake devShell** (nixpkgs `androidenv` SDK, JDK 21, Gradle) | Fully pinned Android SDK/Java toolchain, no Android Studio required |
+| Theming | Built-in palette tables + `ThemeManager` (framework-free data, applied at draw time); default Catppuccin Mocha with lavender accent; settings button + screen | Live theme/accent switching with zero resource overhead; every surface (app, dialogs, widget) reads the same roles |
 | Tests | JUnit 4 JVM tests in `:core`; manual QA checklist for app/widget/SAF | The risky logic is pure text transformation; test it exhaustively off-device |
 
 Rejected alternatives:
@@ -211,24 +225,35 @@ task that was already checked; checking a previously unchecked task uses the doc
 dominant checked casing (most frequent of `x`/`X` in the file), defaulting to `x`.
 States `>`/`<` on a heading line are **not** collapse flags; collapse applies to headings only.
 
-### 4.5 Other markview styling (Mocha)
+### 4.5 Other markview styling (Catppuccin Mocha defaults, resolved through theme roles)
+
+All colors below are **semantic roles**, not hard-coded hex. The active theme (default
+Catppuccin Mocha) supplies the role values; the Mocha hex values are listed as the defaults.
+See 7.6 for themes and the main accent setting.
 
 - Base `#1e1e2e`; mantle `#181825` (top bar/widget background); crust `#11111b`;
   surface0/1/2 `#313244`/`#45475a`/`#585b70`; overlay0/1/2 `#6c7086`/`#7f849c`/`#9399b2`;
   subtext0/1 `#a6adc8`/`#bac2de`; text `#cdd6f4`.
-- Accents: rosewater `#f5e0dc`, flamingo `#f2cdcd`, pink `#f5c2e7`, mauve `#cba6f7`,
-  red `#f38ba8`, maroon `#eba0ac`, peach `#fab387`, yellow `#f9e2af`, green `#a6e3a1`,
-  teal `#94e2d5`, sky `#89dceb`, sapphire `#74c7ec`, blue `#89b4fa`, lavender `#b4befe`.
-- Headings H1–H6: level icon (H1‑style badges / format_h1…h6 vectors) + colored title:
-  H1 mauve, H2 blue, H3 sapphire, H4 teal, H5 green, H6 yellow; H1/H2 bold.
-- Collapse chevron: `expand_more` when expanded, `chevron_right` when collapsed; tapping the
-  heading toggles.
+- Accent roles (each theme defines all 14): rosewater `#f5e0dc`, flamingo `#f2cdcd`,
+  pink `#f5c2e7`, mauve `#cba6f7`, red `#f38ba8`, maroon `#eba0ac`, peach `#fab387`,
+  yellow `#f9e2af`, green `#a6e3a1`, teal `#94e2d5`, sky `#89dceb`, sapphire `#74c7ec`,
+  blue `#89b4fa`, lavender `#b4befe`.
+- Headings H1–H6: level icon (H1‑style badges / format_h1…h6 vectors) + colored bold title
+  using accent roles: H1 pink, H2 peach, H3 yellow, H4 green, H5 sapphire, H6 mauve
+  (H1 pink / H2 peach match the reference app). Text size scales down with level
+  (H1 ~24sp … H6 ~16sp).
+- Collapse chevron: `expand_more` when expanded, `chevron_right` when collapsed, tinted with
+  the heading color; tapping the heading toggles.
 - List markers (markview colors): minus bullet `●`/vector dot in yellow/peach, plus `◈` in
   green, star `◇` in sky, ordered numbers in blue; task lists replace the marker with the
   checkbox icon, matching markview's `conceal_on_checkboxes`.
+- Completed styling (reference app): checked `x`/`X` tasks show the green check icon and
+  dimmed `overlay2` struck-through text; `-` cancelled shows the red block icon and
+  struck-through dimmed text; all other custom states keep bright `text`-colored text.
 - Inline: bold = bold + text, italic = italic, strikethrough = line, code = monospace text on
-  surface0 with peach text, links = blue underline-ish. Checked tasks are rendered in muted
-  `overlay2` with green checkbox (not struck); `-` uses full strikethrough (`CheckboxStriked`).
+  surface0 with peach text, links = blue underline-ish.
+- Checkbox state colors in 4.4 map to accent roles (green, yellow, sapphire, red, overlay2,
+  blue, mauve, peach), so they recolor with the theme while keeping the same hierarchy.
 
 ---
 
@@ -275,7 +300,15 @@ Preconditions & conflict safety:
 - On result: `takePersistableUriPermission(uri, READ | WRITE)`; store URI string and display
   name in `SharedPreferences` (`dev.todomd.app.prefs`). Display name via
   `OpenableColumns.DISPLAY_NAME`. No storage permissions in the manifest.
-- "Change file" menu entry re-opens the picker and replaces the stored URI.
+- **Recent files (history):** every opened file is pushed onto a most-recent-first history
+  list (max 10 entries: URI + display name), with one entry marked as current. The history
+  icon shows this list; selecting an entry makes it current and loads it. Persisted URI
+  permissions are kept per entry, so switching back works without re-picking. Forgetting an
+  entry (long-press) removes it and releases its permission unless it is current. The current
+  URI and history are stored as simple delimited/JSON strings in prefs; the history is also
+  what the folder button/side of things falls back to.
+- The folder icon re-opens the picker and adds the chosen URI to history as the new current
+  file (an already-present URI is moved to the top instead of duplicated).
 - If the persisted permission is lost or the file is gone, show a clear banner/dialog with a
   re-pick action; widget shows "Open todo.md to choose a file".
 
@@ -301,15 +334,28 @@ Preconditions & conflict safety:
 
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
-Mocha window/status/navigation colors and dialog theme (surface0 dialog background, text
-color, blue/mauve buttons).
+Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
+blue/mauve buttons). Layout mirrors the reference screenshots: title + three icon buttons on
+top, document list in the middle, floating **H+** / **+** buttons in edit mode.
 
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp, mantle background)
 
-- Title `todo.md` (bold, text color) + file name subtitle (subtext0, ellipsized).
-- Actions: `+` (add task), heading/`H` action (add heading), overflow (`⋮`):
-  Refresh now · Change file… · Collapse all headings · Expand all headings · Undo · About.
-- Empty state: centered title, explanation, and "Open a Markdown file" button.
+- Left: current document's display name, bold, ~22sp, lavender `#b4befe`, ellipsized
+  (falls back to `todo.md` when nothing is open).
+- Right, four icon buttons (~48dp touch targets, tinted with the active theme's main accent,
+  lavender `#b4befe` by default):
+  1. **History** (clock-with-arrow): opens the Recent files dialog (below).
+  2. **Mode toggle**: shows an **eye** in view mode and a **pencil** in edit mode; tapping
+     switches modes (persisted across launches; default view mode).
+  3. **Folder**: opens the SAF document picker and switches to the chosen file.
+  4. **Settings** (gear): opens Settings (see 7.6).
+- No other chrome in the top bar. Empty state: centered title, one-line explanation, and an
+  "Open a Markdown file" button.
+
+**Recent files dialog:** list of up to 10 opened files (display name + "current" marker),
+tap to switch (reloads, keeps per-file scroll/undo? only current file's undo stack is kept),
+long-press an entry to forget it (releases its persisted URI permission if not current).
+Stored in `SharedPreferences` together with the current URI.
 
 ### 7.2 Document view (`DocumentView : View` inside a `ScrollView`)
 
@@ -321,50 +367,132 @@ color, blue/mauve buttons).
   document change and view width. Heights are computed at measure time; drawing only touches
   rows intersecting `canvas.clipBounds` (fast for thousands of rows).
 - Vertical rhythm: headings have top padding scaled by level; tasks ~40–44dp min touch height;
-  indentation = 16dp per depth (capped at 10 levels with guide lines in surface1); checkboxes
-  are 24dp vectors with a 40dp hit target.
-- Tap handling (`GestureDetector`; `ScrollView` owns scrolling):
+  indentation = 18dp per depth (capped at 10 levels with guide lines in surface1); checkbox
+  icons ~24dp with a 40dp hit target; 16dp horizontal page padding; generous spacing between
+  top-level sections like the reference.
+- **View mode** (eye):
   - Tap on checkbox hit-area of a task → toggle immediately (optimistic repaint, then write).
-  - Tap elsewhere on a task/bullet row → Edit text dialog.
+  - Tap on task text → Set state picker (quick state change without leaving view mode).
   - Tap on a heading (or its chevron) → toggle its collapsed flag on disk.
   - Long-press a row → context menu (below).
-  - Tap continuation/prose → nothing.
+  - No drag handles, no FABs, no inline text editing.
+- **Edit mode** (pencil):
+  - Everything from view mode, plus: `≡` drag handle at the right edge of every task,
+    bullet, and heading row (subtext0 color); swipe-left on a row deletes it; tap on task
+    text opens the Edit text dialog.
+  - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
+    view mode): **H+** (main accent; Mocha default lavender `#b4befe`, crust-colored glyph)
+    → add heading; **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
+    accent; crust-colored glyph) → add task.
 - Accessibility baseline: row content descriptions, checkbox click action names; deeper
   TalkBack virtual-node support is a stretch goal (not required for v1).
 
-### 7.3 Menus & dialogs
+### 7.3 Edit-mode gestures
+
+**Drag to reorder** (edit mode only): touching the `≡` handle starts a block drag (parent
+`ScrollView` interception is disabled for the gesture). The dragged row floats with the
+finger; other rows stay put while a 2dp accent gap line marks the drop position (before or
+after a row of the same heading section, or inside a parent when horizontal position/indent
+target indicates nesting). Auto-scroll when near the top/bottom edge. On release the whole
+subtree (children + continuation lines) is moved as one block to the drop position; indent is
+adopted from the new siblings (or nests under the preceding task), and the edit is written.
+Reordering never crosses a heading boundary (a heading may move among its siblings as a
+whole section). Invalid drops (into own subtree, outside the list) cancel with a snap-back.
+
+**Swipe to delete** (edit mode only): dragging a row left past ~35% of the view width (or
+96dp) with a quick release deletes that block. A live translation/alpha fade follows the
+finger and snaps back if released short. Task/bullet delete removes the subtree; a heading
+swipe asks for confirmation when the section contains tasks. After deletion a small
+"Deleted · Undo" pill appears bottom-left for ~5 s (or until the next edit) and restores the
+exact original bytes.
+
+### 7.4 Menus & dialogs
 
 **Task long-press menu** (`AlertDialog` with items, title = task text preview):
-Edit text · Set state… · Add task below · Add heading below · Move up · Move down ·
-Indent · Outdent · Delete (confirmation if the task has children; subtree deleted together).
+Set state… · Edit text · Add task below · Add heading below · Move up · Move down ·
+Indent · Outdent · Delete.
 
-**Heading long-press menu:** Rename heading · Add task below heading · Add heading after ·
-Move section up/down · Change level (H1–H6) · Expand/Collapse · Delete section (confirm, with
-subtree) — note: collapse is also a plain tap on the heading.
+**Heading long-press menu:** Rename heading · Change level (H1–H6) · Add task below heading ·
+Add heading after · Move section up/down · Expand/Collapse · Delete section (confirm when it
+contains tasks).
 
 **Set state picker:** custom `AlertDialog` with a 4-column `GridLayout` (scrollable) showing
 all 22 states: icon in its Mocha color + state name + `[char]` sample; selected state
 highlighted with surface2 background; tapping sets the state and dismisses. This is the
-canonical way to reach every markview variant; simple tap-toggle remains for done/undone.
+canonical way to reach every markview variant; tap-toggle on the checkbox remains for
+done/undone.
 
-**Edit text dialog:** single-line (multiline for long text) `EditText` prefilled with raw
-inline Markdown, iced in surface0, buttons Cancel / Save.
+**Edit text dialog:** multiline `EditText` prefilled with raw inline Markdown, surface0 field,
+buttons Cancel / Save.
 
-**Add task:** "+" opens edit dialog with empty text, inserts at the end of the *current
-section* (the last heading/row the user tapped, or end of document). "Add task below" always
-inserts after that item's subtree as its next sibling.
+**Add task (`+` FAB):** opens edit dialog with empty text, inserts at the end of the
+*current section* (the section of the last row the user tapped, else the last section, else
+end of document). "Add task below" always inserts after that item's subtree as its next
+sibling.
 
-**Add heading:** choose level H1–H6 (single-choice row of H1..H6 buttons) + title dialog;
-inserts after the end of the current section (or at document end) with blank-line separation.
+**Add heading (`H+` FAB):** choose level H1–H6 (row of six buttons) + title dialog; inserts
+after the end of the current section (or at document end) with blank-line separation.
 
-**Delete:** removes the whole subtree; confirmation dialog states how many tasks are included.
+**Delete:** from menu removes the whole subtree (confirmation states how many tasks are
+included); swipe-delete uses the Undo pill instead.
 
-**Reorder:** Move up/down and Indent/Outdent from the long-press menu; no drag handles in v1.
-
-### 7.4 Edit feedback
+### 7.5 Edit feedback
 
 - Optimistic local apply, then write; on failure (precondition mismatch, I/O) reload and show
-  a short `Toast`; Undo available from overflow after any successful write.
+  a short `Toast`.
+- Undo: swipe/delete and drag-reorder push the pre-edit snapshot to the Undo pill; the pill
+  writes the previous content back (subject to the same file-changed precondition check).
+  At most one-level pill undo; deeper undo is not needed in v1.
+
+### 7.6 Settings: themes & main accent
+
+**Entry point:** the gear icon in the top bar opens `SettingsActivity` (a second framework
+`Activity`, active theme applied, system back / up arrow returns to the document without
+losing state). All settings live in `SharedPreferences` and apply immediately and live to the
+main screen, dialogs, and widgets (`AppWidgetManager.updateAppWidget` on every widget after a
+change). No app restart is needed; if a system-bar color needs refreshing the activity is
+recreated only when returning to it.
+
+**Theme model:** a `Theme` is a compact Kotlin table of semantic roles (the tables live in
+`:core` as pure data so completeness is unit-tested; `:app` only resolves them into drawing):
+
+- Base roles: `base`, `mantle`, `crust`, `surface0/1/2`, `overlay0/1/2`, `subtext0/1`, `text`
+- 14 accent roles: `rosewater`, `flamingo`, `pink`, `mauve`, `red`, `maroon`, `peach`,
+  `yellow`, `green`, `teal`, `sky`, `sapphire`, `blue`, `lavender`
+- Metadata: display name, dark/light flag, default accent role.
+
+Rendering resolves every color through the active theme at draw time (no XML color
+resources are used for dynamic surfaces), so themes are just data and cost no APK size to
+speak of. Switching themes recolors backgrounds, top bar, icons, headings, all 22 checkbox
+states, inline code/links, dialogs, FABs, status/navigation bars, and the widget.
+
+**Built-in themes (v1):**
+
+| Family | Variants |
+|---|---|
+| Catppuccin | **Mocha (default)**, Macchiato, Frappé, Latte |
+| Nord | Nord |
+| Gruvbox | Gruvbox Dark, Gruvbox Light |
+| Popular extras | Dracula, Tokyo Night, One Dark, Rosé Pine, Solarized Dark, Solarized Light |
+
+Each palette defines values for all roles above (for palettes with fewer accents, related
+roles reuse the nearest hue while keeping the same role keys).
+
+**Main accent color:** one accent role is chosen as the app's primary accent. Settings shows
+a grid of the active theme's 14 accent swatches (colored circles; selected one has a ring and
+check; content description = role name) plus a "Reset to theme default" action. The accent
+role key is stored (`accent_role`, default `lavender`), so the choice carries across themes
+that define the same role. It drives: title, top-bar icons, H+ FAB, dialog confirm buttons,
+selection highlights, settings controls, widget refresh icon, and focus/ripple colors. The
+`+` FAB and links use the theme's `blue` role (falls back to `lavender` when blue is the
+chosen accent). Defaults: **Catppuccin Mocha + lavender accent**. Each theme has its own
+default accent role used when the user has never picked one.
+
+**Settings screen layout:** top bar with back arrow + "Settings"; section "Theme" (list of
+theme cards, each showing a mini preview: base strip, pink heading sample, green check,
+text sample, name, selected indicator); section "Accent color" (swatch grid + reset);
+section "About" (app name `todo.md`, version, note that files sync externally). Changes are
+saved on tap.
 
 ---
 
@@ -374,12 +502,15 @@ inserts after the end of the current section (or at document end) with blank-lin
 - `appwidget-provider`: `minWidth=180dp`, `minHeight=110dp`, `targetCellWidth=3`,
   `targetCellHeight=2`, `resizeMode="horizontal|vertical"`, `updatePeriodMillis=1800000`,
   `widgetCategory="home_screen"`, initial layout `widget_todo`.
-- Layout: rounded Mocha card (mantle background, 1dp surface0 border, 16dp radius).
-  Header row: `todo.md` title (tap → open app) + small file-name/progress text (e.g. `3/7`)
-  + refresh icon button (`refresh` vector). Below: vertical `LinearLayout` container with up
+- Layout: rounded card in the **active theme** (mantle/base background roles, surface border,
+  16dp radius; default Mocha). Header row: `todo.md` title (accent color; tap → open app) +
+  small file-name/progress text (e.g. `3/7`) + refresh icon button (`refresh` vector, main
+  accent color). Below: vertical `LinearLayout` container with up
   to **8 open tasks** (any state except checked) respecting collapsed headings, grouped with
   small heading labels when present. Empty/error states: "All clear", "Open todo.md to choose
-  a file", "File unavailable".
+  a file", "File unavailable". Task text, checkbox icons, heading labels, and header colors
+  all resolve through the active theme/accent, and every widget is re-rendered when the
+  user changes theme or accent in Settings.
 - Each task row (RemoteViews child): state checkbox `ImageButton` (icon tinted by state) +
   single-line ellipsized task text (checked/cancelled styling where applicable). Tap on the
   checkbox sends an explicit broadcast to `TodoWidgetProvider` with `lineIndex`, `oldState`,
@@ -427,12 +558,21 @@ inserts after the end of the current section (or at document end) with blank-lin
 - **Edge cases:** empty file, heading-only, no headings, task before first heading, collapsed
   heading at EOF, deleting last task in section, adding first task, `# >` vs `# >text`
   distinction, heading title starting with literal `>` (escaped), state char `x` casing rule.
+- **Theme tables:** every built-in theme defines every base role and all 14 accent roles as
+  valid `#rrggbb` colors; its default accent role exists; Catppuccin Mocha defaults equal the
+  documented hex values; role keys are identical across themes so accent choices carry over.
 
 ### Manual QA checklist (README)
 
-SAF pick + persist across reboot; Syncthing edit while app open and while closed; widget
-toggle/edit/conflict; widget after 30-min update; permission revoked; file deleted; rotation;
-large file scrolling; revert via Syncthing; dark system bars; airplane mode (everything works).
+SAF pick + persist across reboot; recent-files history: open several files, switch between
+them via history, forget an entry, revoked permission handling; Syncthing edit while app open
+and while closed; widget toggle/edit/conflict; widget after 30-min update; permission revoked;
+file deleted; rotation; large file scrolling; view ↔ edit mode toggle; drag-handle reorder
+(including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
+revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
+accent, reset to default, verify persistence after restart and that Mocha + lavender is the
+first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; airplane
+mode (everything works); system bars themed.
 
 ---
 
@@ -440,18 +580,26 @@ large file scrolling; revert via Syncthing; dark system bars; airplane mode (eve
 
 The repository's **first commit is dated 2026-12-15 at the current time of authorship**
 (authored/committed dates set explicitly with `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`), even
-though it is created on 2026-12-17. All subsequent commits use the actual time on 2026-12-17.
+though it is created on 2026-12-17. All subsequent commits use the actual time on 2026-12-17
+(or the actual day if work is deferred).
 
-| # | Commit title | Date | Contents |
-|---|---|---|---|
-| 1 | `plan.md` | **2026-12-15** (current time, +08:00) | This development plan (`PLAN.md`) |
-| 2 | `chore: nix devshell and gradle skeleton` | 2026-12-17 | flake.nix + flake.lock, .envrc, .gitignore, Gradle wrapper/settings/build files, empty `:app` activity + `:core` module; verified `nix develop -c ./gradlew assembleDebug` |
-| 3 | `feat(core): lossless markdown parser` | 2026-12-17 | Raw line model, block grammar, collapse semantics, inline spans, markview state table; parser + round-trip tests |
-| 4 | `feat(core): surgical edit operations` | 2026-12-17 | All edit ops, precondition conflict handling, undo snapshot support; exhaustive surgery/property tests |
-| 5 | `feat(theme): catppuccin mocha and markview icons` | 2026-12-17 | colors/themes, 22 checkbox vectors, heading/bullet/chevron/action vectors, state→icon/color mapping in `:app` |
-| 6 | `feat(ui): document view and editor` | 2026-12-17 | MainActivity, DocumentView custom view, SAF open/persist, polling reload, tap/long-press interactions, dialogs, state picker, add/reorder/delete/collapse/heading ops, undo |
-| 7 | `feat(widget): 30-minute refreshing todo.md widget` | 2026-12-17 | AppWidgetProvider, RemoteViews list + toggle broadcast, refresh, boot handling |
-| 8 | `docs+polish: README, tests and release build` | 2026-12-17 | README/QA checklist, edge-case fixes, R8/resource shrink verification, final `assembleRelease` size check |
+Only the plan and the Nix devShell are created right now. **No app code is built until the
+user gives the go-ahead**; the implementation rows below are the agreed roadmap for that
+point.
+
+| # | Commit title | Date | Status | Contents |
+|---|---|---|---|---|
+| 1 | `plan.md` | **2026-12-15** (current time, +08:00) | done | This development plan (`PLAN.md`) |
+| 2 | `chore: nix devshell` | 2026-12-17 | done | `flake.nix` + `flake.lock` (nixpkgs nixos-25.11 channel tarball), `.envrc`, `.gitignore`; JDK 21, Gradle 8.14.4, Android SDK 36 via `androidenv`; verified `nix develop` |
+| 3 | `docs: reference UI, themes and settings in plan` | 2026-12-17 | done | Plan updated from the reference screenshots (history, view/edit modes, drag reorder, swipe delete, FABs) plus settings button, themes and accent picker |
+| 4 | `chore: gradle project skeleton` | implementation day | planned | Gradle wrapper/settings/build files, `:app` empty activity + `:core` module; `nix develop -c ./gradlew assembleDebug` |
+| 5 | `feat(core): lossless markdown parser` | implementation day | planned | Raw line model, block grammar, collapse semantics, inline spans, markview state table; parser + round-trip tests |
+| 6 | `feat(core): surgical edit operations` | implementation day | planned | All edit ops, precondition conflict handling, undo snapshots; exhaustive surgery/property tests |
+| 7 | `feat(theme): palettes, settings model and markview icons` | implementation day | planned | Theme tables (Catppuccin ×4, Nord, Gruvbox ×2, extras), role/accent model in `:core`; 22 checkbox vectors, heading/bullet/chevron/action vectors, state→icon/role map in `:app` |
+| 8 | `feat(ui): document view, modes, history and gestures` | implementation day | planned | MainActivity, top bar (history / mode / folder / settings), DocumentView, SAF open + recent-files history, polling reload, view/edit modes, tap/long-press dialogs, state picker, FABs, drag reorder, swipe delete + Undo pill |
+| 9 | `feat(ui): settings screen with themes and accent picker` | implementation day | planned | SettingsActivity, live theme switching, 14-swatch accent grid + default reset, persistence, widget refresh on change |
+| 10 | `feat(widget): 30-minute refreshing themed widget` | implementation day | planned | AppWidgetProvider, RemoteViews list + toggle broadcast, refresh, boot handling, active theme/accent |
+| 11 | `docs+polish: README, tests and release build` | implementation day | planned | README/QA checklist, edge-case fixes, R8/resource shrink verification, final `assembleRelease` size check |
 
 If a phase reveals necessary structure changes, commits are split further but the first
 commit title/date stays exactly as above.
@@ -460,16 +608,20 @@ commit title/date stays exactly as above.
 
 ## 12. Milestones (definition of done)
 
-- **M0 — Plan (commit 1):** this file merged as the initial commit.
-- **M1 — Toolchain (commit 2):** fresh clone → `nix develop` → `./gradlew assembleDebug`
-  produces an installable, launchable empty app on SDK 36 SDK; `./gradlew test` passes.
-- **M2 — Core (commits 3–4):** all parser and edit tests green; measurable parse budget met.
-- **M3 — App (commits 5–6):** open a Syncthing-synced `.md`; render headings/tasks exactly
-  per the state table; toggle/add/edit/delete/reorder/collapse writes surgical diffs; external
-  changes reload live; all 22 states selectable.
-- **M4 — Widget (commit 7):** widget renders open tasks, toggles write the file, refresh works,
-  30-min update declared, fallback states clean.
-- **M5 — Release (commit 8):** README complete; release APK ≤ 500 KB; cold-start and memory
+- **M0 — Plan (commits 1, 3):** this file is the initial commit; reference UI, themes and
+  settings are documented.
+- **M1 — DevShell (commit 2):** fresh clone → `nix develop` gives JDK 21 + Android SDK 36 +
+  Gradle; no host Android tooling needed.
+- **M2 — Core (commits 4–6):** `./gradlew assembleDebug` and `./gradlew test` pass; all parser
+  and edit tests green; measurable parse budget met.
+- **M3 — App (commits 7–9):** open a Syncthing-synced `.md`; history switches files; render
+  headings/tasks exactly per the state table in the active theme; toggle/add/edit/delete/
+  reorder/collapse writes surgical diffs; view/edit modes with drag handles, swipe delete and
+  FABs; external changes reload live; all 22 states selectable; Settings switches every theme
+  and accent live and persists (Mocha + lavender default).
+- **M4 — Widget (commit 10):** themed widget renders open tasks, toggles write the file,
+  refresh works, 30-min update declared, fallback states clean.
+- **M5 — Release (commit 11):** README complete; release APK ≤ 500 KB; cold-start and memory
   budgets spot-checked; QA checklist passes on device.
 
 ---
@@ -484,6 +636,9 @@ commit title/date stays exactly as above.
 | Widget process killed / no permission | Every widget action re-reads URI and renders fallback text on failure |
 | Catppuccin/markview icons drifting from intent | State table lives in one place (`:core` states + `:app` drawable/color map) with tests asserting every state is mapped |
 | Custom View complexity (scrolling, touch targets, large files) | `ScrollView` owns scrolling; pure flatten/measure/draw code; only visible rows drawn; thorough manual QA |
+| Drag-reorder / swipe gestures fighting `ScrollView` | Handle-only drag start with `requestDisallowInterceptTouchEvent`; explicit slop thresholds; snap-back on invalid drop; gesture state machine in a pure-Kotlin helper unit-tested where possible |
+| Light or low-contrast themes hurting readability | Role-based palettes with per-theme verified text/base pairs; manual QA on Latte / Gruvbox Light / Solarized Light; checkboxes keep accent-role colors that contrast base |
+| Theme state getting out of sync between app, settings, dialogs and widget | Single `ThemeManager`/prefs source read at draw time; widget refresh broadcast after every theme/accent change |
 | Gradle/AGP on NixOS (aapt2 binary) | SDK/build-tools come from nixpkgs `androidenv`; if AGP fetches its own aapt2, pin `android.aapt2FromMavenOverride` or set `android.builder.sdkDownload=false` in the devShell |
 | Kotlin stdlib bloating APK | R8 full mode, release minify + shrinkResources; check APK with `unzip -l` |
 
@@ -493,6 +648,12 @@ commit title/date stays exactly as above.
 
 1. Non-checkbox prose is shown muted (not hidden) — default: show.
 2. Completed tasks stay in place — default: stay.
-3. One file at a time — default: yes.
+3. One file active at a time, with recent-files history to switch between previously opened
+   files — default: yes.
 4. Widget shows capped static list (8 open tasks), not a scrollable collection — default: static list.
 5. Default checked character when none exists in file: `x` — default.
+6. Default look: Catppuccin Mocha + lavender accent; each theme has its own default accent
+   role when the user has not picked one — default: as stated.
+7. Placeholder glyphs for `S`/`w` (and any other state whose reference glyph is ambiguous)
+   use the nearest sensible Material-style vector; state names can be adjusted later without
+   touching the file format.
