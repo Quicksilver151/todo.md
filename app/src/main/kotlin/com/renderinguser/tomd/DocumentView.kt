@@ -1,5 +1,8 @@
 package com.renderinguser.tomd
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -22,6 +25,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ScrollView
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
@@ -148,6 +152,18 @@ class DocumentView(context: Context) : View(context) {
     private var dragRows: List<GestureRow> = emptyList()
     private var dragTarget: GestureDrop? = null
     private var dragRowIds: Set<Int> = emptySet()
+
+    // Heading collapse slide animation (PLAN.md §7.2, R9.19)
+    private var collapseAnimator: ValueAnimator? = null
+    private var collapseOldDescendants: List<RowLayout> = emptyList()
+    private var collapseHeadingBottom = 0
+    private var collapseNewHeadingIndex = -1
+    private var collapseShiftPx = 0
+    private var collapseProgress = 1f
+    private var collapseExtraHeight = 0
+
+    private val isCollapseAnimating: Boolean
+        get() = collapseAnimator != null && collapseShiftPx > 0 && collapseProgress < 1f
     private val dragAutoScroll = object : Runnable {
         override fun run() {
             if (!dragging) return
@@ -217,6 +233,7 @@ class DocumentView(context: Context) : View(context) {
 
     fun setTheme(theme: Theme, accentRole: AccentRole) {
         if (this.theme.id == theme.id && this.accentRole == accentRole) return
+        cancelCollapseAnimation()
         this.theme = theme
         this.accentRole = accentRole
         invalidateLayouts()
@@ -226,6 +243,7 @@ class DocumentView(context: Context) : View(context) {
 
     fun setEditMode(edit: Boolean) {
         if (editMode == edit) return
+        cancelCollapseAnimation()
         editMode = edit
         resetTransientGestures()
         invalidateLayouts()
@@ -234,14 +252,110 @@ class DocumentView(context: Context) : View(context) {
     }
 
     fun setDocument(document: ParsedDocument?) {
+        val oldDocument = this.document
+        val oldRows = rows
+        val oldLayouts = if (layoutsReady) rowLayouts else emptyList()
+        val oldTotalHeight = totalHeight
+        val oldWidth = if (width > 0) width else layoutWidth
+        cancelCollapseAnimation()
         resetTransientGestures()
         this.document = document
         editingBlockId = null
         optimisticStates.clear()
-        rows = if (document == null) emptyList() else DocumentRows.build(document)
+        val newRows = if (document == null) emptyList() else DocumentRows.build(document)
+        rows = newRows
         invalidateLayouts()
+        val collapseId = CollapseAnimation.collapseTransitionId(oldDocument, document)
+        if (collapseId != null && document != null && oldWidth > 0 &&
+            oldLayouts.isNotEmpty() && oldLayouts.size == oldRows.size
+        ) {
+            // Build the final collapsed layout, then slide from the old layout to it.
+            buildLayouts(oldWidth)
+            val oldHeadingIndex = oldRows.indexOfFirst {
+                it is HeadingRow && it.heading.id == collapseId
+            }
+            val newHeadingIndex = newRows.indexOfFirst {
+                it is HeadingRow && it.heading.id == collapseId
+            }
+            val oldDescendantLayouts = CollapseAnimation
+                .collapsingRowIndices(oldRows, collapseId)
+                .mapNotNull { oldLayouts.getOrNull(it) }
+            val collapsedHeight = oldTotalHeight - totalHeight
+            val expectedHeight = oldDescendantLayouts
+                .sumOf { (it.bottom - it.top).toLong() }
+                .toInt()
+            if (oldHeadingIndex >= 0 && newHeadingIndex >= 0 &&
+                oldDescendantLayouts.isNotEmpty() &&
+                collapsedHeight > 0 && collapsedHeight == expectedHeight
+            ) {
+                collapseOldDescendants = oldDescendantLayouts
+                collapseHeadingBottom = oldLayouts[oldHeadingIndex].bottom
+                collapseNewHeadingIndex = newHeadingIndex
+                collapseShiftPx = collapsedHeight
+                collapseExtraHeight = collapsedHeight
+                collapseProgress = 0f
+                startCollapseAnimator()
+            }
+        }
         requestLayout()
         invalidate()
+    }
+
+    private fun startCollapseAnimator() {
+        collapseAnimator?.cancel()
+        val animator = ValueAnimator.ofFloat(0f, 1f)
+        animator.duration = CollapseAnimation.DURATION_MS
+        animator.interpolator = AccelerateDecelerateInterpolator()
+        animator.addUpdateListener { anim ->
+            collapseProgress = anim.animatedValue as Float
+            invalidate()
+        }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (collapseAnimator === animation) {
+                    collapseAnimator = null
+                    collapseProgress = 1f
+                    clearCollapseVisualState()
+                    requestLayout()
+                    invalidate()
+                }
+            }
+        })
+        collapseAnimator = animator
+        animator.start()
+    }
+
+    private fun clearCollapseVisualState() {
+        collapseOldDescendants = emptyList()
+        collapseHeadingBottom = 0
+        collapseNewHeadingIndex = -1
+        collapseShiftPx = 0
+        collapseProgress = 1f
+        collapseExtraHeight = 0
+    }
+
+    /** Finish any running collapse animation immediately and restore normal drawing. */
+    private fun cancelCollapseAnimation() {
+        val animator = collapseAnimator
+        collapseAnimator = null
+        if (animator != null) {
+            animator.removeAllListeners()
+            animator.removeAllUpdateListeners()
+            animator.cancel()
+        }
+        val hadState = collapseShiftPx > 0 ||
+            collapseOldDescendants.isNotEmpty() ||
+            collapseExtraHeight != 0
+        clearCollapseVisualState()
+        if (hadState) {
+            requestLayout()
+            invalidate()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelCollapseAnimation()
+        super.onDetachedFromWindow()
     }
 
     /** Hide the painted text of [blockId] while an inline EditText overlays it. */
@@ -330,7 +444,7 @@ class DocumentView(context: Context) : View(context) {
             if (it > 0) it else resources.displayMetrics.widthPixels
         }
         buildLayouts(width)
-        setMeasuredDimension(width, totalHeight)
+        setMeasuredDimension(width, totalHeight + collapseExtraHeight)
     }
 
     private fun ensureLayouts() {
@@ -555,12 +669,45 @@ class DocumentView(context: Context) : View(context) {
 
         val clip = canvas.clipBounds
         val activeSwipe = swipeInfo
-        for (info in rowLayouts) {
+        val collapseActive = isCollapseAnimating
+        val followingOffset = if (collapseActive) {
+            CollapseAnimation.followingTranslateY(collapseShiftPx.toFloat(), collapseProgress)
+        } else {
+            0f
+        }
+        for (index in rowLayouts.indices) {
+            val info = rowLayouts[index]
             if (info === activeSwipe) continue
             if (dragging && info.row.blockId in dragRowIds) continue
-            if (info.bottom < clip.top) continue
-            if (info.top > clip.bottom) break
-            drawRowContents(canvas, info)
+            val dy = if (collapseActive && index > collapseNewHeadingIndex) followingOffset else 0f
+            if (info.bottom + dy < clip.top) continue
+            if (info.top + dy > clip.bottom) break
+            if (dy == 0f) {
+                drawRowContents(canvas, info)
+            } else {
+                drawRowTranslated(canvas, info, 0f, dy, 255)
+            }
+        }
+        if (collapseActive) {
+            val collapsingDy = CollapseAnimation.collapsingTranslateY(
+                collapseShiftPx.toFloat(),
+                collapseProgress,
+            )
+            val alpha = ((1f - collapseProgress) * 255f).toInt().coerceIn(0, 255)
+            canvas.save()
+            canvas.clipRect(
+                0f,
+                collapseHeadingBottom.toFloat(),
+                width.toFloat(),
+                height.toFloat(),
+            )
+            for (info in collapseOldDescendants) {
+                val top = info.top + collapsingDy
+                val bottom = info.bottom + collapsingDy
+                if (bottom < clip.top || top > clip.bottom) continue
+                drawRowTranslated(canvas, info, 0f, collapsingDy, alpha)
+            }
+            canvas.restore()
         }
         if (activeSwipe != null) {
             drawSwipeRow(canvas, activeSwipe)
@@ -775,6 +922,7 @@ class DocumentView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isCollapseAnimating) cancelCollapseAnimation()
         if (!isEnabled) return false
         if (!layoutsReady) ensureLayouts()
         when (event.actionMasked) {
