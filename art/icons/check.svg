@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="todo.md — Check">
+  <title>todo.md — Check</title>
+  <!-- Check icon variant: Catppuccin Mocha mantle tile with markview-glyph accent; glyph scaled to 65%. -->
+  <rect width="108" height="108" rx="25" fill="#181825"/>
+  <g transform="translate(34.5 34.5) scale(1.625)">
+    <path fill="#a6e3a1" d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z"/>
+  </g>
+</svg>

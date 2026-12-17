@@ -11,6 +11,8 @@ import dev.todomd.core.ThemeCatalog
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Self-heal launcher alias state against the stored app_icon_id preference.
+        AppIconManager(this).reconcile()
         val theme = ThemeCatalog.default
         val label = TextView(this).apply {
             text = "todo.md\n${Placeholder.READY}"

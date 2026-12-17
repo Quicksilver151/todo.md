@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="todo.md — In progress">
+  <title>todo.md — In progress</title>
+  <!-- In progress icon variant: Catppuccin Mocha mantle tile with markview-glyph accent; glyph scaled to 65%. -->
+  <rect width="108" height="108" rx="25" fill="#181825"/>
+  <g transform="translate(34.5 34.5) scale(1.625)">
+    <path fill="#f9e2af" d="M16.24,7.76C15.07,6.58 13.53,6 12,6v6l-4.24,4.24c2.34,2.34 6.14,2.34 8.49,0 2.34,-2.34 2.34,-6.14 -0.01,-8.48zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z"/>
+  </g>
+</svg>

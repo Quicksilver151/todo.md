@@ -1,0 +1,104 @@
+package dev.todomd.app
+
+/** One selectable launcher icon variant: manifest alias + adaptive icon resources. */
+data class AppIconVariant(
+    val id: String,
+    val displayName: String,
+    val iconRes: Int,
+    /** Fully qualified class name of the `<activity-alias>` entry for this variant. */
+    val aliasClassName: String,
+    val isDefault: Boolean = false,
+)
+
+/**
+ * Pure decision for reconciling PackageManager alias state with the stored icon choice.
+ * [aliasesToDisable] always lists every non-chosen catalog alias; [needsChange] is false only
+ * when the chosen alias is enabled and no other catalog alias is.
+ */
+data class AliasSwitchPlan(
+    val targetVariantId: String,
+    val aliasToEnable: String,
+    val aliasesToDisable: List<String>,
+    val needsChange: Boolean,
+)
+
+/**
+ * The built-in launcher icon variants (PLAN.md §7.7). Ids are stable and persisted in
+ * SharedPreferences; `default` is the old app's todo.md M-check mark.
+ */
+object IconCatalog {
+    const val DEFAULT_ID = "default"
+
+    val variants: List<AppIconVariant> = listOf(
+        AppIconVariant(
+            id = DEFAULT_ID,
+            displayName = "todo.md",
+            iconRes = R.mipmap.ic_launcher_default,
+            aliasClassName = "dev.todomd.app.IconDefault",
+            isDefault = true,
+        ),
+        AppIconVariant(
+            id = "check",
+            displayName = "Check",
+            iconRes = R.mipmap.ic_launcher_check,
+            aliasClassName = "dev.todomd.app.IconCheck",
+        ),
+        AppIconVariant(
+            id = "star",
+            displayName = "Star",
+            iconRes = R.mipmap.ic_launcher_star,
+            aliasClassName = "dev.todomd.app.IconStar",
+        ),
+        AppIconVariant(
+            id = "question",
+            displayName = "Question",
+            iconRes = R.mipmap.ic_launcher_question,
+            aliasClassName = "dev.todomd.app.IconQuestion",
+        ),
+        AppIconVariant(
+            id = "in-progress",
+            displayName = "In progress",
+            iconRes = R.mipmap.ic_launcher_in_progress,
+            aliasClassName = "dev.todomd.app.IconInProgress",
+        ),
+        AppIconVariant(
+            id = "important",
+            displayName = "Important",
+            iconRes = R.mipmap.ic_launcher_important,
+            aliasClassName = "dev.todomd.app.IconImportant",
+        ),
+    )
+
+    val default: AppIconVariant = variants.first { it.id == DEFAULT_ID && it.isDefault }
+
+    init {
+        require(variants.count { it.isDefault } == 1) { "Exactly one default icon variant is required" }
+        require(variants.map { it.id }.toSet().size == variants.size) { "Icon variant ids must be unique" }
+        require(variants.map { it.aliasClassName }.toSet().size == variants.size) {
+            "Icon alias class names must be unique"
+        }
+    }
+
+    fun byId(id: String?): AppIconVariant? = variants.firstOrNull { it.id == id }
+
+    /** Resolve a stored id, falling back to the default variant for null/unknown values. */
+    fun variant(id: String?): AppIconVariant = byId(id) ?: default
+
+    fun resolveId(id: String?): String = variant(id).id
+
+    /**
+     * Plan the PackageManager alias changes needed so that [desiredId]'s alias is the only
+     * enabled catalog alias. Unknown [desiredId] falls back to the default variant.
+     */
+    fun switchPlan(desiredId: String?, enabledAliases: Set<String>): AliasSwitchPlan {
+        val target = variant(desiredId)
+        val others = variants.filter { it.id != target.id }.map { it.aliasClassName }
+        val needsChange = target.aliasClassName !in enabledAliases || others.any { it in enabledAliases }
+        return AliasSwitchPlan(
+            targetVariantId = target.id,
+            aliasToEnable = target.aliasClassName,
+            aliasesToDisable = others,
+            needsChange = needsChange,
+        )
+    }
+}
