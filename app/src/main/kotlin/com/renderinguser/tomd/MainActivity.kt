@@ -8,6 +8,7 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -155,8 +156,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             bottom = insets.systemWindowInsetBottom
         }
         // The mantle top bar extends behind the status bar and side insets; its content
-        // stays clear of the cutout/system bars.
-        topBar.setPadding(dp(16) + left, top, dp(4) + right, 0)
+        // stays clear of the cutout/system bars (title supplies its own 16dp start padding
+        // so the bounded ripple reaches the left content edge).
+        topBar.setPadding(left, top, dp(4) + right, 0)
         val params = topBar.layoutParams
         val wantedHeight = dp(56) + top
         if (params.height != wantedHeight) {
@@ -174,6 +176,14 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (inlineEditor != null) {
             if (imeBottom > 0) {
                 inlineImeSeen = true
+                val blockId = inlineEditBlockId
+                if (blockId != null) {
+                    documentView.post {
+                        if (inlineEditor != null && inlineEditBlockId == blockId) {
+                            documentView.scrollBlockIntoView(blockId)
+                        }
+                    }
+                }
             } else if (inlineImeSeen) {
                 inlineImeSeen = false
                 mainHandler.post { if (inlineEditor != null) commitInlineEdit() }
@@ -223,8 +233,6 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
             setPadding(dp(16), 0, dp(4), 0)
         }
-        val titleBackground = TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, titleBackground, true)
         titleView = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
             textSize = 22f
@@ -232,9 +240,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(16), 0, dp(8), 0)
             text = getString(R.string.select_file)
             contentDescription = getString(R.string.cd_file_switcher)
-            setBackgroundResource(titleBackground.resourceId)
             isClickable = true
             setOnClickListener { onTitleClick() }
         }
@@ -447,6 +455,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         root.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
         topBar.setBackgroundColor(theme.baseArgb(BaseRole.MANTLE))
         titleView.setTextColor(accent)
+        titleView.background = titleRippleDrawable(accent)
         for (button in listOf(modeButton, folderButton, settingsButton)) {
             button.setColorFilter(accent)
         }
@@ -479,6 +488,23 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         fabTask.setTextColor(crust)
         undoPill.background = roundedRect(theme.baseArgb(BaseRole.SURFACE1), 12f)
         undoPill.setTextColor(theme.baseArgb(BaseRole.TEXT))
+    }
+
+    private fun titleRippleDrawable(accent: Int): RippleDrawable {
+        val rippleColor = ColorStateList.valueOf(
+            android.graphics.Color.argb(
+                0x33,
+                android.graphics.Color.red(accent),
+                android.graphics.Color.green(accent),
+                android.graphics.Color.blue(accent),
+            ),
+        )
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor(android.graphics.Color.WHITE)
+        }
+        return RippleDrawable(rippleColor, null, mask)
     }
 
     private fun roundedRect(color: Int, radiusDp: Float): GradientDrawable =

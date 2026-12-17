@@ -284,14 +284,16 @@ class DocumentView(context: Context) : View(context) {
             val viewportTop = sv.scrollY.toFloat()
             val viewportBottom = viewportTop + sv.height
             val marginTop = dp(72f)
-            val marginBottom = dp(140f)
+            val marginBottom = dp(24f)
+            val maxScroll = (totalHeight - sv.height).coerceAtLeast(0)
             val target = when {
-                info.top < viewportTop + marginTop -> (info.top - marginTop).toInt()
+                info.top < viewportTop + marginTop ->
+                    (info.top - marginTop).toInt()
                 info.bottom > viewportBottom - marginBottom ->
-                    (info.bottom - viewportBottom + marginBottom).toInt()
+                    (info.bottom + marginBottom - sv.height).toInt()
                 else -> null
             }
-            if (target != null) sv.smoothScrollTo(0, target.coerceAtLeast(0))
+            if (target != null) sv.smoothScrollTo(0, target.coerceIn(0, maxScroll))
         }
         sv.post(scrollOnce)
         sv.postDelayed(scrollOnce, 350L)
