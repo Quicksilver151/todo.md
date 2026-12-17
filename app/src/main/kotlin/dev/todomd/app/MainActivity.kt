@@ -2,9 +2,11 @@ package dev.todomd.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -70,7 +72,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private var currentDocument: ParsedDocument? = null
     private var editMode = false
     private var fileSwitcherPopup: PopupWindow? = null
-    private var stateDialog: AlertDialog? = null
+    private var stateDialog: Dialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -426,7 +428,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     // ----- Document view interactions (view mode) ----------------------------------------
 
-    override fun onTaskCheckboxClick(task: Task) {
+    override fun onTaskClick(task: Task) {
         val document = currentDocument ?: return
         val nextState = when {
             task.state == TaskStates.UNCHECKED_CHAR -> document.dominantCheckedChar
@@ -440,86 +442,102 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
-    override fun onTaskTextClick(task: Task) {
-        val document = currentDocument ?: return
-        showStatePicker(task, document)
-    }
-
     override fun onHeadingClick(heading: Heading) {
         val document = currentDocument ?: return
         documentStore.applyPending(EditEngine.pendingSetCollapsed(document, heading.id, !heading.collapsed))
     }
 
     override fun onRowLongPress(row: DocumentRow, x: Float, y: Float) {
-        // Context menus are implemented in Phase 9.
+        when (row) {
+            is TaskRow -> {
+                val document = currentDocument ?: return
+                showStatePicker(row.task, document)
+            }
+            else -> {
+                // Heading/bullet context menus are implemented in Phase 9.
+            }
+        }
     }
 
     private fun showStatePicker(task: Task, document: ParsedDocument) {
         val appTheme = themeManager.theme()
         val accent = themeManager.mainAccentArgb()
-        val normalText = appTheme.baseArgb(BaseRole.TEXT)
         val subtext = appTheme.baseArgb(BaseRole.SUBTEXT0)
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(
+                    dp(24).toFloat(), dp(24).toFloat(),
+                    dp(24).toFloat(), dp(24).toFloat(),
+                    0f, 0f, 0f, 0f,
+                )
+                setColor(appTheme.baseArgb(BaseRole.SURFACE0))
+            }
+            setPadding(dp(12), dp(10), dp(12), dp(28))
+        }
+        val handle = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(2).toFloat()
+                setColor(appTheme.baseArgb(BaseRole.OVERLAY0))
+            }
+        }
+        sheet.addView(
+            handle,
+            LinearLayout.LayoutParams(dp(44), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(14)
+            },
+        )
         val grid = GridLayout(this).apply {
-            columnCount = 4
+            columnCount = StatePickerStyles.COLUMNS
             alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
-            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        var dialogRef: AlertDialog? = null
+        var dialogRef: Dialog? = null
         for (kind in TaskStateKind.entries) {
             val style = StateStyles.of(kind)
             val selected = task.stateKind == kind
-            val sampleText = "[${kind.canonicalChar}]"
+            val symbol = StatePickerStyles.symbolLabel(kind)
+            val sample = if (symbol.isEmpty()) "[ ]" else "[$symbol]"
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(12).toFloat()
-                    if (selected) {
-                        setColor(appTheme.baseArgb(BaseRole.SURFACE2))
-                        setStroke(dp(2), accent)
-                    } else {
-                        setColor(android.graphics.Color.TRANSPARENT)
-                    }
-                }
+                gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = true
-                contentDescription = getString(R.string.state_cell_desc, kind.displayName, sampleText)
+                contentDescription = getString(R.string.state_cell_desc, kind.displayName, sample)
             }
-            val icon = ImageView(this).apply {
+            val tile = ImageView(this).apply {
                 setImageResource(style.iconRes)
                 setColorFilter(style.argb(appTheme))
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(14).toFloat()
+                    setColor(appTheme.baseArgb(if (selected) BaseRole.SURFACE2 else BaseRole.SURFACE1))
+                    if (selected) {
+                        setStroke(dp(2), accent)
+                    } else {
+                        setStroke(dp(1), appTheme.baseArgb(BaseRole.SURFACE2))
+                    }
+                }
             }
-            cell.addView(icon, LinearLayout.LayoutParams(dp(26), dp(26)))
-            val nameView = TextView(this).apply {
-                text = kind.displayName
-                textSize = 11f
+            cell.addView(tile, LinearLayout.LayoutParams(dp(58), dp(58)))
+            val symbolView = TextView(this).apply {
+                text = symbol
+                textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(if (selected) accent else normalText)
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(Typeface.DEFAULT_BOLD)
+                setTextColor(if (selected) accent else subtext)
+                minHeight = dp(18)
             }
             cell.addView(
-                nameView,
+                symbolView,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(4) },
-            )
-            val sampleView = TextView(this).apply {
-                text = sampleText
-                textSize = 10f
-                gravity = Gravity.CENTER
-                setTextColor(subtext)
-                setTypeface(Typeface.MONOSPACE)
-            }
-            cell.addView(
-                sampleView,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(2) },
+                ).apply { topMargin = dp(5) },
             )
             cell.setOnClickListener {
                 val newState = when (kind) {
@@ -539,26 +557,57 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
                 width = 0
-                height = dp(92)
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(6), dp(4), dp(6))
             }
             grid.addView(cell, params)
         }
         val scroll = ScrollView(this).apply {
-            addView(grid)
-            setPadding(0, dp(4), 0, dp(4))
+            isFillViewport = false
+            addView(
+                grid,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(R.string.set_state_title)
-            .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
+        sheet.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        val dialog = Dialog(this, R.style.Theme_TodoMd_BottomSheet)
+        dialog.setContentView(sheet)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setGravity(Gravity.BOTTOM)
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setDimAmount(0.55f)
+        }
         dialog.setOnDismissListener {
             if (stateDialog === dialog) stateDialog = null
         }
         dialogRef = dialog
         stateDialog = dialog
         dialog.show()
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+        sheet.setOnApplyWindowInsetsListener { view, insets ->
+            val bottomInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+            view.setPadding(dp(12), dp(10), dp(12), dp(24) + bottomInset)
+            insets
+        }
+        sheet.requestApplyInsets()
     }
 
     // ----- SAF picker ---------------------------------------------------------------------

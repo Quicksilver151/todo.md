@@ -7,11 +7,11 @@ package dev.todomd.core
  * state table. [chars] lists every accepted spelling of the state.
  */
 enum class TaskStateKind(val displayName: String, val chars: String) {
-    UNCHECKED("Unchecked", " "),
-    CHECKED("Checked", "xX"),
+    UNCHECKED("Todo", " "),
+    CHECKED("Done", "xX"),
     IN_PROGRESS("In progress", "/"),
-    FORWARDED("Forwarded", ">"),
-    SCHEDULED("Scheduled", "<"),
+    FORWARDED("Paper Plane", ">"),
+    SCHEDULED("Business", "<"),
     CANCELLED("Cancelled", "-"),
     QUESTION("Question", "?"),
     IMPORTANT("Important", "!"),
@@ -22,13 +22,13 @@ enum class TaskStateKind(val displayName: String, val chars: String) {
     INFO("Info", "i"),
     SAVED("Saved", "S"),
     IDEA("Idea", "I"),
-    THUMBS_UP("Thumbs up", "p"),
-    THUMBS_DOWN("Thumbs down", "c"),
-    FLAG("Flag", "f"),
+    THUMBS_UP("Pro", "p"),
+    THUMBS_DOWN("Con", "c"),
+    FLAG("Fire / Urgent", "f"),
     KEY("Key", "k"),
-    WIN("Win", "w"),
-    UP("Up", "u"),
-    DOWN("Down", "d");
+    WIN("Birthday cake", "w"),
+    UP("Up stocks", "u"),
+    DOWN("Down stocks", "d");
 
     /** Representative character used when writing this state (checked uses `x`). */
     val canonicalChar: Char get() = if (this == CHECKED) 'x' else chars[0]

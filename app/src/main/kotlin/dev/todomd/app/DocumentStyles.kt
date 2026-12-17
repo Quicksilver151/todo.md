@@ -3,11 +3,12 @@ package dev.todomd.app
 import dev.todomd.core.AccentRole
 import dev.todomd.core.ListMarker
 import dev.todomd.core.ListMarkerKind
+import dev.todomd.core.TaskStateKind
 
 /** Heading colors (H1 pink … H6 mauve), type scale and icons from PLAN.md §4.5. */
 object HeadingStyles {
     fun accentRole(level: Int): AccentRole = when (level.coerceIn(1, 6)) {
-        1 -> AccentRole.PINK
+        1 -> AccentRole.RED
         2 -> AccentRole.PEACH
         3 -> AccentRole.YELLOW
         4 -> AccentRole.GREEN
@@ -61,4 +62,13 @@ object BulletStyles {
         ListMarkerKind.ORDERED_DOT, ListMarkerKind.ORDERED_PAREN -> marker.raw
         else -> null
     }
+}
+
+/** Bottom-sheet state picker layout/label rules (5-column grid, symbol-only labels). */
+object StatePickerStyles {
+    const val COLUMNS = 5
+
+    /** Single representative symbol/letter shown under a state tile; blank for unchecked. */
+    fun symbolLabel(kind: TaskStateKind): String =
+        if (kind == TaskStateKind.UNCHECKED) "" else kind.canonicalChar.toString()
 }

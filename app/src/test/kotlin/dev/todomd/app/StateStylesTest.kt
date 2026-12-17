@@ -36,26 +36,26 @@ class StateStylesTest {
         val expected = mapOf(
             TaskStateKind.UNCHECKED to (null to BaseRole.OVERLAY2),
             TaskStateKind.CHECKED to (AccentRole.GREEN to null),
-            TaskStateKind.IN_PROGRESS to (AccentRole.YELLOW to null),
+            TaskStateKind.IN_PROGRESS to (AccentRole.TEAL to null),
             TaskStateKind.FORWARDED to (AccentRole.BLUE to null),
-            TaskStateKind.SCHEDULED to (AccentRole.SAPPHIRE to null),
-            TaskStateKind.CANCELLED to (AccentRole.RED to null),
-            TaskStateKind.QUESTION to (AccentRole.YELLOW to null),
-            TaskStateKind.IMPORTANT to (AccentRole.PEACH to null),
+            TaskStateKind.SCHEDULED to (AccentRole.BLUE to null),
+            TaskStateKind.CANCELLED to (null to BaseRole.OVERLAY2),
+            TaskStateKind.QUESTION to (AccentRole.PEACH to null),
+            TaskStateKind.IMPORTANT to (AccentRole.RED to null),
             TaskStateKind.STAR to (AccentRole.YELLOW to null),
             TaskStateKind.QUOTE to (AccentRole.MAUVE to null),
-            TaskStateKind.LOCATION to (AccentRole.SAPPHIRE to null),
-            TaskStateKind.BOOKMARK to (AccentRole.SAPPHIRE to null),
-            TaskStateKind.INFO to (AccentRole.GREEN to null),
+            TaskStateKind.LOCATION to (AccentRole.GREEN to null),
+            TaskStateKind.BOOKMARK to (AccentRole.MAUVE to null),
+            TaskStateKind.INFO to (AccentRole.BLUE to null),
             TaskStateKind.SAVED to (AccentRole.GREEN to null),
             TaskStateKind.IDEA to (AccentRole.YELLOW to null),
             TaskStateKind.THUMBS_UP to (AccentRole.GREEN to null),
-            TaskStateKind.THUMBS_DOWN to (null to BaseRole.OVERLAY2),
-            TaskStateKind.FLAG to (null to BaseRole.OVERLAY2),
+            TaskStateKind.THUMBS_DOWN to (AccentRole.RED to null),
+            TaskStateKind.FLAG to (AccentRole.PEACH to null),
             TaskStateKind.KEY to (AccentRole.YELLOW to null),
-            TaskStateKind.WIN to (AccentRole.SAPPHIRE to null),
+            TaskStateKind.WIN to (AccentRole.PINK to null),
             TaskStateKind.UP to (AccentRole.GREEN to null),
-            TaskStateKind.DOWN to (null to BaseRole.OVERLAY2),
+            TaskStateKind.DOWN to (AccentRole.RED to null),
         )
         for ((kind, roles) in expected) {
             val style = StateStyles.of(kind)
@@ -75,8 +75,10 @@ class StateStylesTest {
         val mocha = ThemeCatalog.MOCHA
         assertEquals(0xFFA6E3A1.toInt(), StateStyles.of(TaskStateKind.CHECKED).argb(mocha))
         assertEquals(0xFF9399B2.toInt(), StateStyles.of(TaskStateKind.UNCHECKED).argb(mocha))
-        assertEquals(0xFFF38BA8.toInt(), StateStyles.of(TaskStateKind.CANCELLED).argb(mocha))
-        assertEquals(0xFFFAB387.toInt(), StateStyles.of(TaskStateKind.IMPORTANT).argb(mocha))
+        assertEquals(0xFF9399B2.toInt(), StateStyles.of(TaskStateKind.CANCELLED).argb(mocha))
+        assertEquals(0xFFF38BA8.toInt(), StateStyles.of(TaskStateKind.IMPORTANT).argb(mocha))
+        assertEquals(0xFFF38BA8.toInt(), StateStyles.of(TaskStateKind.THUMBS_DOWN).argb(mocha))
+        assertEquals(0xFF94E2D5.toInt(), StateStyles.of(TaskStateKind.IN_PROGRESS).argb(mocha))
 
         // The same state recolors under a different theme (Dracula green).
         val dracula = ThemeCatalog.DRACULA
@@ -105,7 +107,7 @@ class StateStylesTest {
     fun headingRolesSizesAndIcons() {
         assertEquals(
             listOf(
-                AccentRole.PINK, AccentRole.PEACH, AccentRole.YELLOW,
+                AccentRole.RED, AccentRole.PEACH, AccentRole.YELLOW,
                 AccentRole.GREEN, AccentRole.SAPPHIRE, AccentRole.MAUVE,
             ),
             (1..6).map { HeadingStyles.accentRole(it) },
@@ -118,7 +120,7 @@ class StateStylesTest {
         assertTrue(icons.all { it != 0 })
         assertEquals(6, icons.toSet().size)
         // Levels clamp to 1..6.
-        assertEquals(AccentRole.PINK, HeadingStyles.accentRole(0))
+        assertEquals(AccentRole.RED, HeadingStyles.accentRole(0))
         assertEquals(AccentRole.MAUVE, HeadingStyles.accentRole(99))
         assertEquals(R.drawable.ic_chevron_down, HeadingStyles.chevronRes(false))
         assertEquals(R.drawable.ic_chevron_right, HeadingStyles.chevronRes(true))
@@ -146,5 +148,41 @@ class StateStylesTest {
         assertEquals("1.", BulletStyles.orderedLabel(ListMarker("1.", ListMarkerKind.ORDERED_DOT)))
         assertEquals("12)", BulletStyles.orderedLabel(ListMarker("12)", ListMarkerKind.ORDERED_PAREN)))
         assertFalse(BulletStyles.orderedLabel(ListMarker("*", ListMarkerKind.STAR)) != null)
+    }
+
+    @Test
+    fun statePickerUsesFiveColumnsAndSymbolOnlyLabels() {
+        assertEquals(5, StatePickerStyles.COLUMNS)
+        assertEquals("", StatePickerStyles.symbolLabel(TaskStateKind.UNCHECKED))
+        assertEquals("x", StatePickerStyles.symbolLabel(TaskStateKind.CHECKED))
+        assertEquals("/", StatePickerStyles.symbolLabel(TaskStateKind.IN_PROGRESS))
+        assertEquals(">", StatePickerStyles.symbolLabel(TaskStateKind.FORWARDED))
+        assertEquals("<", StatePickerStyles.symbolLabel(TaskStateKind.SCHEDULED))
+        assertEquals("-", StatePickerStyles.symbolLabel(TaskStateKind.CANCELLED))
+        assertEquals("!", StatePickerStyles.symbolLabel(TaskStateKind.IMPORTANT))
+        assertEquals("?", StatePickerStyles.symbolLabel(TaskStateKind.QUESTION))
+        assertEquals("b", StatePickerStyles.symbolLabel(TaskStateKind.BOOKMARK))
+        assertEquals("f", StatePickerStyles.symbolLabel(TaskStateKind.FLAG))
+        assertEquals("l", StatePickerStyles.symbolLabel(TaskStateKind.LOCATION))
+        assertEquals("p", StatePickerStyles.symbolLabel(TaskStateKind.THUMBS_UP))
+        assertEquals("c", StatePickerStyles.symbolLabel(TaskStateKind.THUMBS_DOWN))
+        assertEquals("u", StatePickerStyles.symbolLabel(TaskStateKind.UP))
+        assertEquals("d", StatePickerStyles.symbolLabel(TaskStateKind.DOWN))
+        assertEquals("w", StatePickerStyles.symbolLabel(TaskStateKind.WIN))
+        val labels = TaskStateKind.entries.map { StatePickerStyles.symbolLabel(it) }
+        assertEquals(22, labels.size)
+        assertEquals(21, labels.filter { it.isNotEmpty() }.toSet().size)
+        // Reference-app display names (accessibility descriptions only).
+        assertEquals("Todo", TaskStateKind.UNCHECKED.displayName)
+        assertEquals("Done", TaskStateKind.CHECKED.displayName)
+        assertEquals("Paper Plane", TaskStateKind.FORWARDED.displayName)
+        assertEquals("Business", TaskStateKind.SCHEDULED.displayName)
+        assertEquals("Fire / Urgent", TaskStateKind.FLAG.displayName)
+        assertEquals("Location", TaskStateKind.LOCATION.displayName)
+        assertEquals("Pro", TaskStateKind.THUMBS_UP.displayName)
+        assertEquals("Con", TaskStateKind.THUMBS_DOWN.displayName)
+        assertEquals("Up stocks", TaskStateKind.UP.displayName)
+        assertEquals("Down stocks", TaskStateKind.DOWN.displayName)
+        assertEquals("Birthday cake", TaskStateKind.WIN.displayName)
     }
 }

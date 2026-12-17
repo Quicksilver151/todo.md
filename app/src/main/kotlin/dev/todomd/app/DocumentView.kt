@@ -43,9 +43,10 @@ import dev.todomd.core.ThemeCatalog
  */
 class DocumentView(context: Context) : View(context) {
     interface Listener {
-        fun onTaskCheckboxClick(task: Task)
-        fun onTaskTextClick(task: Task)
+        /** Tap anywhere on a task row: toggle empty ↔ checked. */
+        fun onTaskClick(task: Task)
         fun onHeadingClick(heading: Heading)
+        /** Long-press on a task/heading/bullet row. */
         fun onRowLongPress(row: DocumentRow, x: Float, y: Float)
     }
 
@@ -68,7 +69,6 @@ class DocumentView(context: Context) : View(context) {
         val iconLeft: Int = 0,
         val iconTop: Int = 0,
         val iconSize: Int = 0,
-        val checkboxHit: RectF? = null,
         val markerLabel: String? = null,
         val markerColor: Int = 0,
         val codeBackground: Boolean = false,
@@ -218,10 +218,8 @@ class DocumentView(context: Context) : View(context) {
         val inline = InlineParser.parse(row.heading.title)
         val text = buildInlineSpannable(inline, forceStrike = false, boldBase = true)
         val chevronSize = dpInt(18)
-        val iconSize = dpInt(22)
-        val gap = dpInt(4)
-        val iconGap = dpInt(8)
-        val textX = indentLeft + chevronSize + gap + iconSize + iconGap
+        val gap = dpInt(8)
+        val textX = indentLeft + chevronSize + gap
         val textWidth = (width - textX - dpInt(PAGE_PADDING_DP)).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.12f)
         val topPad = dpInt(
@@ -235,7 +233,7 @@ class DocumentView(context: Context) : View(context) {
             },
         )
         val bottomPad = dpInt(10)
-        val contentHeight = maxOf(layout.height, maxOf(iconSize, chevronSize))
+        val contentHeight = maxOf(layout.height, chevronSize)
         val height = topPad + contentHeight + bottomPad
         val rowBottom = top + height
         return RowLayout(
@@ -251,11 +249,6 @@ class DocumentView(context: Context) : View(context) {
             chevronLeft = indentLeft,
             chevronTop = top + topPad + (contentHeight - chevronSize) / 2,
             chevronSize = chevronSize,
-            iconRes = HeadingStyles.iconRes(level),
-            iconTint = color,
-            iconLeft = indentLeft + chevronSize + gap,
-            iconTop = top + topPad + (contentHeight - iconSize) / 2,
-            iconSize = iconSize,
         )
     }
 
@@ -276,14 +269,6 @@ class DocumentView(context: Context) : View(context) {
         val height = maxOf(minHeight, layout.height + vPad * 2)
         val rowBottom = top + height
         val iconTop = top + (height - iconSize) / 2
-        val hitHalf = dpInt(20)
-        val hitCy = top + height / 2
-        val checkboxHit = RectF(
-            (indentLeft - dpInt(8)).toFloat(),
-            (hitCy - hitHalf).toFloat(),
-            (indentLeft + dpInt(32)).toFloat(),
-            (hitCy + hitHalf).toFloat(),
-        )
         return RowLayout(
             row = row,
             top = top,
@@ -299,7 +284,6 @@ class DocumentView(context: Context) : View(context) {
             iconLeft = indentLeft,
             iconTop = iconTop,
             iconSize = iconSize,
-            checkboxHit = checkboxHit,
         )
     }
 
@@ -546,14 +530,7 @@ class DocumentView(context: Context) : View(context) {
         val info = findRowAt(y) ?: return
         when (val row = info.row) {
             is HeadingRow -> listener?.onHeadingClick(row.heading)
-            is TaskRow -> {
-                val hit = info.checkboxHit
-                if (hit != null && hit.contains(x, y)) {
-                    listener?.onTaskCheckboxClick(row.task)
-                } else {
-                    listener?.onTaskTextClick(row.task)
-                }
-            }
+            is TaskRow -> listener?.onTaskClick(row.task)
             else -> Unit
         }
     }
