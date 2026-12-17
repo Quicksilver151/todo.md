@@ -10,27 +10,22 @@ No account, no cloud, no network.
 
 ## Installation
 
-## AI disclosure
+## Build and run
 
-This project uses the [0RWX](https://0rwx.com/) framework, extended with separate human/AI
-permission groups.
+The toolchain is pinned in a Nix flake devShell. With Nix (flakes enabled):
 
-| Actor | Permissions | Role |
-| --- | --- | --- |
-| Human (owner) | `r-x` | directs, reviews, and runs the work; no hand-written code |
-| AI (group) | `rwx` | drafts code and docs, runs builds and tests under direction |
-| **Label** | **`r-x:rwx`** | `AI:X` in single-axis 0RWX terms |
+```sh
+nix develop
+```
 
-Bits: `r` read/inspect, `w` write/modify, `x` execute/run/build, `-` denied.
-Order is `human:ai`; `rx:rwx` is accepted shorthand.
+This provides JDK 21, Gradle, and Android SDK 36 (platform, build-tools, platform-tools) —
+no Android Studio required. Once the Gradle project is present (see [PLAN.md](PLAN.md)):
 
-The label describes the dominant contribution mode, not every file. Changes where the split
-differs should carry their own label. The human `w` bit is currently unset because no code or
-docs have been hand-written; if that changes, the label becomes `rwx:rwx`.
-
-For AI, `x` covers repository-local builds, tests, and agentic tool use. It does not cover
-installing and using the app on the owner's phone, or the owner's Syncthing setup; those are
-human-run.
+```sh
+./gradlew test             # JVM tests for the parser/editor core
+./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## Features
 
@@ -111,19 +106,24 @@ human-run.
 - Zero network permissions, zero telemetry, zero background services. Everything works in
   airplane mode.
 
-## Build and run
+## AI disclosure
 
-The toolchain is pinned in a Nix flake devShell. With Nix (flakes enabled):
+This project uses the [0RWX](https://0rwx.com/) framework, extended with separate human/AI
+permission groups.
 
-```sh
-nix develop
-```
+| Actor | Permissions | Role |
+| --- | --- | --- |
+| Human (owner) | `r-x` | directs, reviews, and runs the work; no hand-written code |
+| AI (group) | `rwx` | drafts code and docs, runs builds and tests under direction |
+| **Label** | **`r-x:rwx`** | `AI:X` in single-axis 0RWX terms |
 
-This provides JDK 21, Gradle, and Android SDK 36 (platform, build-tools, platform-tools) —
-no Android Studio required. Once the Gradle project is present (see [PLAN.md](PLAN.md)):
+Bits: `r` read/inspect, `w` write/modify, `x` execute/run/build, `-` denied.
+Order is `human:ai`; `rx:rwx` is accepted shorthand.
 
-```sh
-./gradlew test             # JVM tests for the parser/editor core
-./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+The label describes the dominant contribution mode, not every file. Changes where the split
+differs should carry their own label. The human `w` bit is currently unset because no code or
+docs have been hand-written; if that changes, the label becomes `rwx:rwx`.
+
+For AI, `x` covers repository-local builds, tests, and agentic tool use. It does not cover
+installing and using the app on the owner's phone, or the owner's Syncthing setup; those are
+human-run.
