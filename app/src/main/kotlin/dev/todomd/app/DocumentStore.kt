@@ -1,0 +1,279 @@
+package dev.todomd.app
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.DocumentsContract
+import dev.todomd.core.EditFailure
+import dev.todomd.core.EditResult
+import dev.todomd.core.InvalidUtf8Exception
+import dev.todomd.core.MarkdownParser
+import dev.todomd.core.ParsedDocument
+import dev.todomd.core.PendingEdit
+import dev.todomd.core.SourceFile
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+enum class DocumentUpdateReason { LOADED, EXTERNAL_CHANGE, EDIT_APPLIED, CONFLICT_REFRESH }
+
+/** Placeholder hook called after a successful write; wired to the widget in Phase 11. */
+object WidgetRefresh {
+    fun requestRefresh(context: Context) {
+        // TODO(Phase 11): notify TodoWidgetProvider to re-render all widgets.
+    }
+}
+
+/**
+ * Owns reading, polling, conflict-safe writing and snapshot state for the current document
+ * (PLAN.md §6.2–§6.3). All I/O and parsing runs on one background executor; results are posted
+ * back to the main thread through [Listener].
+ *
+ * Write contract (PLAN.md §5, [PendingEdit]): re-read the current bytes, apply the pending edit
+ * with [PendingEdit.applyToFresh] so a concurrent external change is re-anchored or refused
+ * with STALE_SNAPSHOT, write `result.after.render()` with SAF mode `"wt"`, update the snapshot
+ * and notify widgets. A stale conflict refreshes the snapshot and reports "File changed on
+ * disk — refreshed" instead of clobbering the file.
+ */
+class DocumentStore(context: Context, private val listener: Listener) {
+    interface Listener {
+        fun onDocumentUpdate(document: ParsedDocument, reason: DocumentUpdateReason)
+        fun onNotice(message: String) {}
+        fun onError(message: String) {}
+    }
+
+    private val appContext = context.applicationContext
+    private val contentResolver = appContext.contentResolver
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "todo-md-doc").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val loadGeneration = AtomicLong(0)
+    private val pollInFlight = AtomicBoolean(false)
+    private val polling = AtomicBoolean(false)
+
+    @Volatile
+    private var activeUri: Uri? = null
+
+    @Volatile
+    private var closed = false
+
+    // Executor-confined state (only touched inside executor jobs):
+    private var snapshotDoc: ParsedDocument? = null
+    private var lastBytes: ByteArray? = null
+    private var cachedMeta = DocumentMetadata(null, null)
+    private var errorNotified = false
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            if (!polling.get()) return
+            mainHandler.postDelayed(this, POLL_INTERVAL_MS)
+            pollOnce()
+        }
+    }
+
+    /** Load [uri] on the background executor. Any earlier in-flight load is ignored. */
+    fun load(uri: Uri) {
+        activeUri = uri
+        val generation = loadGeneration.incrementAndGet()
+        executor.execute {
+            if (generation != loadGeneration.get()) return@execute
+            try {
+                val bytes = readBytes(uri)
+                val source = SourceFile.fromBytes(bytes)
+                val doc = MarkdownParser.parse(source)
+                val meta = readMetadata(uri)
+                snapshotDoc = doc
+                lastBytes = bytes
+                cachedMeta = meta
+                errorNotified = false
+                if (generation == loadGeneration.get()) {
+                    postUpdate(doc, DocumentUpdateReason.LOADED)
+                }
+            } catch (e: Exception) {
+                if (generation == loadGeneration.get()) {
+                    errorNotified = true
+                    postError(friendlyMessage(e))
+                }
+            }
+        }
+    }
+
+    /** Start the lightweight 1-second poll; call from Activity.onResume. */
+    fun startPolling() {
+        if (polling.compareAndSet(false, true)) {
+            mainHandler.post(pollRunnable)
+        }
+    }
+
+    /** Stop polling; call from Activity.onPause. Zero work happens while stopped/closed. */
+    fun stopPolling() {
+        polling.set(false)
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
+    fun close() {
+        closed = true
+        polling.set(false)
+        mainHandler.removeCallbacksAndMessages(null)
+        executor.shutdownNow()
+    }
+
+    /**
+     * Queue a conflict-safe write for [pending] on the background executor. Returns false when
+     * there is no active document.
+     */
+    fun applyPending(pending: PendingEdit): Boolean {
+        val uri = activeUri ?: return false
+        executor.execute {
+            val freshSource = try {
+                SourceFile.fromBytes(readBytes(uri))
+            } catch (e: Exception) {
+                notifyErrorOnce(e)
+                return@execute
+            }
+            when (val result = pending.applyToFresh(freshSource)) {
+                is EditResult.Success -> {
+                    try {
+                        val bytes = result.after.toBytes()
+                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                            ?: throw IOException("Could not open document for writing")
+                        snapshotDoc = result.document
+                        lastBytes = bytes
+                        cachedMeta = readMetadata(uri)
+                        errorNotified = false
+                        WidgetRefresh.requestRefresh(appContext)
+                        postUpdate(result.document, DocumentUpdateReason.EDIT_APPLIED)
+                    } catch (e: Exception) {
+                        notifyErrorOnce(e)
+                    }
+                }
+                is EditResult.Failure -> {
+                    if (result.reason == EditFailure.STALE_SNAPSHOT) {
+                        reloadAfterConflict(uri)
+                    } else if (result.reason != EditFailure.NO_CHANGE) {
+                        postNotice(result.message)
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    private fun reloadAfterConflict(uri: Uri) {
+        try {
+            val freshBytes = readBytes(uri)
+            val freshDoc = MarkdownParser.parse(SourceFile.fromBytes(freshBytes))
+            if (activeUri != uri) return
+            snapshotDoc = freshDoc
+            lastBytes = freshBytes
+            cachedMeta = readMetadata(uri)
+            errorNotified = false
+            postNotice(PendingEdit.STALE_MESSAGE)
+            postUpdate(freshDoc, DocumentUpdateReason.CONFLICT_REFRESH)
+        } catch (e: Exception) {
+            notifyErrorOnce(e)
+        }
+    }
+
+    private fun pollOnce() {
+        val uri = activeUri ?: return
+        if (!polling.get() || closed) return
+        if (!pollInFlight.compareAndSet(false, true)) return
+        executor.execute {
+            try {
+                if (!polling.get() || closed || activeUri != uri) return@execute
+                val freshMeta = readMetadata(uri)
+                val decision = DocumentSyncRules.pollDecision(snapshotDoc != null, cachedMeta, freshMeta)
+                if (decision == PollDecision.SKIP_UNCHANGED) return@execute
+
+                val bytes = try {
+                    readBytes(uri)
+                } catch (e: Exception) {
+                    notifyErrorOnce(e)
+                    return@execute
+                }
+                val previousBytes = lastBytes
+                if (previousBytes != null && bytes.contentEquals(previousBytes)) {
+                    // Provider metadata was missing/unstable but the bytes are identical.
+                    cachedMeta = freshMeta
+                    errorNotified = false
+                    return@execute
+                }
+                val source = SourceFile.fromBytes(bytes)
+                val doc = MarkdownParser.parse(source)
+                if (activeUri != uri) return@execute
+                snapshotDoc = doc
+                lastBytes = bytes
+                cachedMeta = freshMeta
+                errorNotified = false
+                postUpdate(doc, DocumentUpdateReason.EXTERNAL_CHANGE)
+            } catch (e: Exception) {
+                notifyErrorOnce(e)
+            } finally {
+                pollInFlight.set(false)
+            }
+        }
+    }
+
+    private fun readBytes(uri: Uri): ByteArray {
+        return contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw FileNotFoundException("Could not open document")
+    }
+
+    private fun readMetadata(uri: Uri): DocumentMetadata {
+        return try {
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+            contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return DocumentMetadata(null, null)
+                val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                val sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                val modified = if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) cursor.getLong(modifiedIndex) else null
+                val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null
+                DocumentMetadata(modified, size)
+            } ?: DocumentMetadata(null, null)
+        } catch (_: Exception) {
+            DocumentMetadata(null, null)
+        }
+    }
+
+    private fun notifyErrorOnce(e: Throwable) {
+        if (errorNotified) return
+        errorNotified = true
+        postError(friendlyMessage(e))
+    }
+
+    private fun friendlyMessage(e: Throwable): String = when (e) {
+        is InvalidUtf8Exception -> e.message ?: "Document is not valid UTF-8"
+        is SecurityException -> "Permission to access this file was lost. Tap to pick the file again."
+        is FileNotFoundException -> "File not found. It may have been moved or deleted. Tap to pick it again."
+        else -> e.message?.takeIf { it.isNotBlank() } ?: "Could not access the document."
+    }
+
+    private fun post(block: () -> Unit) {
+        if (closed) return
+        mainHandler.post { if (!closed) block() }
+    }
+
+    private fun postUpdate(document: ParsedDocument, reason: DocumentUpdateReason) {
+        post { listener.onDocumentUpdate(document, reason) }
+    }
+
+    private fun postNotice(message: String) {
+        post { listener.onNotice(message) }
+    }
+
+    private fun postError(message: String) {
+        post { listener.onError(message) }
+    }
+
+    companion object {
+        const val POLL_INTERVAL_MS = 1_000L
+    }
+}

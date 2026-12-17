@@ -1,26 +1,470 @@
 package dev.todomd.app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListAdapter
 import android.widget.TextView
+import android.widget.Toast
+import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
-import dev.todomd.core.Placeholder
-import dev.todomd.core.ThemeCatalog
+import dev.todomd.core.Heading
+import dev.todomd.core.ParsedDocument
+import dev.todomd.core.Task
 
-class MainActivity : Activity() {
+/**
+ * Single Activity shell (PLAN.md §7.1): themed top bar with document title + history / mode /
+ * folder / settings icons, an error banner, empty state, SAF picking, recent-files history and
+ * the background [DocumentStore]. The document view/editor arrives in later phases.
+ */
+class MainActivity : Activity(), DocumentStore.Listener {
+    private lateinit var prefs: AppPreferences
+    private lateinit var themeManager: ThemeManager
+    private lateinit var recentFiles: RecentFilesStore
+    private lateinit var documentStore: DocumentStore
+
+    private lateinit var root: LinearLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var titleView: TextView
+    private lateinit var historyButton: ImageButton
+    private lateinit var modeButton: ImageButton
+    private lateinit var folderButton: ImageButton
+    private lateinit var settingsButton: ImageButton
+    private lateinit var bannerView: TextView
+    private lateinit var contentFrame: FrameLayout
+    private lateinit var emptyView: LinearLayout
+    private lateinit var emptyTitle: TextView
+    private lateinit var emptyBody: TextView
+    private lateinit var emptyButton: Button
+    private lateinit var documentPlaceholder: TextView
+
+    private var currentDocument: ParsedDocument? = null
+    private var editMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Self-heal launcher alias state against the stored app_icon_id preference.
+        prefs = AppPreferences(this)
+        themeManager = ThemeManager(prefs)
+        recentFiles = RecentFilesStore(this)
         AppIconManager(this).reconcile()
-        val theme = ThemeCatalog.default
-        val label = TextView(this).apply {
-            text = "todo.md\n${Placeholder.READY}"
-            gravity = Gravity.CENTER
-            setTextColor(theme.baseArgb(BaseRole.TEXT))
-            setBackgroundColor(theme.baseArgb(BaseRole.BASE))
-            textSize = 18f
+        editMode = prefs.editMode
+        documentStore = DocumentStore(this, this)
+
+        buildUi()
+        themeManager.applyToWindow(this)
+        applyTheme()
+        updateModeButton()
+        restoreCurrentDocument()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::themeManager.isInitialized) applyTheme()
+        if (::documentStore.isInitialized) documentStore.startPolling()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::documentStore.isInitialized) documentStore.stopPolling()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::documentStore.isInitialized) documentStore.close()
+    }
+
+    // ----- UI construction ----------------------------------------------------------------
+
+    private fun buildUi() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        setContentView(label)
+
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
+            setPadding(dp(16), 0, dp(4), 0)
+        }
+        titleView = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            text = getString(R.string.app_name)
+        }
+        historyButton = makeTopBarButton(R.drawable.ic_history, R.string.cd_history) { showHistoryDialog() }
+        modeButton = makeTopBarButton(R.drawable.ic_eye, R.string.cd_mode_view) { toggleMode() }
+        folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
+        settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
+            Toast.makeText(this, R.string.settings_not_ready, Toast.LENGTH_SHORT).show()
+        }
+        for (button in listOf(historyButton, modeButton, folderButton, settingsButton)) topBar.addView(button)
+        topBar.addView(titleView, 0)
+
+        bannerView = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            textSize = 14f
+            visibility = View.GONE
+            isClickable = true
+            setOnClickListener { openFilePicker() }
+        }
+
+        contentFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+
+        emptyView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        emptyTitle = TextView(this).apply {
+            text = getString(R.string.empty_title)
+            textSize = 30f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        }
+        emptyView.addView(
+            emptyTitle,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        emptyBody = TextView(this).apply {
+            text = getString(R.string.empty_body)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(12), dp(32), 0)
+            setLineSpacing(0f, 1.15f)
+        }
+        emptyView.addView(
+            emptyBody,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        emptyButton = Button(this).apply {
+            text = getString(R.string.action_open_markdown)
+            isAllCaps = false
+            textSize = 16f
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setOnClickListener { openFilePicker() }
+        }
+        emptyView.addView(
+            emptyButton,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(22)
+            },
+        )
+
+        documentPlaceholder = TextView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+            gravity = Gravity.CENTER
+            textSize = 16f
+            setLineSpacing(0f, 1.25f)
+            setPadding(dp(24), 0, dp(24), 0)
+            visibility = View.GONE
+        }
+
+        contentFrame.addView(emptyView)
+        contentFrame.addView(documentPlaceholder)
+        root.addView(topBar)
+        root.addView(bannerView)
+        root.addView(contentFrame)
+        setContentView(root)
+    }
+
+    private fun makeTopBarButton(iconRes: Int, contentDescRes: Int, onClick: () -> Unit): ImageButton {
+        val out = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, out, true)
+        return ImageButton(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundResource(out.resourceId)
+            setImageResource(iconRes)
+            contentDescription = getString(contentDescRes)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun applyTheme() {
+        val theme = themeManager.theme()
+        val accent = themeManager.mainAccentArgb()
+        root.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+        topBar.setBackgroundColor(theme.baseArgb(BaseRole.MANTLE))
+        titleView.setTextColor(accent)
+        for (button in listOf(historyButton, modeButton, folderButton, settingsButton)) {
+            button.setColorFilter(accent)
+        }
+        bannerView.setBackgroundColor(theme.baseArgb(BaseRole.SURFACE0))
+        bannerView.setTextColor(theme.accentArgb(AccentRole.RED))
+        contentFrame.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+        emptyTitle.setTextColor(accent)
+        emptyBody.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+        emptyButton.setTextColor(theme.baseArgb(BaseRole.CRUST))
+        emptyButton.backgroundTintList = ColorStateList.valueOf(accent)
+        documentPlaceholder.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+        updateModeButtonIcon()
+        themeManager.applyToWindow(this)
+    }
+
+    private fun updateModeButton() {
+        updateModeButtonIcon()
+    }
+
+    private fun updateModeButtonIcon() {
+        if (!::modeButton.isInitialized) return
+        modeButton.setImageResource(if (editMode) R.drawable.ic_pencil else R.drawable.ic_eye)
+        modeButton.contentDescription = getString(if (editMode) R.string.cd_mode_edit else R.string.cd_mode_view)
+        modeButton.setColorFilter(themeManager.mainAccentArgb())
+    }
+
+    private fun toggleMode() {
+        editMode = !editMode
+        prefs.editMode = editMode
+        updateModeButton()
+    }
+
+    // ----- Document state / content area --------------------------------------------------
+
+    private fun restoreCurrentDocument() {
+        val current = recentFiles.state().current()
+        if (current == null) {
+            titleView.text = getString(R.string.app_name)
+            showEmptyState()
+        } else {
+            titleView.text = current.displayName
+            loadDocument(Uri.parse(current.uri))
+        }
+    }
+
+    private fun loadDocument(uri: Uri) {
+        currentDocument = null
+        documentPlaceholder.text = getString(R.string.loading_document)
+        emptyView.visibility = View.GONE
+        documentPlaceholder.visibility = View.VISIBLE
+        documentStore.load(uri)
+    }
+
+    private fun showEmptyState() {
+        emptyView.visibility = View.VISIBLE
+        documentPlaceholder.visibility = View.GONE
+    }
+
+    private fun showBanner(message: String) {
+        bannerView.text = message
+        bannerView.visibility = View.VISIBLE
+    }
+
+    private fun hideBanner() {
+        bannerView.visibility = View.GONE
+    }
+
+    override fun onDocumentUpdate(document: ParsedDocument, reason: DocumentUpdateReason) {
+        currentDocument = document
+        hideBanner()
+        val name = recentFiles.state().current()?.displayName ?: getString(R.string.app_name)
+        titleView.text = name
+        emptyView.visibility = View.GONE
+        documentPlaceholder.visibility = View.VISIBLE
+        val blocks = document.allBlocks()
+        val tasks = blocks.count { it is Task }
+        val headings = blocks.count { it is Heading }
+        documentPlaceholder.text = name + "\n" + getString(R.string.document_summary_format, tasks, headings)
+    }
+
+    override fun onNotice(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onError(message: String) {
+        showBanner(message)
+        if (currentDocument == null) showEmptyState()
+    }
+
+    // ----- SAF picker ---------------------------------------------------------------------
+
+    private fun openFilePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            // text/* first; */* fallback covers providers that report .md as octet-stream or other.
+            setType("*/*")
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf("text/*", "text/markdown", "text/x-markdown", "application/octet-stream", "*/*"),
+            )
+            try {
+                putExtra(
+                    DocumentsContract.EXTRA_INITIAL_URI,
+                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents"),
+                )
+            } catch (_: Exception) {
+                // Initial location is only a hint; ignore providers that reject it.
+            }
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_OPEN_DOCUMENT)
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.action_open_markdown), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_OPEN_DOCUMENT || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        persistPermission(uri)
+        val displayName = queryDisplayName(uri)
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.app_name)
+        hideBanner()
+        val state = recentFiles.open(uri.toString(), displayName)
+        val current = state.current()
+        titleView.text = current?.displayName ?: displayName
+        loadDocument(uri)
+    }
+
+    private fun persistPermission(uri: Uri) {
+        val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            contentResolver.takePersistableUriPermission(uri, readWrite)
+        } catch (_: SecurityException) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Provider does not offer persistable permission; the load below will report
+                // any access problem through the error banner.
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index < 0 || cursor.isNull(index)) null
+                else cursor.getString(index)?.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // ----- Recent-files history dialog ----------------------------------------------------
+
+    private fun showHistoryDialog() {
+        val state = recentFiles.state()
+        val entries = state.entries
+        if (entries.isEmpty()) {
+            AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+                .setTitle(R.string.recent_files_title)
+                .setMessage(R.string.recent_files_empty)
+                .setPositiveButton(R.string.close, null)
+                .show()
+            return
+        }
+        val theme = themeManager.theme()
+        val accent = themeManager.mainAccentArgb()
+        val normalColor = theme.baseArgb(BaseRole.TEXT)
+        val adapter = object : BaseAdapter() {
+            override fun getCount(): Int = entries.size
+            override fun getItem(position: Int): Any = entries[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val view = (convertView as? TextView) ?: TextView(this@MainActivity).apply {
+                    setPadding(dp(20), dp(14), dp(20), dp(14))
+                    textSize = 16f
+                }
+                val entry = entries[position]
+                val isCurrent = entry.uri == state.currentUri
+                view.text = if (isCurrent) {
+                    getString(R.string.recent_files_current_format, entry.displayName)
+                } else {
+                    entry.displayName
+                }
+                view.setTextColor(if (isCurrent) accent else normalColor)
+                view.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
+                return view
+            }
+        }
+        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+            .setTitle(R.string.recent_files_title)
+            .setAdapter(adapter as ListAdapter, null)
+            .setNegativeButton(R.string.close, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.listView.setOnItemClickListener { _, _, position, _ ->
+                val entry = entries[position]
+                dialog.dismiss()
+                selectRecent(entry)
+            }
+            dialog.listView.setOnItemLongClickListener { _, _, position, _ ->
+                val entry = entries[position]
+                if (entry.uri == state.currentUri) {
+                    Toast.makeText(this, R.string.current_cant_forget, Toast.LENGTH_SHORT).show()
+                } else {
+                    confirmForget(entry)
+                }
+                true
+            }
+        }
+        dialog.show()
+    }
+
+    private fun selectRecent(entry: RecentFile) {
+        val selected = recentFiles.select(entry.uri)
+        if (selected == null) {
+            Toast.makeText(this, R.string.recent_files_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val current = selected.current() ?: return
+        titleView.text = current.displayName
+        hideBanner()
+        loadDocument(Uri.parse(current.uri))
+    }
+
+    private fun confirmForget(entry: RecentFile) {
+        AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+            .setTitle(R.string.forget_file_title)
+            .setMessage(getString(R.string.forget_file_message, entry.displayName))
+            .setPositiveButton(R.string.forget) { _, _ ->
+                if (recentFiles.forget(entry.uri)) {
+                    Toast.makeText(this, getString(R.string.forgotten_format, entry.displayName), Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    companion object {
+        private const val REQUEST_OPEN_DOCUMENT = 1001
     }
 }
