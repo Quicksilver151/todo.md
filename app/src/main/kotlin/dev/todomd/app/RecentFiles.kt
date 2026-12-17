@@ -2,8 +2,8 @@ package dev.todomd.app
 
 import java.util.Base64
 
-/** One entry in the recent-files history: persisted URI string plus display name. */
-data class RecentFile(val uri: String, val displayName: String)
+/** One entry in the recent-files history: persisted URI, display name and resolved full path. */
+data class RecentFile(val uri: String, val displayName: String, val path: String = "")
 
 /** Recent files, most-recent-first, with the currently open file marked by [currentUri]. */
 data class RecentFilesState(
@@ -26,19 +26,23 @@ data class RecentFilesUpdate(
 /**
  * Pure recent-files history rules (PLAN.md §6.1):
  * - most-recent-first, max 10 entries, duplicates moved to the top instead of repeated;
- * - opening/selecting makes the file current;
+ * - opening/selecting makes the file current; each entry keeps URI, display name and full path;
  * - forgetting a non-current entry removes it and releases its permission; the current entry
  *   cannot be forgotten;
  * - evicting the oldest entry when the list exceeds 10 releases its permission too.
  */
 object RecentFilesLogic {
     const val MAX_ENTRIES = 10
-    private const val VERSION = "v1"
+    private const val VERSION_V1 = "v1"
+    private const val VERSION_V2 = "v2"
 
-    fun open(state: RecentFilesState, uri: String, displayName: String): RecentFilesUpdate {
+    fun open(state: RecentFilesState, uri: String, displayName: String, path: String = ""): RecentFilesUpdate {
         val existing = state.entries.firstOrNull { it.uri == uri }
         val resolvedName = displayName.ifBlank { existing?.displayName ?: uri }
-        val entry = RecentFile(uri, resolvedName)
+        val resolvedPath = path.ifBlank {
+            existing?.path?.takeIf { it.isNotBlank() } ?: DocumentPath.forUri(uri)
+        }
+        val entry = RecentFile(uri, resolvedName, resolvedPath)
         val combined = listOf(entry) + state.entries.filter { it.uri != uri }
         val kept = combined.take(MAX_ENTRIES)
         val evicted = combined.drop(MAX_ENTRIES)
@@ -69,13 +73,17 @@ object RecentFilesLogic {
         )
     }
 
-    // ----- serialization (simple versioned text + URL-safe Base64 fields) ---------------
+    // ----- serialization (versioned text + URL-safe Base64 fields) -----------------------
+    // v2 rows: <uri>\t<displayName>\t<path>; v1 rows (already on devices): <uri>\t<displayName>
+    // and the path is derived from the URI when decoding.
 
     fun encode(state: RecentFilesState): String = buildString {
-        append(VERSION).append('\n')
+        append(VERSION_V2).append('\n')
         append(encodeField(state.currentUri ?: "")).append('\n')
         for (entry in state.entries) {
-            append(encodeField(entry.uri)).append('\t').append(encodeField(entry.displayName)).append('\n')
+            append(encodeField(entry.uri)).append('\t')
+                .append(encodeField(entry.displayName)).append('\t')
+                .append(encodeField(entry.path)).append('\n')
         }
     }
 
@@ -83,18 +91,31 @@ object RecentFilesLogic {
     fun decode(raw: String?): RecentFilesState {
         if (raw.isNullOrEmpty()) return RecentFilesState()
         val lines = raw.split('\n')
-        if (lines.size < 2 || lines[0] != VERSION) return RecentFilesState()
+        if (lines.size < 2) return RecentFilesState()
+        val version = lines[0]
+        if (version != VERSION_V1 && version != VERSION_V2) return RecentFilesState()
         val current: String? = if (lines[1].isEmpty()) null else decodeField(lines[1]) ?: return RecentFilesState()
         val entries = ArrayList<RecentFile>()
         val seen = HashSet<String>()
         for (line in lines.drop(2)) {
             if (line.isEmpty()) continue
             val parts = line.split('\t')
-            if (parts.size != 2) continue
-            val uri = decodeField(parts[0]) ?: continue
-            val name = decodeField(parts[1]) ?: continue
+            val uri: String
+            val displayName: String
+            val path: String
+            if (version == VERSION_V1 && parts.size == 2) {
+                uri = decodeField(parts[0]) ?: continue
+                displayName = decodeField(parts[1]) ?: continue
+                path = DocumentPath.forUri(uri)
+            } else if (version == VERSION_V2 && parts.size == 3) {
+                uri = decodeField(parts[0]) ?: continue
+                displayName = decodeField(parts[1]) ?: continue
+                path = decodeField(parts[2]) ?: continue
+            } else {
+                continue
+            }
             if (!seen.add(uri)) continue
-            entries.add(RecentFile(uri, name))
+            entries.add(RecentFile(uri, displayName, path))
             if (entries.size == MAX_ENTRIES) break
         }
         val validCurrent = current?.takeIf { c -> entries.any { it.uri == c } }

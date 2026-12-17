@@ -119,8 +119,12 @@ class RecentFilesLogicTest {
 
         val weird = RecentFilesState(
             entries = listOf(
-                RecentFile("content://docs/My%20Notes/ü.md", "ü notes\twith tab\nand newline 🌍"),
-                RecentFile("content://docs/second.md", "“quoted” name"),
+                RecentFile(
+                    "content://docs/My%20Notes/ü.md",
+                    "ü notes\twith tab\nand newline 🌍",
+                    "/storage/emulated/0/My Notes/ü.md",
+                ),
+                RecentFile("content://docs/second.md", "“quoted” name", "/somewhere/second.md"),
             ),
             currentUri = "content://docs/My%20Notes/ü.md",
         )
@@ -144,7 +148,8 @@ class RecentFilesLogicTest {
         val valid = RecentFilesLogic.encode(RecentFilesState(listOf(RecentFile("content://a", "a.md")), "content://a"))
         val lines = valid.trimEnd('\n').split('\n').toMutableList()
         lines.add("badline")
-        lines.add("also\tbad\tline")
+        lines.add("also\ttoo-few")
+        lines.add("too\tmany\tcolumns\there")
         val decoded = RecentFilesLogic.decode(lines.joinToString("\n"))
         assertEquals(listOf(RecentFile("content://a", "a.md")), decoded.entries)
         assertEquals("content://a", decoded.currentUri)
@@ -163,6 +168,45 @@ class RecentFilesLogicTest {
         val decodedMissing = RecentFilesLogic.decode(missingCurrent)
         assertEquals(1, decodedMissing.entries.size)
         assertNull(decodedMissing.currentUri)
+    }
+
+    @Test
+    fun openStoresResolvedFullPathAndRefreshesItOnReopen() {
+        val uri = "content://com.android.externalstorage.documents/document/primary%3ASync%2Ftodo.md"
+        val opened = RecentFilesLogic.open(
+            RecentFilesState(),
+            uri,
+            "todo.md",
+            "/storage/emulated/0/Sync/todo.md",
+        ).state
+        assertEquals("/storage/emulated/0/Sync/todo.md", opened.entries.single().path)
+
+        // Re-opening with a new path updates it; blank name/path keep the previous values.
+        val moved = RecentFilesLogic.open(opened, uri, "", "")
+        assertEquals("todo.md", moved.state.entries.single().displayName)
+        assertEquals("/storage/emulated/0/Sync/todo.md", moved.state.entries.single().path)
+        val updated = RecentFilesLogic.open(opened, uri, "renamed.md", "/storage/emulated/0/Sync/renamed.md")
+        assertEquals("renamed.md", updated.state.entries.single().displayName)
+        assertEquals("/storage/emulated/0/Sync/renamed.md", updated.state.entries.single().path)
+
+        // Opening a brand-new entry without an explicit path derives it from the SAF URI.
+        val derived = RecentFilesLogic.open(RecentFilesState(), uri, "todo.md").state
+        assertEquals("/storage/emulated/0/Sync/todo.md", derived.entries.single().path)
+    }
+
+    @Test
+    fun legacyV1HistoryDecodesAndDerivesFullPaths() {
+        fun b64(value: String): String =
+            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))
+        val uri = "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Ftodo.md"
+        val raw = buildString {
+            append("v1\n")
+            append(b64(uri)).append('\n')
+            append(b64(uri)).append('\t').append(b64("todo.md")).append('\n')
+        }
+        val decoded = RecentFilesLogic.decode(raw)
+        assertEquals(listOf(RecentFile(uri, "todo.md", "/storage/emulated/0/Documents/todo.md")), decoded.entries)
+        assertEquals(uri, decoded.currentUri)
     }
 
     @Test

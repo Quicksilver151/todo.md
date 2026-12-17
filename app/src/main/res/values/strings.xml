@@ -3,7 +3,8 @@
     <string name="app_name">todo.md</string>
 
     <!-- Top bar -->
-    <string name="cd_history">Recent files</string>
+    <string name="select_file">select file</string>
+    <string name="cd_file_switcher">Switch file</string>
     <string name="cd_mode_view">View mode — tap to switch to edit mode</string>
     <string name="cd_mode_edit">Edit mode — tap to switch to view mode</string>
     <string name="cd_open_file">Open a Markdown file</string>

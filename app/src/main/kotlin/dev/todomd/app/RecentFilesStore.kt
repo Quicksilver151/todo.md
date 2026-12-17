@@ -14,8 +14,8 @@ class RecentFilesStore(context: Context) {
 
     fun state(): RecentFilesState = RecentFilesLogic.decode(prefs.recentFilesEncoded)
 
-    fun open(uri: String, displayName: String): RecentFilesState {
-        val update = RecentFilesLogic.open(state(), uri, displayName)
+    fun open(uri: String, displayName: String, path: String = ""): RecentFilesState {
+        val update = RecentFilesLogic.open(state(), uri, displayName, path)
         prefs.recentFilesEncoded = RecentFilesLogic.encode(update.state)
         release(update.releasedPermissionsFor)
         return update.state

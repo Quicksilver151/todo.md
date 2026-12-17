@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,13 +17,15 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListAdapter
+import android.widget.ListView
+import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import dev.todomd.core.AccentRole
@@ -32,9 +35,10 @@ import dev.todomd.core.ParsedDocument
 import dev.todomd.core.Task
 
 /**
- * Single Activity shell (PLAN.md §7.1): themed top bar with document title + history / mode /
- * folder / settings icons, an error banner, empty state, SAF picking, recent-files history and
- * the background [DocumentStore]. The document view/editor arrives in later phases.
+ * Single Activity shell (PLAN.md §7.1): themed top bar with a clickable file-switcher title
+ * (open file's name or "select file") + mode / folder / settings icons, an error banner,
+ * empty state, SAF picking, recent-files quick-switch popup and the background [DocumentStore].
+ * The document view/editor arrives in later phases.
  */
 class MainActivity : Activity(), DocumentStore.Listener {
     private lateinit var prefs: AppPreferences
@@ -45,7 +49,6 @@ class MainActivity : Activity(), DocumentStore.Listener {
     private lateinit var root: LinearLayout
     private lateinit var topBar: LinearLayout
     private lateinit var titleView: TextView
-    private lateinit var historyButton: ImageButton
     private lateinit var modeButton: ImageButton
     private lateinit var folderButton: ImageButton
     private lateinit var settingsButton: ImageButton
@@ -59,6 +62,7 @@ class MainActivity : Activity(), DocumentStore.Listener {
 
     private var currentDocument: ParsedDocument? = null
     private var editMode = false
+    private var fileSwitcherPopup: PopupWindow? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,11 +137,15 @@ class MainActivity : Activity(), DocumentStore.Listener {
 
     override fun onPause() {
         super.onPause()
+        fileSwitcherPopup?.dismiss()
+        fileSwitcherPopup = null
         if (::documentStore.isInitialized) documentStore.stopPolling()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        fileSwitcherPopup?.dismiss()
+        fileSwitcherPopup = null
         if (::documentStore.isInitialized) documentStore.close()
     }
 
@@ -155,21 +163,27 @@ class MainActivity : Activity(), DocumentStore.Listener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
             setPadding(dp(16), 0, dp(4), 0)
         }
+        val titleBackground = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, titleBackground, true)
         titleView = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            text = getString(R.string.app_name)
+            text = getString(R.string.select_file)
+            contentDescription = getString(R.string.cd_file_switcher)
+            setBackgroundResource(titleBackground.resourceId)
+            isClickable = true
+            setOnClickListener { onTitleClick() }
         }
-        historyButton = makeTopBarButton(R.drawable.ic_history, R.string.cd_history) { showHistoryDialog() }
         modeButton = makeTopBarButton(R.drawable.ic_eye, R.string.cd_mode_view) { toggleMode() }
         folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
         settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
             Toast.makeText(this, R.string.settings_not_ready, Toast.LENGTH_SHORT).show()
         }
-        for (button in listOf(historyButton, modeButton, folderButton, settingsButton)) topBar.addView(button)
+        for (button in listOf(modeButton, folderButton, settingsButton)) topBar.addView(button)
         topBar.addView(titleView, 0)
 
         bannerView = TextView(this).apply {
@@ -270,7 +284,7 @@ class MainActivity : Activity(), DocumentStore.Listener {
         root.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
         topBar.setBackgroundColor(theme.baseArgb(BaseRole.MANTLE))
         titleView.setTextColor(accent)
-        for (button in listOf(historyButton, modeButton, folderButton, settingsButton)) {
+        for (button in listOf(modeButton, folderButton, settingsButton)) {
             button.setColorFilter(accent)
         }
         bannerView.setBackgroundColor(theme.baseArgb(BaseRole.SURFACE0))
@@ -302,15 +316,19 @@ class MainActivity : Activity(), DocumentStore.Listener {
         updateModeButton()
     }
 
+    private fun setTitleText(name: String?) {
+        titleView.text = name?.takeIf { it.isNotBlank() } ?: getString(R.string.select_file)
+    }
+
     // ----- Document state / content area --------------------------------------------------
 
     private fun restoreCurrentDocument() {
         val current = recentFiles.state().current()
         if (current == null) {
-            titleView.text = getString(R.string.app_name)
+            setTitleText(null)
             showEmptyState()
         } else {
-            titleView.text = current.displayName
+            setTitleText(current.displayName)
             loadDocument(Uri.parse(current.uri))
         }
     }
@@ -340,8 +358,9 @@ class MainActivity : Activity(), DocumentStore.Listener {
     override fun onDocumentUpdate(document: ParsedDocument, reason: DocumentUpdateReason) {
         currentDocument = document
         hideBanner()
-        val name = recentFiles.state().current()?.displayName ?: getString(R.string.app_name)
-        titleView.text = name
+        val current = recentFiles.state().current()
+        val name = current?.displayName?.takeIf { it.isNotBlank() } ?: getString(R.string.select_file)
+        setTitleText(name)
         emptyView.visibility = View.GONE
         documentPlaceholder.visibility = View.VISIBLE
         val blocks = document.allBlocks()
@@ -395,11 +414,11 @@ class MainActivity : Activity(), DocumentStore.Listener {
         persistPermission(uri)
         val displayName = queryDisplayName(uri)
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.app_name)
+            ?: getString(R.string.select_file)
         hideBanner()
-        val state = recentFiles.open(uri.toString(), displayName)
+        val state = recentFiles.open(uri.toString(), displayName, DocumentPath.forUri(uri.toString()))
         val current = state.current()
-        titleView.text = current?.displayName ?: displayName
+        setTitleText(current?.displayName ?: displayName)
         loadDocument(uri)
     }
 
@@ -430,65 +449,120 @@ class MainActivity : Activity(), DocumentStore.Listener {
         }
     }
 
-    // ----- Recent-files history dialog ----------------------------------------------------
+    // ----- File switcher: title click + top-left anchored quick-switch popup --------------
 
-    private fun showHistoryDialog() {
+    private fun onTitleClick() {
+        val existingPopup = fileSwitcherPopup
+        if (existingPopup != null && existingPopup.isShowing) {
+            existingPopup.dismiss()
+            return
+        }
+        if (recentFiles.state().entries.isEmpty()) {
+            openFilePicker()
+        } else {
+            showFileSwitcherPopup()
+        }
+    }
+
+    private fun showFileSwitcherPopup() {
         val state = recentFiles.state()
         val entries = state.entries
         if (entries.isEmpty()) {
-            AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-                .setTitle(R.string.recent_files_title)
-                .setMessage(R.string.recent_files_empty)
-                .setPositiveButton(R.string.close, null)
-                .show()
+            openFilePicker()
             return
         }
-        val theme = themeManager.theme()
+        val appTheme = themeManager.theme()
         val accent = themeManager.mainAccentArgb()
-        val normalColor = theme.baseArgb(BaseRole.TEXT)
+        val normalColor = appTheme.baseArgb(BaseRole.TEXT)
+        val subtextColor = appTheme.baseArgb(BaseRole.SUBTEXT0)
         val adapter = object : BaseAdapter() {
             override fun getCount(): Int = entries.size
             override fun getItem(position: Int): Any = entries[position]
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                val view = (convertView as? TextView) ?: TextView(this@MainActivity).apply {
-                    setPadding(dp(20), dp(14), dp(20), dp(14))
-                    textSize = 16f
-                }
                 val entry = entries[position]
                 val isCurrent = entry.uri == state.currentUri
-                view.text = if (isCurrent) {
-                    getString(R.string.recent_files_current_format, entry.displayName)
-                } else {
-                    entry.displayName
+                val row = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(12), dp(18), dp(12))
+                    layoutParams = AbsListView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
                 }
-                view.setTextColor(if (isCurrent) accent else normalColor)
-                view.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
-                return view
+                val nameView = TextView(this@MainActivity).apply {
+                    text = if (isCurrent) {
+                        getString(R.string.recent_files_current_format, entry.displayName)
+                    } else {
+                        entry.displayName
+                    }
+                    textSize = 16f
+                    setTypeface(typeface, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (isCurrent) accent else normalColor)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                val pathView = TextView(this@MainActivity).apply {
+                    text = entry.path.ifBlank { DocumentPath.forUri(entry.uri) }
+                    textSize = 11f
+                    setTextColor(subtextColor)
+                    setLineSpacing(0f, 1.1f)
+                }
+                row.addView(
+                    nameView,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                )
+                row.addView(
+                    pathView,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = dp(2)
+                    },
+                )
+                return row
             }
         }
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(R.string.recent_files_title)
-            .setAdapter(adapter as ListAdapter, null)
-            .setNegativeButton(R.string.close, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.listView.setOnItemClickListener { _, _, position, _ ->
-                val entry = entries[position]
-                dialog.dismiss()
-                selectRecent(entry)
-            }
-            dialog.listView.setOnItemLongClickListener { _, _, position, _ ->
-                val entry = entries[position]
-                if (entry.uri == state.currentUri) {
-                    Toast.makeText(this, R.string.current_cant_forget, Toast.LENGTH_SHORT).show()
-                } else {
-                    confirmForget(entry)
-                }
-                true
-            }
+        val listView = ListView(this).apply {
+            setAdapter(adapter)
+            setDivider(null)
+            dividerHeight = 0
+            setPadding(0, dp(8), 0, dp(8))
+            clipToPadding = false
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
-        dialog.show()
+        val popupWidth = minOf(resources.displayMetrics.widthPixels - dp(32), dp(420)).coerceAtLeast(dp(240))
+        val popupBackground = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(16).toFloat()
+            setColor(appTheme.baseArgb(BaseRole.SURFACE0))
+            setStroke(dp(1), appTheme.baseArgb(BaseRole.SURFACE1))
+        }
+        val popup = PopupWindow(listView, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+            setBackgroundDrawable(popupBackground)
+        }
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val entry = entries.getOrNull(position) ?: return@setOnItemClickListener
+            popup.dismiss()
+            selectRecent(entry)
+        }
+        listView.setOnItemLongClickListener { _, _, position, _ ->
+            val entry = entries.getOrNull(position) ?: return@setOnItemLongClickListener true
+            popup.dismiss()
+            if (entry.uri == state.currentUri) {
+                Toast.makeText(this, R.string.current_cant_forget, Toast.LENGTH_SHORT).show()
+            } else {
+                confirmForget(entry)
+            }
+            true
+        }
+        fileSwitcherPopup?.dismiss()
+        fileSwitcherPopup = popup
+        popup.setOnDismissListener {
+            if (fileSwitcherPopup === popup) fileSwitcherPopup = null
+        }
+        // Expand from the top-left, just below the ribbon, with a 16dp screen margin.
+        popup.showAtLocation(root, Gravity.TOP or Gravity.START, dp(16), topBar.bottom + dp(4))
     }
 
     private fun selectRecent(entry: RecentFile) {
@@ -498,7 +572,7 @@ class MainActivity : Activity(), DocumentStore.Listener {
             return
         }
         val current = selected.current() ?: return
-        titleView.text = current.displayName
+        setTitleText(current.displayName)
         hideBanner()
         loadDocument(Uri.parse(current.uri))
     }
