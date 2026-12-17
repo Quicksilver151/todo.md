@@ -476,6 +476,8 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   - Tap a heading (or its chevron) → toggle its collapsed flag on disk.
   - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
     no-ops.
+  - **Scrolling/touch cancellation cancels any pending long-press:** holding a finger down
+    while a scroll starts must never open the state picker or a context menu.
   - No drag handles, no FABs, no inline text editing.
 - **Edit mode** (pencil):
   - Adds `≡` drag handle at the right edge of every task, bullet, and heading row (subtext0
@@ -771,7 +773,8 @@ only the single symbol letter below, no descriptions; sheet `MANTLE`/tiles `SURF
 selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; tap sets
 state and dismisses, outside/Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill) and swipe-left delete
-with revealed red backing + trash icon ("Deleted · Undo" pill); H+ / + FABs;
+with revealed red backing + trash icon ("Deleted · Undo" pill); holding during scroll never
+opens the variant picker; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the
 first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; app icon:

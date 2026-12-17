@@ -702,7 +702,8 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       H1–H6 + title dialog and inserts at end of current section with blank-line separation.
 - [ ] **R9.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
       swipe threshold decisions); manual gesture QA checklist (including red+trash swipe
-      reveal and correct Deleted/Moved Undo labels); commit (`feat(ui): …`).
+      reveal, correct Deleted/Moved Undo labels, and touch-cancel during scroll never
+      opening the variant picker/menus); commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -811,6 +812,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — holding while scrolling opened the variant picker because the child view did not forward ScrollView's touch-cancel to its gesture detector. Documented in PLAN §7.2/§10 and R9.6 QA that scroll/touch cancellation cancels pending long-press (never opens picker/menus); no phase/order change. | Owner reported long-press firing during scroll (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner feedback during Phase 9 — move/reorder Undo pill wrongly said "Deleted"; make labels action-specific ("Deleted · Undo" for deletions, "Moved · Undo" for reorder/menus) and show a red `RED` backing with a `CRUST` trash/delete icon behind a row while swiping left. Updated R9.3/R9.6, PLAN §7.3/§7.5/§10 and README; re-read Phase 9/12 — no phase/order change. | Owner requested correct move Undo label and swipe red+trash reveal (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested recoloring the `!` Important state to orange — map `IMPORTANT` from `AccentRole.RED` to `AccentRole.PEACH` (`#fab387` in Mocha) and recolor the alternate launcher `important` glyph to match. Queued R8.25–R8.26, updated Phase 8 exit criteria and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §4.4 and §7.7. | Owner requested orange `!` color (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested exact picker tile order `/ - i ? l` / `> < f c p` / `I * k d u` / `w " ! b S` (swapping `i`/`?`, moving `f` to row 2 col 3, `I` to row 3 col 1, `!` to row 4 col 3). Queued R8.23–R8.24, updated gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4. | Owner specified exact grid order (2026-12-17). |
