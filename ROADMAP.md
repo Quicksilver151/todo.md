@@ -1,0 +1,358 @@
+# ROADMAP.md — integration process
+
+`PLAN.md` is the full app specification (what the app is). **This file is the process of
+integrating that specification**: phases, individual actions as checklists, ordering, and
+exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first.
+
+## How to use this roadmap
+
+- Work **top to bottom**; an action is ticked (`- [x]`) only when it is implemented **and**
+  its checks pass. Unticked work is `- [ ]`. Partial work stays unticked with a short note
+  in the item (never a half-ticked parent).
+- Every roadmap action names (where useful) the `PLAN.md` section that defines its behavior.
+  If an action needs a detail that is not in `PLAN.md`, add it to `PLAN.md` first.
+- **Plan changes refactor the whole roadmap.** Any change to `PLAN.md` that affects phases,
+  order, scope, dependencies, or exit criteria requires re-reading and renumbering the
+  entire roadmap (see `AGENTS.md` §3 step 4) and an entry in the Change log below. Do not
+  just append/patch a single item. Commit the plan + roadmap refactor before code.
+- Use the commit format from `AGENTS.md` §4. **Never push.**
+- Environment note: the Android SDK in the Nix devShell is read-only; keep
+  `buildToolsVersion = "36.0.0"` in `app/build.gradle.kts` (AGP otherwise tries to install
+  build-tools 35.0.0 and fails). Run builds/tests with `nix develop -c ./gradlew …`.
+
+## Current gate
+
+**Implementation gate: CLOSED** — awaiting the owner's go-ahead. Only Phase 0 is open.
+When the owner says to start building, begin at Phase 1 and tick items in order.
+
+---
+
+## Phase 0 — Foundation & planning (complete)
+
+Goal: spec, process docs, README, and the pinned toolchain exist and are consistent.
+
+- [x] **R0.1** Write the initial development plan as `PLAN.md` (first commit `plan.md`,
+      authored/committed 2026-12-15 11:26 +08:00).
+- [x] **R0.2** Add the Nix devShell: `flake.nix` (nixpkgs nixos-25.11 channel tarball, JDK
+      21, Gradle 8.14.4, Android SDK 36 via `androidenv`, platform-tools), `flake.lock`,
+      `.envrc`, `.gitignore`; verify `nix develop` enters the shell with SDK 36 / JDK 21.
+- [x] **R0.3** Add `README.md`: elevator pitch at top, blank *Repository availability* and
+      *Installation* sections, *Build and run*, full feature breakdown, AI disclosure last.
+- [x] **R0.4** Add `AGENTS.md`: workflow (plan → roadmap → code), whole-roadmap refactor
+      rule, commit message standard, testing and QA rules, technical pitfalls, no-push rule.
+- [x] **R0.5** Add this `ROADMAP.md` and trim `PLAN.md` so it is spec-only (process and
+      milestones moved here).
+
+**Exit criteria:** docs agree with each other; `nix develop -c true` succeeds; working tree
+clean; nothing pushed by an agent.
+
+---
+
+## Phase 1 — Gradle project skeleton (gated)
+
+Goal: an installable empty app builds and the test task runs. See `PLAN.md` §2, §3, §9.
+
+- [ ] **R1.1** Root build files: `settings.gradle.kts` (`include(":core", ":app")`, Google +
+      Maven Central repos), `build.gradle.kts` (AGP 8.13.2, Kotlin 2.2.21, apply false),
+      `gradle.properties` (`android.useAndroidX=false`, non-transitive R, parallel/caching,
+      UTF-8).
+- [ ] **R1.2** Generate and commit the Gradle wrapper (8.14.4, bin distribution) with
+      `nix develop -c gradle wrapper --gradle-version 8.14.4 --distribution-type bin`.
+- [ ] **R1.3** `:core` module: `kotlin("jvm")`, Java/Kotlin target 17, JUnit 4.13.2,
+      placeholder source; `:app` module: `com.android.application` + `kotlin-android`,
+      namespace/applicationId `dev.todomd.app`, compileSdk 36, `buildToolsVersion = "36.0.0"`,
+      minSdk 26, targetSdk 36, release minify + shrinkResources + proguard file, no AndroidX,
+      depends on `:core`.
+- [ ] **R1.4** App shell resources: manifest (launcher `MainActivity`, no permissions),
+      Mocha theme/colors/strings, vector launcher icon, minimal placeholder `MainActivity`.
+- [ ] **R1.5** Verify `nix develop -c ./gradlew test assembleDebug`; record APK path/size.
+- [ ] **R1.6** Commit skeleton (`chore(build): …`) after checks pass.
+
+**Exit criteria:** fresh clone + `nix develop` + `./gradlew test assembleDebug` succeeds;
+debug APK exists; `./gradlew test` runs (even with zero tests).
+
+---
+
+## Phase 2 — Core line model & parser (`:core`)
+
+Goal: parse every construct in `PLAN.md` §4 into a read-only tree while reconstructing the
+input byte-for-byte.
+
+- [ ] **R2.1** `SourceFile`/`RawLine(text, eol)` model, BOM flag, UTF-8 validation, dominant
+      terminator, `render()` identity; no Android imports.
+- [ ] **R2.2** Block scanner skeleton with precedence fence/comment → heading → list item →
+      prose; ATX headings (0–3 spaces, 1–6 `#`, closing hashes preserved) and the `# > `
+      collapse flag; prose and blank lines.
+- [ ] **R2.3** Fenced code blocks (``` / ~~~) and HTML comments (single/multi-line) as opaque
+      regions; nothing inside them is parsed as a task or heading.
+- [ ] **R2.4** List items: markers `-`, `*`, `+`, `N.`, `N)`, horizontal whitespace, checkbox
+      token `[s]`; bullets without checkboxes; indentation-based nesting (tabs = 4 columns
+      for comparison only); continuation lines; blank-line tolerance; heading resets depth.
+- [ ] **R2.5** Task state table with all 22 markview states (` `, `x`/`X`, `/`, `>`, `<`,
+      `-`, `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`),
+      state names, checked-casing detection (`x`/`X`), default checked char.
+- [ ] **R2.6** Block tree: `Block` kinds (`Heading`, `Task`, `Bullet`, `Prose`, `CodeFence`,
+      `Comment`), pre-order IDs, line ranges (inclusive subtree ranges), text ranges,
+      headinglevel, collapsed sections, section model (preamble = root section).
+- [ ] **R2.7** Collapse semantics: a collapsed heading hides everything until the next
+      heading with level ≤ its level or EOF; visible-row flattening skips hidden blocks
+      (including nested headings).
+- [ ] **R2.8** Inline span parser over raw ranges: bold (`**`/`__`), italic (`*`/`_`),
+      strikethrough (`~~`), inline code, links `[label](url)` → label, backslash escapes;
+      unmatched markers stay literal.
+- [ ] **R2.9** Test corpus + tests: byte-identical round-trip for messy documents (CRLF, LF,
+      mixed, BOM, no final newline, tabs, trailing spaces, unicode/emoji, closing hashes,
+      fences, comments, nested/ordered/loose lists, all states, upper/lower `x`); parser tree
+      shape per construct; collapse range tests; indentation/continuation tests; inline span
+      tests; empty-file and edge cases from `PLAN.md` §10.
+- [ ] **R2.10** Parse benchmarks: typical 100-task file < 5 ms, ~1 MB pathological file
+      < 100 ms; record numbers in the commit body.
+- [ ] **R2.11** Commit parser (`feat(core): …` / split into logical commits as needed).
+
+**Exit criteria:** all parser tests green; every corpus fixture satisfies
+`render(parse(text)) == text`; benchmark budgets met; no mutation APIs exist yet.
+
+---
+
+## Phase 3 — Surgical edit operations & conflict safety (`:core`)
+
+Goal: every edit in `PLAN.md` §5 as a pure function returning a new `SourceFile` and the
+minimal diff, with stale-snapshot protection.
+
+- [ ] **R3.1** Edit API: `EditResult` (new `SourceFile`, touched line/char ranges, failure
+      reason), precondition model (exact expected raw lines per block), snapshot compare.
+- [ ] **R3.2** `setState(taskId, char)` (replace exactly one char inside `[ ]`) and
+      `toggle(taskId)` (space → checked with casing rule; checked → space; other → checked).
+- [ ] **R3.3** `setItemText(taskId, text)` (only the text portion after `[s] `), preserving
+      marker, indent, state, trailing hashes/spaces.
+- [ ] **R3.4** `addTask(anchor, text, state)` (copy anchor indent/marker, insert after
+      anchor's subtree or at end of section/document; `- ` at top level) and
+      `addHeading(section, level, title, collapsed)` (blank-line convention).
+- [ ] **R3.5** `deleteBlock(blockId)` (whole subtree line range), `moveUp`/`moveDown` (swap
+      sibling subtrees, bytes inside subtrees unchanged, blank-line ownership),
+      `indent`/`outdent` (shift every subtree line by one step, clamped at column 0),
+      `reorder(taskId, dropTarget)` for drag-drop (before/after sibling or as child, adopt
+      target indentation, forbid crossing heading boundaries, forbid dropping into own
+      subtree).
+- [ ] **R3.6** `setCollapsed(headingId, bool)` (insert/remove only `> ` after the hashes) and
+      `editHeading(headingId, level?, title?)` preserving the collapse flag and closing-hash
+      style; `changeHeadingLevel`.
+- [ ] **R3.7** Conflict handling: re-apply pending edit by anchor identity (same section
+      path + same original line text + unique match) or report stale; document the write
+      contract the app must follow (re-read, compare snapshot, apply, write, re-parse).
+- [ ] **R3.8** Undo snapshot support (pre-edit `SourceFile` + label, bounded stack; restore
+      goes through the same precondition check).
+- [ ] **R3.9** Tests: surgical-diff assertions (only expected lines/chars change) for every
+      operation; property tests (toggle∘toggle = id, down∘up = id, indent∘outdent = id when
+      unclamped, reorder round-trip); stale precondition tests; delete/add edge cases
+      (last task in section, first task, task before any heading, collapsed heading at EOF,
+      subtree deletion counts).
+- [ ] **R3.10** Commit edit engine (`feat(core): …`).
+
+**Exit criteria:** all operation and property tests green; no operation alters bytes outside
+its declared touched ranges; conflict API documented in code and matching `PLAN.md` §5.
+
+---
+
+## Phase 4 — Themes, palettes, and markview icons
+
+Goal: role-based palettes and the full icon set so every surface can be drawn from theme
+data. See `PLAN.md` §2, §4.4, §4.5, §7.6.
+
+- [ ] **R4.1** Theme model in `:core` (pure data): 15 base roles (`base`, `mantle`, `crust`,
+      `surface0/1/2`, `overlay0/1/2`, `subtext0/1`, `text`), 14 accent roles (rosewater,
+      flamingo, pink, mauve, red, maroon, peach, yellow, green, teal, sky, sapphire, blue,
+      lavender), metadata (id, display name, light flag, default accent role).
+- [ ] **R4.2** Palette catalog: Catppuccin Mocha (default, default accent lavender),
+      Macchiato, Frappé, Latte; Nord; Gruvbox Dark, Gruvbox Light; Dracula; Tokyo Night; One
+      Dark; Rosé Pine; Solarized Dark; Solarized Light.
+- [ ] **R4.3** Theme tests: all roles defined as valid `#rrggbb`; role keys identical across
+      themes; default accent exists; Mocha hex values equal the documented defaults;
+      accent-role carry-over behavior.
+- [ ] **R4.4** Vector drawables: 22 checkbox state icons (unchecked, checked, `/`, `>`, `<`,
+      `-`, `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`),
+      heading level icons H1–H6, bullet variants + ordered marker, expand/collapse chevrons,
+      history, eye, pencil, folder, gear, refresh, back arrow, drag handle, add/check/close/
+      delete glyphs, proper launcher icon.
+- [ ] **R4.5** State → icon drawable + color-role map in `:app`; heading color roles (H1
+      pink … H6 mauve) and size scale; marker styles; verified no hardcoded Mocha hex in
+      drawing code.
+- [ ] **R4.6** Commit palettes/icons (`feat(theme): …`).
+
+**Exit criteria:** theme tests green; every state has an icon and color role; icons are
+vectors only (no PNGs/bitmaps).
+
+---
+
+## Phase 5 — App shell, file access, and recent-files history
+
+Goal: open, persist, reload, write, and switch files safely, wrapped in the reference top
+bar. See `PLAN.md` §6, §7.1.
+
+- [ ] **R5.1** `ThemeManager` + prefs wrapper; apply active theme/accent to window, status
+      bar, navigation bar; `MainActivity` skeleton with themed root.
+- [ ] **R5.2** Top bar: document display name (fallback `todo.md`), history, mode toggle
+      (eye/pencil, persisted default view), folder, gear buttons; empty state with "Open a
+      Markdown file".
+- [ ] **R5.3** SAF picker (`ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, `text/*` + `*/*`
+      fallback), `takePersistableUriPermission(READ|WRITE)`, display name via
+      `OpenableColumns.DISPLAY_NAME`, persist current URI.
+- [ ] **R5.4** Recent-files history store (max 10, most-recent-first, dedupe by moving to
+      top, current marker, forget releases non-current permission) + history dialog with
+      switch and long-press forget; history serialization unit-tested in `:core` or app test.
+- [ ] **R5.5** `DocumentStore`: background single executor; load on start/resume; 1 s polling
+      while resumed (mtime/size, byte-compare fallback); write path (re-read → snapshot
+      compare → render new text → `openOutputStream("wt")` → update snapshot → notify widget);
+      anchor re-apply or reload + notice on conflict; serialized writes; error banners and
+      toasts; missing-permission handling.
+- [ ] **R5.6** Widget-refresh hook placeholder (implemented in Phase 9) and unit tests for
+      the pure parts (history, conflict decision helper).
+- [ ] **R5.7** Commit (`feat(app): …`, may be split into file-access and shell commits).
+
+**Exit criteria:** pick → render data available; switching files via history works; external
+file change reloads; concurrent external edit prevents clobber and surfaces a notice.
+
+---
+
+## Phase 6 — Document view and view mode
+
+Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
+changes. See `PLAN.md` §4.5, §7.2, §7.4.
+
+- [ ] **R6.1** `DocumentView` inside `ScrollView`: flatten visible rows (respect collapse),
+      row kinds (`HeadingRow`, `TaskRow`, `BulletRow`, `ContinuationRow`, `ProseRow`,
+      `CodeRow`; comments hidden), `StaticLayout` with inline spans, cached per width/doc,
+      measure full height, draw only rows inside `clipBounds`.
+- [ ] **R6.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
+      checkbox icons tinted by state, checked/cancelled dimmed + struck, indentation guides
+      (18dp per depth, capped), continuation/prose/code styling, touch targets ≥ 40dp,
+      section spacing.
+- [ ] **R6.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
+      DocumentStore); heading/chevron toggles collapse on disk; continuation/prose no-op.
+- [ ] **R6.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
+      `GridLayout` of all 22 states (icon + name + `[char]`, selected highlighted), opened
+      by tapping task text in view mode; sets state through edit engine.
+- [ ] **R6.5** Long-press hook on rows (menu implementation completed in Phase 7).
+- [ ] **R6.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
+      politely on external reload; empty/error states.
+- [ ] **R6.7** Manual QA subset: theme readability, collapse, state changes, large file
+      scroll performance; commit (`feat(ui): …`).
+
+**Exit criteria:** view mode matches `PLAN.md` §7.2; tapping checkbox/heading/task behaves
+as specified; file content after tap differs only in the expected char.
+
+---
+
+## Phase 7 — Edit mode and gestures
+
+Goal: full editing UX from the reference: handles, drag reorder, swipe delete + undo, FABs,
+menus, text editing. See `PLAN.md` §5, §7.2–7.5.
+
+- [ ] **R7.1** Mode toggle wiring: pencil/eye switch, persisted, default view; in edit mode
+      draw `≡` handle at right of task/bullet/heading rows and show **H+** / **+** FABs
+      (56dp rounded squares, accent colors, bottom-right); hide in view mode.
+- [ ] **R7.2** Drag-reorder state machine (pure-Kotlin helper where possible: hit handle,
+      target resolution by y + x/indent hint, valid drop, section boundary rule, invalid
+      snap-back) + DocumentView integration: row translation, 2dp drop indicator, edge
+      auto-scroll, `requestDisallowInterceptTouchEvent`, write subtree move/reorder on drop.
+- [ ] **R7.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
+      threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
+      subtree delete through edit engine; "Deleted · Undo" pill (bottom-left, ~5 s) restoring
+      exact bytes through precondition check.
+- [ ] **R7.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
+      by tapping task text in edit mode; long-press menus for tasks and headings with all
+      operations from `PLAN.md` §7.4 (set state, edit, add task/heading below, move, indent/
+      outdent, change level, expand/collapse, delete with child-count confirmation).
+- [ ] **R7.5** FAB actions: **+** opens add-task dialog and inserts at end of current section
+      (track last-interacted section; fallback last section/end); **H+** opens level picker
+      H1–H6 + title dialog and inserts at end of current section with blank-line separation.
+- [ ] **R7.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
+      swipe threshold decisions); manual gesture QA checklist; commit (`feat(ui): …`).
+
+**Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
+undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
+
+---
+
+## Phase 8 — Settings screen: themes and accent
+
+Goal: user-facing theme and main-accent selection that applies live everywhere and persists.
+See `PLAN.md` §7.6.
+
+- [ ] **R8.1** `SettingsActivity` registered in manifest, opened by gear; themed top bar
+      with back arrow + "Settings"; apply theme to system bars.
+- [ ] **R8.2** Theme section: list of theme cards with mini preview (base strip, heading
+      sample, check, text sample, name, selected indicator); tap applies immediately and
+      persists theme id.
+- [ ] **R8.3** Accent section: grid of the active theme's 14 accent swatches, selected ring/
+      check, content descriptions, "Reset to theme default"; persist accent role key.
+- [ ] **R8.4** Live propagation: MainActivity, dialogs, and future widgets re-render on
+      change (widget refresh broadcast wired in Phase 9); recreate only if system bars need
+      it.
+- [ ] **R8.5** QA: every theme switches live, each accent selectable, reset works, persists
+      after restart, first-run default is Mocha + lavender, light themes readable; commit
+      (`feat(settings): …`).
+
+**Exit criteria:** settings behave per `PLAN.md` §7.6; no hardcoded theme colors remain in
+any UI surface.
+
+---
+
+## Phase 9 — Home-screen widget
+
+Goal: themed 30-minute-refresh widget with minimal interaction. See `PLAN.md` §8.
+
+- [ ] **R9.1** `TodoWidgetProvider` + manifest receiver (`APPWIDGET_UPDATE`,
+      `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`), `res/xml` appwidget-provider
+      (`updatePeriodMillis=1800000`, resize horizontal|vertical, targetCellWidth 3 /
+      targetCellHeight 2, initial layout, `widgetCategory="home_screen"`), RemoteViews
+      layouts (card, header, task row, fallback).
+- [ ] **R9.2** Rendering: read current doc via DocumentStore path, take up to 8 open tasks
+      (not checked) respecting collapsed sections, group under small heading labels, header
+      with `todo.md` title + file name/progress + refresh button; empty/all-clear/unavailable
+      fallbacks; apply active theme + accent colors.
+- [ ] **R9.3** Interactions: per-row checkbox broadcast with line index + old state + new
+      state + expected raw line hash; receiver verifies line, writes single char (toggle
+      rule), refreshes all widgets either way; refresh button re-reads; title opens app.
+- [ ] **R9.4** Run on quick worker thread/`goAsync` with completion guard; no alarms,
+      services, or polling; widget refresh triggered after every in-app write and on theme/
+      accent change.
+- [ ] **R9.5** Manual widget QA (toggle, stale conflict, refresh, 30-min declaration, boot,
+      permission missing, resizing, theme change); commit (`feat(widget): …`).
+
+**Exit criteria:** widget meets `PLAN.md` §8; toggling from the widget changes only the
+state char in the file; no background components beyond the widget provider/receivers.
+
+---
+
+## Phase 10 — QA, polish, and release
+
+Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
+
+- [ ] **R10.1** Full test suite green (`./gradlew test`); benchmarks recorded (parse 100
+      tasks < 5 ms, 1 MB < 100 ms).
+- [ ] **R10.2** Run the complete manual QA checklist from `PLAN.md` §10 on a device; fix
+      failures; record pass/not-run notes in the commit body.
+- [ ] **R10.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
+      verify APK ≤ 500 KB (stretch ≤ 350 KB) with `ls -l`/`unzip -l`; remove any dead
+      resources/code revealed.
+- [ ] **R10.4** Spot-check cold start (≤ 200 ms warm target), memory, and idle behavior (no
+      work when closed); fix regressions.
+- [ ] **R10.5** Docs: update `README.md` features/build steps to shipped reality; keep
+      *Repository availability* and *Installation* blank unless the owner supplies URLs/
+      binaries; update `PLAN.md` open questions/defaults; AI disclosure stays at the bottom.
+- [ ] **R10.6** Ensure every roadmap item is ticked or explicitly moved/removed with a
+      change-log entry; tick this one; final release commit (`chore(release): …`), no push.
+
+**Exit criteria:** release APK within budget, QA checklist complete, docs consistent, clean
+tree, all phases ticked.
+
+---
+
+## Change log
+
+Roadmap refactors are recorded here (per `AGENTS.md` §3).
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-12-17 | Initial roadmap created from the draft commit/milestone sections of `PLAN.md`; `PLAN.md` trimmed to spec-only with a pointer here. Phases 0–10 established (incl. themes/settings phase, reference-UI gestures, whole-roadmap refactor rules). | Owner asked for plan-first workflow, `PLAN.md` as full spec, and a checklist roadmap as the integration process; process details moved to `AGENTS.md`. |

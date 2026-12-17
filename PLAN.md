@@ -79,8 +79,10 @@ Rejected alternatives:
 
 ```
 todo-md/
-├── PLAN.md                     # this document
-├── README.md                   # user + developer guide (added in final phase)
+├── PLAN.md                     # full app specification (source of truth for WHAT)
+├── ROADMAP.md                  # phased, checkbox-driven integration process (see §11)
+├── AGENTS.md                   # agent workflow, testing rules, commit format
+├── README.md                   # user-facing overview, features, build instructions
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -562,7 +564,7 @@ saved on tap.
   valid `#rrggbb` colors; its default accent role exists; Catppuccin Mocha defaults equal the
   documented hex values; role keys are identical across themes so accent choices carry over.
 
-### Manual QA checklist (README)
+### Manual QA checklist (run in ROADMAP Phase 10)
 
 SAF pick + persist across reboot; recent-files history: open several files, switch between
 them via history, forget an entry, revoked permission handling; Syncthing edit while app open
@@ -576,57 +578,25 @@ mode (everything works); system bars themed.
 
 ---
 
-## 11. Commit roadmap & dates
+## 11. Process: roadmap, agents, and commits
 
-The repository's **first commit is dated 2026-12-15 at the current time of authorship**
-(authored/committed dates set explicitly with `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`), even
-though it is created on 2026-12-17. All subsequent commits use the actual time on 2026-12-17
-(or the actual day if work is deferred).
+This document is the **full app specification**. How the spec gets implemented is tracked
+separately:
 
-Only the plan and the Nix devShell are created right now. **No app code is built until the
-user gives the go-ahead**; the implementation rows below are the agreed roadmap for that
-point.
+- **`ROADMAP.md`** — the phased, checkbox-driven integration process: individual actions,
+  exit criteria, and a change log. Work is executed top to bottom from there.
+- **`AGENTS.md`** — the working agreement: plan-first workflow, the whole-roadmap refactor
+  rule when plans change, standardised commit messages, testing/verification rules, and
+  technical guardrails.
 
-| # | Commit title | Date | Status | Contents |
-|---|---|---|---|---|
-| 1 | `plan.md` | **2026-12-15** (current time, +08:00) | done | This development plan (`PLAN.md`) |
-| 2 | `chore: nix devshell` | 2026-12-17 | done | `flake.nix` + `flake.lock` (nixpkgs nixos-25.11 channel tarball), `.envrc`, `.gitignore`; JDK 21, Gradle 8.14.4, Android SDK 36 via `androidenv`; verified `nix develop` |
-| 3 | `docs: reference UI, themes and settings in plan` | 2026-12-17 | done | Plan updated from the reference screenshots (history, view/edit modes, drag reorder, swipe delete, FABs) plus settings button, themes and accent picker |
-| 4 | `chore: gradle project skeleton` | implementation day | planned | Gradle wrapper/settings/build files, `:app` empty activity + `:core` module; `nix develop -c ./gradlew assembleDebug` |
-| 5 | `feat(core): lossless markdown parser` | implementation day | planned | Raw line model, block grammar, collapse semantics, inline spans, markview state table; parser + round-trip tests |
-| 6 | `feat(core): surgical edit operations` | implementation day | planned | All edit ops, precondition conflict handling, undo snapshots; exhaustive surgery/property tests |
-| 7 | `feat(theme): palettes, settings model and markview icons` | implementation day | planned | Theme tables (Catppuccin ×4, Nord, Gruvbox ×2, extras), role/accent model in `:core`; 22 checkbox vectors, heading/bullet/chevron/action vectors, state→icon/role map in `:app` |
-| 8 | `feat(ui): document view, modes, history and gestures` | implementation day | planned | MainActivity, top bar (history / mode / folder / settings), DocumentView, SAF open + recent-files history, polling reload, view/edit modes, tap/long-press dialogs, state picker, FABs, drag reorder, swipe delete + Undo pill |
-| 9 | `feat(ui): settings screen with themes and accent picker` | implementation day | planned | SettingsActivity, live theme switching, 14-swatch accent grid + default reset, persistence, widget refresh on change |
-| 10 | `feat(widget): 30-minute refreshing themed widget` | implementation day | planned | AppWidgetProvider, RemoteViews list + toggle broadcast, refresh, boot handling, active theme/accent |
-| 11 | `docs+polish: README, tests and release build` | implementation day | planned | README/QA checklist, edge-case fixes, R8/resource shrink verification, final `assembleRelease` size check |
-
-If a phase reveals necessary structure changes, commits are split further but the first
-commit title/date stays exactly as above.
+In short: every new feature or change is written into this spec first, the roadmap is
+refactored to match, and only then is code written and tested. All new commit messages
+follow `<type>(<scope>): <summary>` (see `AGENTS.md` §4). Agents make local commits only and
+never push.
 
 ---
 
-## 12. Milestones (definition of done)
-
-- **M0 — Plan (commits 1, 3):** this file is the initial commit; reference UI, themes and
-  settings are documented.
-- **M1 — DevShell (commit 2):** fresh clone → `nix develop` gives JDK 21 + Android SDK 36 +
-  Gradle; no host Android tooling needed.
-- **M2 — Core (commits 4–6):** `./gradlew assembleDebug` and `./gradlew test` pass; all parser
-  and edit tests green; measurable parse budget met.
-- **M3 — App (commits 7–9):** open a Syncthing-synced `.md`; history switches files; render
-  headings/tasks exactly per the state table in the active theme; toggle/add/edit/delete/
-  reorder/collapse writes surgical diffs; view/edit modes with drag handles, swipe delete and
-  FABs; external changes reload live; all 22 states selectable; Settings switches every theme
-  and accent live and persists (Mocha + lavender default).
-- **M4 — Widget (commit 10):** themed widget renders open tasks, toggles write the file,
-  refresh works, 30-min update declared, fallback states clean.
-- **M5 — Release (commit 11):** README complete; release APK ≤ 500 KB; cold-start and memory
-  budgets spot-checked; QA checklist passes on device.
-
----
-
-## 13. Risks & mitigations
+## 12. Risks & mitigations
 
 | Risk | Mitigation |
 |---|---|
@@ -644,7 +614,7 @@ commit title/date stays exactly as above.
 
 ---
 
-## 14. Open questions (defaults chosen, change later if desired)
+## 13. Open questions (defaults chosen, change later if desired)
 
 1. Non-checkbox prose is shown muted (not hidden) — default: show.
 2. Completed tasks stay in place — default: stay.
