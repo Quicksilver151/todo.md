@@ -60,9 +60,10 @@ only at valid heading boundaries (R9.14), heading drops onto higher-level ancest
 (R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
 (R9.17/R9.18), bidirectional heading collapse/expand animation including heading-drag
 collapse/restore with frame-animated height and bottom-section expansion fixed
-(R9.19–R9.22), and horizontal bottom-right FABs with scroll-list bottom clearance above
-them (R9.23; release APK 146,716 bytes). Next implementation phase: Phase 10 (settings
-screen: themes, accent and app icon). Work proceeds top-down
+(R9.19–R9.22), horizontal bottom-right FABs with scroll-list bottom clearance above them
+(R9.23), and drag-to-edge auto-scroll for items/headings with edge-depth speed ramp (R9.24;
+release APK 146,772 bytes). Next implementation phase: Phase 10 (settings screen: themes,
+accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -935,7 +936,7 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       horizontal row; scrolled-to-bottom screenshot shows task 30 and its drag handle fully
       above the FABs (artifacts `build/device-qa/20261218-phase9/qa-long-list-top.png`,
       `qa-long-list-bottom.png`). Test file used; user file untouched.
-- [ ] **R9.24** Fix drag edge auto-scroll for both items and headings and make speed
+- [x] **R9.24** Fix drag edge auto-scroll for both items and headings and make speed
       edge-depth adjustable: `dragAutoScroll` used `parent as? ScrollView` but DocumentView's
       parent is the `documentContainer` FrameLayout, so it returned early and never scrolled;
       use `findScrollView()` ancestor lookup, keep offset/pointer coordinate tracking correct
@@ -943,6 +944,12 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       max at/past edge) with fractional pixel accumulation, extract pure edge-step helper +
       JVM tests (top/bottom/inside/ramp/clamp); build/tests only (no device per owner),
       commit (`fix(ui): enable speed-ramped edge auto-scroll while dragging any row`).
+      **Verified 2026-12-18 (host only):** 253 test executions 0 failures; release APK
+      146,772 bytes. `EditGestureLogicTest` covers no-scroll inside zones, zero at inner
+      boundaries, quarter/half linear ramp (6/12px), capped ±24px at/past edge, both
+      directions and degenerate params. Automatic scrolling now resolves ancestor ScrollView
+      and advances drag offset/pointer coordinate with actual scroll; target resolution uses
+      all document rows. Device QA not run — no device per owner.
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
