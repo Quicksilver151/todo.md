@@ -46,6 +46,13 @@ to plan sections when useful.
 Every new feature, behavior change, UI tweak, constraint, or dropped feature follows this
 order. No exceptions, including "small" changes.
 
+**Owner suggestions are always recorded first.** Whenever the owner suggests or requests a
+change — even a casual style tweak, a "maybe", or an "if possible" idea — update `PLAN.md`
+to include it, update `ROADMAP.md` (and refactor the whole roadmap per step 4 when needed),
+and update every other relevant doc (`README.md`, `AGENTS.md`, etc.) **before** writing
+code. Never implement a change that is only in code; all relevant docs must be kept in sync
+for every change.
+
 1. **Read** `AGENTS.md`, `PLAN.md`, `ROADMAP.md`, and the relevant source files.
 2. **Write to the spec first (`PLAN.md`).** Before any code:
    - add or update the feature in every affected section (vision, grammar/model, edit

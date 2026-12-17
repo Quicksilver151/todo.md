@@ -76,10 +76,15 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 ### Editing
 
 - **View mode:** tap anywhere on a task row to toggle empty ↔ checked (rounded-square
-  checkbox icons); hold a task row to slide up a bottom-sheet state picker with all 22
-  states as 5-column icon tiles labelled only with their single symbol character (`x`, `/`,
-  `?`, `!`, …) and no descriptions; tap a heading to expand/collapse it; hold heading/bullet
-  rows for their context menu.
+  checkbox icons); hold a task row to slide up a compact dark bottom-sheet state picker
+  (never taller than half the screen) showing the 20 variant states in a perfect 5×4 grid:
+  a circular-badges row, a positive/negative pair block (Pro/Con and Up/Down) on the
+  right with the positive item on the right of each pair, and a miscellaneous group with
+  the regular bookmark next to the check-bookmark at the bottom-right corner.
+  Unchecked/checked are omitted because tapping the task toggles
+  them; tiles show only their single symbol character (`/`, `?`, `!`, …) with no
+  descriptions; tap a heading to expand/collapse it; hold heading/bullet rows for their
+  context menu.
 - **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
   toggle, tap task text to edit, hold handle for the task menu, and floating **H+** (add
   heading) and **+** (add task) buttons.

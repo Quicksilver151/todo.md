@@ -247,7 +247,7 @@ matching baseline Material glyphs (`add`, `arrow_back`, `expand_more`, `chevron_
 | `<` | Business | scheduled | 󰃖 | briefcase | blue `#89b4fa` |
 | `-` | Cancelled | cancelled (struck) | 󰍶 | circle with minus | overlay2 `#9399b2`, text dimmed + struck |
 | `?` | Question | question | 󰋗 | circled question mark | peach `#fab387` |
-| `!` | Important | important | 󰀦 | exclamation mark | red `#f38ba8` |
+| `!` | Important | important | 󰀦 | exclamation mark | orange/peach (`PEACH`) `#fab387` |
 | `*` | Star | star / favorite | 󰓎 | star | yellow `#f9e2af` |
 | `"` | Quote | quote | 󰸥 | format_quote | mauve `#cba6f7` |
 | `l` | Location | location | 󰆋 | compass (explore) | green `#a6e3a1` |
@@ -264,7 +264,7 @@ matching baseline Material glyphs (`add`, `arrow_back`, `expand_more`, `chevron_
 | `d` | Down stocks | down | 󰔳 | zigzag trending-down line | red `#f38ba8` |
 
 **Icon set follows the reference app list:** rounded-square Todo / green Done checkboxes,
-teal timer for In progress, gray circle-minus for Cancelled, red `!` Important, circled
+teal timer for In progress, gray circle-minus for Cancelled, orange/peach `!` Important, circled
 question, paper-plane, **briefcase for Business (`<`)**, bookmark, **flame for Fire / Urgent
 (`f`)**, star, info, **compass for Location (`l`)**, thumbs up/down, key, **zigzag up/down
 stock lines for `u`/`d`** (not circled arrows), and a **birthday cake for `w`** (not a party
@@ -521,17 +521,39 @@ contains tasks).
 
 **Set state picker (bottom sheet, not centered dialog):** opened by holding a task row.
 Implemented as a framework `Dialog` with a transparent window, `Gravity.BOTTOM`, full width,
-and slide-up/slide-down window animations; the sheet has rounded top corners (~24dp) in
-`SURFACE0`, a centered 44×4dp `OVERLAY0` drag handle, and bottom system-bar padding. Inside
-is a 5-column `GridLayout` (scrollable if needed) of all 22 states. Each cell is a rounded
-square tile (58dp, 14dp radius, `SURFACE1`; the selected state uses `SURFACE2` + 2dp accent
-stroke) showing the state's icon tinted in its state color and, directly beneath it, **only
-the single representative symbol/letter** (`x`, `/`, `-`, `!`, `?`, `>`, `<`, `b`, `f`, `*`,
-`i`, `l`, `p`, `c`, `k`, `u`, `d`, `w`, `S`, `I`, `"`; blank for space) in small bold text.
-**No full state names or descriptions are rendered on the tiles** (they remain in
-accessibility content descriptions). Tapping a tile applies that state (casing rule in
-§4.4) and dismisses the sheet; tapping outside or Back cancels; external reload/pause
-dismisses it. Holding does not write until a variant is chosen.
+and slide-up/slide-down window animations. It uses the reference app's **dark compact**
+sheet palette: sheet background `MANTLE` (`#181825`) with 16dp rounded top corners, side
+padding 10dp, top padding 8dp, and bottom padding 12dp + navigation-bar inset; centered
+40×4dp `SURFACE2` drag handle (2dp radius, 8dp below). The sheet is **at most half the
+screen height (≤ 50%; the 4-row compact content is ~36% on the reference device)** and its
+grid scrolls if it would exceed that cap. Inside is a **perfect 5-column × 4-row grid (20
+cells)** of the 20 variant states with compact 3dp horizontal / 2dp vertical cell margins.
+The regular UNCHECKED (` `) and CHECKED (`x`/`X`) states are **omitted from the picker**
+(row taps toggle empty ↔ checked) so the grid stays complete.
+
+States are organized into contiguous regions in row-major order:
+
+- **Row 1 — circular badges:** `/` In progress, `-` Cancelled, `i` Info, `?` Question,
+  `l` Location.
+- **Rows 2–3, right 2×2 block (cols 4–5) — positive/negative pairs:** row 2 `c` Con /
+  `p` Pro; row 3 `d` Down stocks / `u` Up stocks (negatives in column 4, positives in
+  column 5 — the positive item is to the right in each pair).
+- **Remaining 11 cells — miscellaneous:** row 2 cols 1–3 `>` Forwarded, `<` Scheduled,
+  `f` Fire / Urgent; row 3 cols 1–3 `I` Idea, `*` Star, `k` Key; row 4
+  `w` Birthday cake, `"` Quote, `!` Important, then `b` Bookmark and `S` Saved in cols
+  4–5 — the regular bookmark sits immediately left of the check-bookmark (`S` Saved) in
+  the bottom-right corner.
+
+Each cell shows a **44dp rounded-square tile** (12dp radius, 9dp inner padding, `SURFACE0`;
+the selected state uses `SURFACE1` + 2dp accent stroke; unselected tiles have no stroke)
+containing the state's icon tinted in its state color and, directly beneath it, **only the
+single representative symbol/letter** (`/`, `-`, `!`, `?`, `>`, `<`, `b`, `f`, `*`, `i`,
+`l`, `p`, `c`, `k`, `u`, `d`, `w`, `"`, `S`, `I`) in 11sp bold `SUBTEXT0` (selected symbol
+uses the accent). **No full state names or descriptions are rendered on the tiles** (they
+remain in accessibility content descriptions). If the task currently holds UNCHECKED or
+CHECKED, no tile is marked selected. Tapping a tile applies that state and dismisses the
+sheet; tapping outside or Back cancels; external reload/pause dismisses it. Holding does not
+write until a variant is chosen.
 
 **Edit text dialog:** multiline `EditText` prefilled with raw inline Markdown, surface0 field,
 buttons Cancel / Save.
@@ -622,7 +644,7 @@ source is saved at `art/icons/todo-md-default.svg` (108×108 viewBox: mantle `#1
 | `star` | Star | Mocha tile with the yellow Material `star` glyph (markview `*`, `#f9e2af`) |
 | `question` | Question | Mocha tile with the peach Material `help_outline` glyph (markview `?`, `#fab387`) |
 | `in-progress` | In progress | Mocha tile with the teal Material `timelapse` glyph (markview `/`, `#94e2d5`) |
-| `important` | Important | Mocha tile with the red Material `priority_high` glyph (markview `!`, `#f38ba8`) |
+| `important` | Important | Mocha tile with the orange/peach (`PEACH`) Material `priority_high` glyph (markview `!`, `#fab387`) |
 
 Alternate launcher glyphs come from the same reference-app Material Icons font outlines as
 the state icons (see §4.4); default artwork stays unchanged.
@@ -737,9 +759,13 @@ paths; no clock/history icon on the ribbon; revoked permission handling; Syncthi
 and while closed; widget toggle/edit/conflict; widget after 30-min update; permission revoked;
 file deleted; rotation; large file scrolling; tap anywhere on a task toggles empty ↔ checked
 (rounded-square checkbox icons, H1 red with no H1–H6 badge before titles; scheduler `<` briefcase, `f` flame, `l` compass, `u`/`d` zigzag stock lines, `w` birthday cake, cancelled gray circle-minus); hold a task opens
-the slide-up bottom-sheet variant grid (5 columns, icon tiles with only the single symbol
-letter below, no descriptions; selected tile outlined; tap sets state and dismisses, outside/
-Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
+the slide-up dark compact bottom-sheet variant picker as a perfect 5×4 grid of the 20
+variants (unchecked/checked omitted because tap toggles them; row 1 circular badges,
+rows 2–3 right block positive/negative pairs with the positive on the right, remaining cells
+miscellaneous with regular bookmark left of check-bookmark at bottom right; 44dp tiles with
+only the single symbol letter below, no descriptions; sheet `MANTLE`/tiles `SURFACE0`,
+selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; tap sets
+state and dismisses, outside/Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
 (including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the

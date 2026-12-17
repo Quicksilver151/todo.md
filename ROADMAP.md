@@ -27,11 +27,27 @@ mode) is implemented (R8.1–R8.6) plus owner refinements (R8.8–R8.10: tap-any
 slide-up bottom-sheet symbol-only state picker with the reference icon set, no heading
 badges, H1 red, rounded-square checkboxes) with host tests and device screenshots verified;
 its R8.7 interaction/large-file manual QA subset stays unticked and is carried into Phase 12
-device QA. Follow-up owner requests are queued as R8.11–R8.14: replace all hand-drawn icon
-paths with the reference app's Material Icons font glyph outlines (R8.11–R8.12) and rename
-the application ID to `com.renderinguser.tomd` (R8.13–R8.14). Next implementation phase
-after that: Phase 9 (edit mode and gestures). Work proceeds top-down through this roadmap;
-tick items only after their checks pass.
+device QA. Follow-up owner requests R8.11–R8.16 are complete: all icons were re-extracted
+from the reference app's Material Icons font glyph outlines, the application ID renamed to
+`com.renderinguser.tomd`, and the bottom-sheet state picker darkened/shrunk to the reference
+compact sheet (43.1% of screen height on device, capped at ≤50%). Host tests/builds,
+`aapt2`, fresh install, device smoke, alias resolution and a live picker screenshot all
+verify; R8.14 was initially blocked by full phone storage and re-verified after storage was
+freed. Follow-up picker organization R8.17–R8.18 is complete: the regular unchecked/checked
+tiles are removed and the 20 variants form a perfect 5×4 grouped grid — circular badges
+(row 1), positive/negative pairs (right 2×2 block, cols 4–5), and miscellaneous (remaining
+cells) — verified by tests/build, fresh install/smoke and a live screenshot (35.5% screen
+height). Follow-up refinements R8.19–R8.22 are complete: the positive item is on the right
+of each pair (`c p` and `d u` in cols 4–5), and the check-bookmark (`S` Saved) sits at
+bottom-right with the regular bookmark (`b`) immediately left of it (row 4 ends `I b S`),
+verified by tests/build, fresh install/smoke and live screenshots. A follow-up tile reorder
+R8.23–R8.24 is complete to the exact grid: `/ - i ? l` / `> < f c p` / `I * k d u` /
+`w " ! b S`, verified by tests/build, fresh install/smoke and a live screenshot. A follow-up
+color tweak R8.25–R8.26 is complete: the `!` Important state color is now orange (the
+`PEACH` role `#fab387`, also applied to the alternate `important` launcher glyph), verified
+by tests/build, fresh install/smoke and a live picker screenshot. Next implementation phase:
+Phase 9 (edit mode and gestures). Work proceeds top-down through this roadmap; tick items
+only after their checks pass.
 
 ---
 
@@ -434,7 +450,7 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       verify with host tests and device screenshots.
 - [x] **R8.10** Commit the refinements (`feat(ui): refine view-mode toggling, bottom-sheet
       picker and heading/checkbox styles`) and record verification.
-- [ ] **R8.11** Replace all hand-drawn vector icons with 1:1 glyph outlines from the old
+- [x] **R8.11** Replace all hand-drawn vector icons with 1:1 glyph outlines from the old
       app's bundled Material Icons font (`MaterialIcons-Regular.otf`): regenerate the 22
       `ic_state_*` drawables using the reference Flutter glyph mapping (`check_box`,
       `check_box_outline_blank`, `timelapse`, `remove_circle_outline`, `priority_high`,
@@ -449,9 +465,9 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       with the state glyphs/colors inside the existing 108×108 mantle tile/65% transform,
       keeping `todo-md-default.svg` artwork unchanged. Map font em 512 → 24×24 viewport
       (`x*24/512`, `24 - y*24/512`); verify rendering via vector/SVG preview.
-- [ ] **R8.12** Commit the Material glyph icon replacement (`feat(ui): replace icons with
+- [x] **R8.12** Commit the Material glyph icon replacement (`feat(ui): replace icons with
       reference Material glyphs`) with verification notes.
-- [ ] **R8.13** Rename the app identity to `com.renderinguser.tomd`: update
+- [x] **R8.13** Rename the app identity to `com.renderinguser.tomd`: update
       `app/build.gradle.kts` `namespace` + `applicationId`, move app Kotlin main/test
       sources from `dev/todomd/app` to `com/renderinguser/tomd` (package/imports and
       `IconCatalog` alias class names updated; `:core` stays `dev.todomd.core`), update
@@ -460,10 +476,98 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       `scripts/device-smoke.sh` hardcoded id/activity/process checks, and keep docs/UI
       strings consistent. Note: new app id is a separate install from old `dev.todomd.app`
       (no migration of old prefs/history/SAF grants).
-- [ ] **R8.14** Commit the app-id rename (`refactor(app): rename application id to
+- [x] **R8.14** Commit the app-id rename (`refactor(app): rename application id to
       com.renderinguser.tomd`); verify `./gradlew test assembleDebug`, fresh install via
       `dev-deploy.sh`, smoke check under `com.renderinguser.tomd` with artifacts, and
-      `cmd package resolve-activity` returns the new alias.
+      `cmd package resolve-activity` returns the new alias. **Commit `441c200`; initially
+      blocked by phone storage 100% full ("Requested internal only, but not enough space"),
+      then re-verified 2026-12-17 after storage was freed: `scripts/dev-deploy.sh
+      --no-build` installed/launched Success; `device-smoke.sh --no-build --no-deploy`
+      PASS (artifact `build/device-qa/20261217-162322`, pid 22668);
+      `cmd package resolve-activity --brief -c android.intent.category.LAUNCHER
+      com.renderinguser.tomd` → `com.renderinguser.tomd/.IconDefault`.**
+- [x] **R8.15** Darken and shrink the bottom-sheet state picker to match the reference
+      status picker: sheet background `MANTLE` (16dp top radius), unselected tiles
+      `SURFACE0` (no border), selected tile `SURFACE1` + 2dp accent stroke, handle
+      `SURFACE2` (40×4dp, 8dp below); compact layout (44dp tiles / 12dp radius / 9dp inner
+      padding, 3dp horizontal + 2dp vertical cell margins, 11sp bold `SUBTEXT0` symbol
+      labels, 10dp side / 8dp top / 12dp + nav-inset bottom padding) and cap sheet height at
+      **≤ 50% of screen height** (grid scrolls if needed; compact content ~43% on target
+      device). Encode roles/constants in `StatePickerStyles` with tests, update
+      `MainActivity` picker construction, and verify tests/build + preview/screenshot.
+      **Verified 2026-12-17:** 202 tests 0 failures; `assembleDebug`/`assembleRelease`
+      pass; live long-press screenshot `build/device-qa/20261217-162322/picker.png`
+      shows sheet top y=1366/2400 = 43.1% height, MANTLE sheet, SURFACE0 tiles, selected
+      SURFACE1 + accent stroke, SURFACE2 handle; Back closed it without changing
+      `/sdcard/Sync/todo.md` hash.
+- [x] **R8.16** Commit the state-picker style refinement
+      (`style(ui): shrink and darken state picker sheet`) with verification notes. **Commit
+      `2baef89`.**
+- [x] **R8.17** Organize the state picker into a perfect grouped grid: omit UNCHECKED (` `)
+      and CHECKED (`x`/`X`) from the picker (task-row tap already toggles them) leaving 20
+      variant states in a 5-column × 4-row grid; order row-major into contiguous regions —
+      row 1 circular badges (`/`, `-`, `?`, `i`, `l`); rows 2–3 **right** 2×2 block
+      (cols 4–5) positive/negative pairs (`p`/`c` Pro/Con, `u`/`d` Up/Down stocks,
+      positives column 4, negatives column 5); remaining 11 cells miscellaneous (`>`, `<`,
+      `b`, `f`, `*`, `k` in rows 2–3 cols 1–3 and `w`, `"`, `S`, `I`, `!` in row 4). Add
+      `StatePickerStyles.states` single-source order, use it in `MainActivity`, simplify
+      tile click to `canonicalChar`, update tests (20 entries, 5×4 perfect grid, no
+      check/uncheck tiles, region placement with pairs on the right), and verify
+      tests/build + live screenshot. **Verified 2026-12-17:** 204 tests 0 failures;
+      debug/release builds pass; live long-press screenshot
+      `build/device-qa/20261217-163334/picker-grouped-right.png` shows rows
+      `(/ - ? i l) (> < b p c) (f * k u d) (w " S I !)`, pairs on cols 4–5,
+      no check/uncheck tiles, sheet 853/2400px = 35.5% height; Back dismiss unchanged hash.
+- [x] **R8.18** Commit the organizing grid change
+      (`feat(ui): organize state picker into grouped 5x4 grid`) with verification notes.
+      **Commit `2baef89`.**
+- [x] **R8.19** Swap the positive/negative pairs so the positive item is on the right:
+      row 2 `c` Con / `p` Pro, row 3 `d` Down stocks / `u` Up stocks (negatives col 4,
+      positives col 5) in `StatePickerStyles.states`; update tests and verify tests/build
+      + live screenshot. **Verified 2026-12-17:** 204 tests 0 failures; debug build pass;
+      device smoke artifact `build/device-qa/20261217-163559`; live screenshot
+      `picker-pair-right.png` shows rows `(> < b c p)` and `(f * k d u)` with positive p/u
+      on the far right; Back dismiss unchanged hash.
+- [x] **R8.20** Commit the pair-order refinement
+      (`style(ui): place positive item right in picker pairs`) with verification notes.
+      **Commit `2baef89`.**
+- [x] **R8.21** Move bookmarks together at the bottom-right: place check-bookmark (`S`
+      Saved) at row 4 col 5 (bottom-right), regular bookmark (`b`) at row 4 col 4 directly
+      left of it; relocate `I` Idea to row 4 col 3 and `!` Important to row 2 col 3 (keeps
+      20-cell perfect 5×4 grid and misc region intact). Update `StatePickerStyles.states`
+      and tests; verify tests/build + live screenshot. **Verified 2026-12-17:** 204 tests
+      0 failures; debug/release builds pass (release APK 112,596 bytes); device smoke
+      artifact `build/device-qa/20261217-163744`; live screenshot `picker-bookmarks.png`
+      shows row 2 `(> < ! c p)`, row 3 `(f * k d u)`, row 4 `(w " I b S)` — regular `b`
+      immediately left of check-bookmark `S` at bottom-right; Back dismiss unchanged hash
+      `c034b564...`.
+- [x] **R8.22** Commit the bookmark placement refinement
+      (`style(ui): place bookmarks together at picker bottom right`) with verification
+      notes. **Commit `2baef89`.**
+- [x] **R8.23** Reorder picker tiles to the owner's exact grid: row 1 `/ - i ? l`
+      (swap `i` Info and `?` Question); row 2 `> < f c p`; row 3 `I * k d u`; row 4
+      `w " ! b S` (i.e. `f` Fire/Urgent moves to row 2 col 3, `I` Idea to row 3 col 1,
+      `!` Important to row 4 col 3). Update `StatePickerStyles.states` and tests; verify
+      tests/build + live screenshot. **Verified 2026-12-17:** 204 tests 0 failures;
+      debug/release builds pass (release APK 112,600 bytes); device smoke artifact
+      `build/device-qa/20261217-164153`; live screenshot `picker-final-grid.png` shows
+      exactly rows `/ - i ? l`, `> < f c p`, `I * k d u`, `w " ! b S`; Back dismiss
+      unchanged hash `c034b564...`.
+- [x] **R8.24** Commit the tile reorder
+      (`style(ui): reorder state picker tiles`) with verification notes. **Commit
+      `2baef89`.**
+- [x] **R8.25** Change the `!` Important color to orange: map `TaskStateKind.IMPORTANT`
+      to `AccentRole.PEACH` (`#fab387` in Mocha) instead of `RED` in `StateStyles`, update
+      `StateStylesTest` expectations, and recolor the alternate launcher `important`
+      artwork (`art/icons/important.svg`, `ic_launcher_fg_important.xml`,
+      `mipmap-anydpi/ic_launcher_important.xml`) to `#fab387`; verify tests/build + live
+      picker screenshot. **Verified 2026-12-17:** 204 tests 0 failures; debug/release
+      builds pass (release APK 112,600 bytes); device smoke artifact
+      `build/device-qa/20261217-164352`; live screenshot `picker-orange.png` shows `!`
+      orange/peach `#fab387`; Back dismiss left file hash `4ccfc32a...` unchanged.
+- [x] **R8.26** Commit the Important color tweak
+      (`style(ui): make important state icon orange`) with verification notes. **Commit
+      `e24f98e`.**
 
 **Verification (initial implementation) 2026-12-17:** `./gradlew test assembleDebug` green —
 198 test executions, 0 failures (`DocumentRowsTest` 6 new). Device smoke passed (artifact
@@ -485,11 +589,86 @@ icons are outline; Back dismissed it and `/sdcard/Sync/todo.md` sha256 was uncha
 does not write). Tap-anywhere toggling and collapse writes were not re-run on the user's
 file to avoid modifying it; covered by core edit tests + R12.2 manual QA.
 
+**Icon/app-id follow-up verification 2026-12-17:** `./gradlew test assembleDebug` −>
+BUILD SUCCESSFUL (200 test executions, 0 failures); `assembleRelease` -> BUILD SUCCESSFUL,
+release APK 111,972 bytes (within 500 KB budget). Generated all 22 state vectors, 14
+toolbar/action vectors, and 5 alternate launcher variant sets (SVG + foreground vector +
+mipmap vector) from the old APK's `MaterialIcons-Regular.otf` with fontTools; rendered
+contact sheet `/tmp/icon-preview.png` verified proper rounded-square checkboxes, filled
+Done/timer, outline states and glyph artwork (`check`, `star`, `question`, `in-progress`,
+`important` launchers use same glyphs/state colors; default M mark unchanged). `aapt2 dump
+badging` shows `package: name='com.renderinguser.tomd'`; manifest dump shows six aliases
+`com.renderinguser.tomd.Icon*` targeting `com.renderinguser.tomd.MainActivity`;
+`bash -n` clean on both device scripts. **Device installation/smoke not run:** device
+`RFCTA0B77ZW` reports 100% storage used (~451 MB free); `adb install -r`, `--no-streaming`,
+and `pm install-create -S 1000` all fail with `IOException: Requested internal only, but not
+enough space` (device-side allocatable space check), so no new-ID APK was installed and no
+new `build/device-qa` artifact was produced. Old `dev.todomd.app` and user's `com.renu.todomd`
+were left installed/untouched. R8.14 and app-id device QA carried forward.
+
+**Icon/app-id/state-picker verification 2026-12-17 (updated):** after freeing device
+storage, fresh install of `com.renderinguser.tomd` succeeded (`dev-deploy.sh --no-build`,
+launch Status ok/LaunchState COLD/TotalTime 958 ms) and `device-smoke.sh --no-build
+--no-deploy` passed with artifact `build/device-qa/20261217-162322` (resumed, no fatal
+logcat, pid 22668, screenshot); `resolve-activity` resolves
+`com.renderinguser.tomd/.IconDefault`. Long-pressing a task opened the restyled bottom sheet:
+sheet background `#181825` (`MANTLE`) starting at y=1366 of 2400 px = **43.1% of screen
+height** (≤ half-screen cap), compact 44dp `SURFACE0` tiles (`#313244`), selected tile
+`SURFACE1` + accent stroke, `SURFACE2` handle, symbol-only labels; Back dismissed and
+`/sdcard/Sync/todo.md` sha256 stayed `0b61caea...` unchanged. Host: `./gradlew test
+assembleDebug assembleRelease` green (202 tests, 0 failures; release APK 112,532 bytes).
+Screenshots saved at `build/device-qa/20261217-162322/screen.png` and `picker.png`
+(`/tmp/todo-picker-new.png`).
+
+**Picker grouping verification 2026-12-17:** removing unchecked/checked tiles leaves 20
+variants in a perfect 5×4 grid; `StatePickerStyles.states` is the single source order.
+`./gradlew test assembleDebug assembleRelease` green (204 tests, 0 failures; release APK
+112,600 bytes). Device RFCTA0B77ZW: `dev-deploy.sh --no-build` install/launch Success
+(LaunchState COLD, 803 ms); `device-smoke.sh --no-build --no-deploy` PASS (artifact
+`build/device-qa/20261217-163334`, pid 24756, screenshot). Long-press screenshot
+`build/device-qa/20261217-163334/picker-grouped-right.png` shows circular badges row 1,
+positive/negative pairs on the right 2×2 block (p/u col 4, c/d col 5), miscellaneous in
+the remaining cells, sheet height 35.5% of screen; Back dismissed and file hash was
+unchanged from before the long-press through dismissal (Syncthing changed the file
+externally between earlier captures; no app write occurred during the hold/back check).
+
+**Picker pair/bookmark refinement verification 2026-12-17:** `StatePickerStyles.states`
+now orders row 2 `> < ! c p`, row 3 `f * k d u`, row 4 `w " I b S` (row 1 circular badges
+unchanged). Host: `./gradlew test assembleDebug assembleRelease` green (204 tests, 0
+failures; release APK 112,596 bytes). Device RFCTA0B77ZW: install/launch Success and
+`device-smoke.sh --no-build --no-deploy` PASS at artifacts `build/device-qa/20261217-163559`
+and `build/device-qa/20261217-163744`; live long-press screenshots
+`picker-pair-right.png` and `picker-bookmarks.png` confirm positive p/u on the right of
+pairs and regular bookmark b immediately left of check-bookmark S at bottom-right; both
+Back dismissals left `/sdcard/Sync/todo.md` sha256 unchanged (`c034b564...`).
+
+**Picker final-order verification 2026-12-17:** `./gradlew test assembleDebug
+assembleRelease` green (204 tests, 0 failures; release APK 112,600 bytes). Device
+RFCTA0B77ZW: `dev-deploy.sh --no-build` install/launch Success; `device-smoke.sh
+--no-build --no-deploy` PASS (artifact `build/device-qa/20261217-164153`, pid 27485).
+Live long-press screenshot `build/device-qa/20261217-164153/picker-final-grid.png`
+confirms exact rows `/ - i ? l`, `> < f c p`, `I * k d u`, `w " ! b S`; Back dismissal
+left `/sdcard/Sync/todo.md` sha256 `c034b564...` unchanged.
+
+**Important color verification 2026-12-17:** `TaskStateKind.IMPORTANT` maps to
+`AccentRole.PEACH` (`#fab387` in Mocha); alternate launcher `important` artwork recolored
+to `#fab387`. Host: `./gradlew test assembleDebug assembleRelease` green (204 tests, 0
+failures; release APK 112,600 bytes). Device RFCTA0B77ZW: `dev-deploy.sh --no-build`
+install/launch Success; `device-smoke.sh --no-build --no-deploy` PASS (artifact
+`build/device-qa/20261217-164352`, pid 28431). Live long-press screenshot
+`build/device-qa/20261217-164352/picker-orange.png` shows `!` (row 4 col 3) in orange/peach
+`#fab387`; Back dismissal left `/sdcard/Sync/todo.md` sha256 `4ccfc32a...` unchanged.
+
 **Exit criteria:** view mode matches `PLAN.md` §7.2; tapping anywhere on a task toggles and
 holding it opens the bottom-sheet variant picker; heading tap behaves as specified; file
 content after tap differs only in the expected char; every state/toolbar/alternate-launcher
 vector uses the reference Material glyph artwork and the app installs/launches as
-`com.renderinguser.tomd`.
+`com.renderinguser.tomd`; the state-picker sheet uses the dark reference palette, compact
+tiles, is never taller than half the screen, and presents the 20 variants as a perfect
+grouped 5×4 grid (no check/uncheck tiles; circular badges top row, positive/negative pairs
+in the right 2×2 block with the positive item on the right, miscellaneous elsewhere with
+regular bookmark immediately left of check-bookmark at the bottom-right corner; Important
+`!` uses the orange/peach `PEACH` role).
 
 ---
 
@@ -596,7 +775,11 @@ Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
       tap anywhere on a task toggles empty ↔ checked with rounded-square checkbox icons;
       state/toolbar icons render the reference Material glyph artwork; app installs as
       `com.renderinguser.tomd`;
-      holding a task slides up the 5-column bottom-sheet variant picker with only single
+      holding a task slides up the dark compact bottom-sheet variant picker as a perfect 5×4
+      grid of the 20 variants (unchecked/checked omitted; circular badges row, Pro/Con +
+      Up/Down positive/negative block on the right with positive on the right of each pair,
+      misc region with regular bookmark left of check-bookmark at bottom right; MANTLE
+      sheet, SURFACE0 compact tiles, at most half the screen height) with only single
       symbol letters under the icons (no descriptions), outside/Back cancels without writing;
       H1 red with no H1–H6 badges; every app-icon variant switches from Settings, the default
       matches `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher
@@ -624,6 +807,13 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner requested recoloring the `!` Important state to orange — map `IMPORTANT` from `AccentRole.RED` to `AccentRole.PEACH` (`#fab387` in Mocha) and recolor the alternate launcher `important` glyph to match. Queued R8.25–R8.26, updated Phase 8 exit criteria and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §4.4 and §7.7. | Owner requested orange `!` color (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner requested exact picker tile order `/ - i ? l` / `> < f c p` / `I * k d u` / `w " ! b S` (swapping `i`/`?`, moving `f` to row 2 col 3, `I` to row 3 col 1, `!` to row 4 col 3). Queued R8.23–R8.24, updated gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4. | Owner specified exact grid order (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner requested moving bookmarks in the picker — check-bookmark (`S` Saved) to bottom-right (row 4 col 5), regular bookmark (`b`) immediately left of it (row 4 col 4); displaced `I` Idea to row 4 col 3 and `!` Important to row 2 col 3, keeping misc region and perfect 5×4 grid. Queued R8.21–R8.22, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner requested bookmark placement at bottom right (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner refined pair order — positive item should be to the right within each pair, so right 2×2 block becomes `c p` (row 2) and `d u` (row 3), negatives col 4 / positives col 5. Queued Phase 8 follow-ups R8.19–R8.20, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner preferred positive item on the right in each pair (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner refined picker grouping — positive/negative pairs belong on the **right** 2×2 block (cols 4–5, positives col 4, negatives col 5) instead of left; circular badges stay row 1 and miscellaneous occupies rows 2–3 cols 1–3 plus row 4. Updated R8.17 wording, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner preferred positive/negative pairs on the right (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner requested organizing the variant picker: remove regular unchecked/checked tiles from the expanded picker for a perfect 5×4 grid of the 20 variant states, and group the grid into regions — circular badges row, positive/negative pair block (Pro/Con, Up/Down stocks), and a miscellaneous section. Added Phase 8 follow-ups R8.17–R8.18, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10, `README.md`, and `AGENTS.md` clarified that every owner suggestion updates PLAN/ROADMAP and all relevant docs before code. | Owner requested grouped picker layout and explicit doc-update rule (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner style fix for the bottom-sheet state picker — colors are too bright and it covers too much of the screen; switch to the reference app's dark sheet palette (MANTLE sheet, SURFACE0 tiles, SURFACE1 selected + accent stroke, SURFACE2 handle) with compact 44dp tiles/labels/spacing and cap the sheet height at ≤ 50% of screen height (scroll if needed). Added Phase 8 follow-ups R8.15–R8.16, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner requested darker, smaller bottom state picker (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner supplied the old app APK for its better icon artwork and requested app-id rename. Added Phase 8 follow-ups R8.11–R8.14: replace all hand-drawn state/toolbar/alternate-launcher vectors and SVGs with 1:1 Material Icons font glyph outlines from the APK, then rename namespace/applicationId/Kotlin package/alias classes/prefs/scripts/docs to `com.renderinguser.tomd` (core package unchanged). Updated R1.3, Phase 5–6 live commands/verification history notes, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §1/§2/§3/§4.4/§6.1/§7.7/§10, `README.md` and scripts/package references. | Owner requested Material glyph artwork from the old APK and app ID `com.renderinguser.tomd` (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** icon style rule confirmed — all state icons except the Done checkbox and In progress timer/pie use outline/stroke versions, not filled silhouettes; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4. | Owner clarified outline preference (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner supplied the proper icon set from the old app — scheduled `<` becomes a blue briefcase ("Business"), `f` becomes a peach flame ("Fire / Urgent"), `l` becomes a green compass, `u`/`d` become green/red zigzag stock trend lines, `w` becomes a pink birthday cake, Cancelled gray circle-minus, In progress teal timer, Important red `!`, Question peach circled `?`, Bookmark mauve, Info blue, Con red; state accessibility names updated; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4 and README. | Owner provided reference icon list (2026-12-17). |
