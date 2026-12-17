@@ -20,34 +20,65 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.ScrollView
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
 import dev.todomd.core.Bullet
+import dev.todomd.core.DropPosition
 import dev.todomd.core.Heading
 import dev.todomd.core.InlineParser
 import dev.todomd.core.InlineStyle
 import dev.todomd.core.InlineText
+import dev.todomd.core.ListItem
 import dev.todomd.core.ListMarker
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.Task
 import dev.todomd.core.TaskStates
 import dev.todomd.core.Theme
 import dev.todomd.core.ThemeCatalog
+import kotlin.math.abs
+
+/** Geometry/style for mounting an inline EditText over a row's text area. */
+data class InlineEditGeometry(
+    val blockId: Int,
+    val left: Int,
+    val top: Int,
+    val width: Int,
+    val textSizeSp: Float,
+    val textColor: Int,
+    val bold: Boolean,
+    val lineSpacingMult: Float,
+)
 
 /**
- * Custom-drawn Markdown document view (PLAN.md §7.2). Flattens the visible document into
- * rows, caches a StaticLayout per row for the current width/document/theme and draws only
- * rows intersecting the canvas clip bounds. View mode interactions: checkbox tap toggles,
- * task text tap opens the state picker (host callback), heading tap toggles collapse,
- * long-press reports the row (context menu arrives in Phase 9).
+ * Custom-drawn Markdown document view (PLAN.md §7.2–§7.3). Flattens the visible document
+ * into rows, caches a StaticLayout per row for the current width/document/theme and draws
+ * only rows intersecting the canvas clip bounds. View mode: whole-row tap toggles tasks,
+ * heading tap collapses, long-press opens state picker/menus. Edit mode adds right-edge
+ * drag handles, drag-to-reorder with drop indicator/auto-scroll, swipe-left delete with
+ * translation/fade, tap-checkbox toggle, and task/bullet text edit callbacks.
  */
 class DocumentView(context: Context) : View(context) {
     interface Listener {
-        /** Tap anywhere on a task row: toggle empty ↔ checked. */
+        /** Tap a task to toggle empty ↔ checked (view mode anywhere; edit mode checkbox). */
         fun onTaskClick(task: Task)
+        /** Tap task/bullet text in edit mode to start in-place editing. */
+        fun onItemTextClick(item: ListItem)
+        /** Tap a heading title in edit mode to start in-place editing. */
+        fun onHeadingTitleClick(heading: Heading)
         fun onHeadingClick(heading: Heading)
         /** Long-press on a task/heading/bullet row. */
         fun onRowLongPress(row: DocumentRow, x: Float, y: Float)
+        /** Long-press on the edit-mode drag handle (or heading row). */
+        fun onHandleLongPress(row: DocumentRow, x: Float, y: Float)
+        /** Swipe-left past threshold in edit mode. */
+        fun onRowSwipeDelete(row: DocumentRow)
+        /** Completed drag-reorder drop in edit mode. */
+        fun onReorderDrop(blockId: Int, position: DropPosition)
+        /** Any touch on the document; returns true if an inline editor was active and consumed it. */
+        fun onContentTouchDown(): Boolean
     }
 
     private class RowLayout(
@@ -78,9 +109,12 @@ class DocumentView(context: Context) : View(context) {
 
     private var theme: Theme = ThemeCatalog.default
     private var accentRole: AccentRole = AccentRole.LAVENDER
+    private var editMode = false
     private var document: ParsedDocument? = null
     private var rows: List<DocumentRow> = emptyList()
     private val optimisticStates = HashMap<Int, Char>()
+    private var editingBlockId: Int? = null
+    private var dragCollapseLevel: Int? = null
     private var rowLayouts: List<RowLayout> = emptyList()
     private var layoutsReady = false
     private var layoutWidth = -1
@@ -88,12 +122,70 @@ class DocumentView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
+    // Touch / edit-mode gesture state
+    private var downX = 0f
+    private var downY = 0f
+    private var downRow: RowLayout? = null
+    private var handleCandidate: RowLayout? = null
+    private var longPressFired = false
+    private var suppressGestureForTouch = false
+    private var swiping = false
+    private var swipeInfo: RowLayout? = null
+    private var swipeTranslationX = 0f
+    private var dragging = false
+    private var dragInfo: RowLayout? = null
+    private var dragBlockId = -1
+    private var dragStartLine = 0
+    private var dragEndLine = 0
+    private var dragSectionIndex = -1
+    private var dragDownX = 0f
+    private var dragDownY = 0f
+    private var dragOffsetX = 0f
+    private var dragOffsetY = 0f
+    private var dragTouchY = 0f
+    private var dragRows: List<GestureRow> = emptyList()
+    private var dragTarget: GestureDrop? = null
+    private var dragRowIds: Set<Int> = emptySet()
+    private val dragAutoScroll = object : Runnable {
+        override fun run() {
+            if (!dragging) return
+            val scroll = parent as? ScrollView ?: return
+            val viewportTop = scroll.scrollY.toFloat()
+            val viewportBottom = viewportTop + scroll.height
+            val edge = dp(48f)
+            val step = dp(10f)
+            val delta = when {
+                dragTouchY < viewportTop + edge -> -step
+                dragTouchY > viewportBottom - edge -> step
+                else -> 0f
+            }
+            if (delta != 0f) {
+                val before = scroll.scrollY
+                scroll.scrollBy(0, delta.toInt())
+                val actual = (scroll.scrollY - before).toFloat()
+                if (actual != 0f) {
+                    dragTouchY += actual
+                    dragOffsetY = dragTouchY - dragDownY
+                    updateDragTarget()
+                    invalidate()
+                }
+            }
+            postOnAnimation(this)
+        }
+    }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2f)
+        strokeCap = Paint.Cap.ROUND
+    }
     private val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val codeRect = RectF()
 
@@ -109,6 +201,7 @@ class DocumentView(context: Context) : View(context) {
             }
 
             override fun onLongPress(e: MotionEvent) {
+                longPressFired = true
                 handleLongPress(e.x, e.y)
             }
         },
@@ -131,13 +224,77 @@ class DocumentView(context: Context) : View(context) {
         invalidate()
     }
 
+    fun setEditMode(edit: Boolean) {
+        if (editMode == edit) return
+        editMode = edit
+        resetTransientGestures()
+        invalidateLayouts()
+        requestLayout()
+        invalidate()
+    }
+
     fun setDocument(document: ParsedDocument?) {
+        resetTransientGestures()
         this.document = document
+        editingBlockId = null
         optimisticStates.clear()
         rows = if (document == null) emptyList() else DocumentRows.build(document)
         invalidateLayouts()
         requestLayout()
         invalidate()
+    }
+
+    /** Hide the painted text of [blockId] while an inline EditText overlays it. */
+    fun setEditingBlock(blockId: Int?) {
+        if (editingBlockId == blockId) return
+        editingBlockId = blockId
+        invalidate()
+    }
+
+    fun inlineEditGeometry(blockId: Int): InlineEditGeometry? {
+        if (!layoutsReady) ensureLayouts()
+        val info = rowLayouts.firstOrNull {
+            it.row.blockId == blockId && (it.row is HeadingRow || it.row is TaskRow || it.row is BulletRow)
+        } ?: return null
+        val layout = info.textLayout ?: return null
+        val paint = info.textPaint ?: return null
+        val spacing = when (info.row) {
+            is HeadingRow -> 1.12f
+            is TaskRow -> 1.18f
+            else -> 1.18f
+        }
+        return InlineEditGeometry(
+            blockId = blockId,
+            left = info.textX,
+            top = info.textTop,
+            width = layout.width.coerceAtLeast(1),
+            textSizeSp = paint.textSize / scaledDensity,
+            textColor = paint.color,
+            bold = paint.typeface?.isBold == true,
+            lineSpacingMult = spacing,
+        )
+    }
+
+    /** Scroll the ancestor ScrollView so [blockId]'s row is comfortably in view. */
+    fun scrollBlockIntoView(blockId: Int) {
+        if (!layoutsReady) ensureLayouts()
+        val info = rowLayouts.firstOrNull { it.row.blockId == blockId } ?: return
+        val sv = findScrollView() ?: return
+        val scrollOnce = {
+            val viewportTop = sv.scrollY.toFloat()
+            val viewportBottom = viewportTop + sv.height
+            val marginTop = dp(72f)
+            val marginBottom = dp(140f)
+            val target = when {
+                info.top < viewportTop + marginTop -> (info.top - marginTop).toInt()
+                info.bottom > viewportBottom - marginBottom ->
+                    (info.bottom - viewportBottom + marginBottom).toInt()
+                else -> null
+            }
+            if (target != null) sv.smoothScrollTo(0, target.coerceAtLeast(0))
+        }
+        sv.post(scrollOnce)
+        sv.postDelayed(scrollOnce, 350L)
     }
 
     fun showOptimisticState(taskId: Int, state: Char) {
@@ -220,7 +377,7 @@ class DocumentView(context: Context) : View(context) {
         val chevronSize = dpInt(18)
         val gap = dpInt(8)
         val textX = indentLeft + chevronSize + gap
-        val textWidth = (width - textX - dpInt(PAGE_PADDING_DP)).coerceAtLeast(1)
+        val textWidth = (width - textX - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.12f)
         val topPad = dpInt(
             when (level) {
@@ -262,7 +419,7 @@ class DocumentView(context: Context) : View(context) {
         val iconSize = dpInt(24)
         val gap = dpInt(12)
         val textX = indentLeft + iconSize + gap
-        val textWidth = (width - textX - dpInt(PAGE_PADDING_DP)).coerceAtLeast(1)
+        val textWidth = (width - textX - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.18f)
         val minHeight = dpInt(44)
         val vPad = dpInt(10)
@@ -293,7 +450,7 @@ class DocumentView(context: Context) : View(context) {
         val iconSize = dpInt(24)
         val gap = dpInt(12)
         val textX = indentLeft + iconSize + gap
-        val textWidth = (width - textX - dpInt(PAGE_PADDING_DP)).coerceAtLeast(1)
+        val textWidth = (width - textX - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.18f)
         val height = maxOf(dpInt(40), layout.height + dpInt(16))
         val rowBottom = top + height
@@ -395,54 +552,155 @@ class DocumentView(context: Context) : View(context) {
         if (rowLayouts.isEmpty()) return
 
         val clip = canvas.clipBounds
-        val theme = this.theme
+        val activeSwipe = swipeInfo
         for (info in rowLayouts) {
+            if (info === activeSwipe) continue
+            if (dragging && info.row.blockId in dragRowIds) continue
             if (info.bottom < clip.top) continue
             if (info.top > clip.bottom) break
-
-            if (info.guideDepth > 0) {
-                drawIndentGuides(canvas, info)
-            }
-            if (info.codeBackground) {
-                fillPaint.color = theme.baseArgb(BaseRole.SURFACE0)
-                codeRect.set(
-                    dp(16f),
-                    info.top.toFloat(),
-                    (width - dp(16f)),
-                    info.bottom.toFloat(),
-                )
-                canvas.drawRoundRect(codeRect, dp(8f), dp(8f), fillPaint)
-            }
-            if (info.chevronRes != 0) {
-                val level = (info.row as? HeadingRow)?.heading?.level ?: 1
-                drawIcon(
-                    canvas,
-                    info.chevronRes,
-                    theme.accentArgb(HeadingStyles.accentRole(level)),
-                    info.chevronLeft,
-                    info.chevronTop,
-                    info.chevronSize,
-                )
-            }
-            if (info.iconRes != 0) {
-                drawIcon(canvas, info.iconRes, info.iconTint, info.iconLeft, info.iconTop, info.iconSize)
-            }
-            if (info.markerLabel != null && info.textLayout != null) {
-                markerPaint.textSize = sp(BODY_TEXT_SP)
-                markerPaint.typeface = Typeface.DEFAULT
-                markerPaint.color = info.markerColor
-                val baseline = info.textTop + info.textLayout.getLineBaseline(0)
-                canvas.drawText(info.markerLabel, info.indentLeft.toFloat(), baseline.toFloat(), markerPaint)
-            }
-            val textLayout = info.textLayout
-            val textPaint = info.textPaint
-            if (textLayout != null && textPaint != null) {
-                canvas.save()
-                canvas.translate(info.textX.toFloat(), info.textTop.toFloat())
-                textLayout.draw(canvas)
-                canvas.restore()
-            }
+            drawRowContents(canvas, info)
         }
+        if (activeSwipe != null) {
+            drawSwipeRow(canvas, activeSwipe)
+        }
+        if (dragging) {
+            for (info in rowLayouts) {
+                if (info.row.blockId in dragRowIds) {
+                    drawRowTranslated(canvas, info, dragOffsetX, dragOffsetY, 225)
+                }
+            }
+            dragTarget?.let { drawDropIndicator(canvas, it) }
+        }
+    }
+
+    private fun drawRowContents(canvas: Canvas, info: RowLayout) {
+        val theme = this.theme
+        if (info.guideDepth > 0) {
+            drawIndentGuides(canvas, info)
+        }
+        if (info.codeBackground) {
+            fillPaint.color = theme.baseArgb(BaseRole.SURFACE0)
+            codeRect.set(
+                dp(16f),
+                info.top.toFloat(),
+                (width - dp(16f)),
+                info.bottom.toFloat(),
+            )
+            canvas.drawRoundRect(codeRect, dp(8f), dp(8f), fillPaint)
+        }
+        if (info.chevronRes != 0) {
+            val level = (info.row as? HeadingRow)?.heading?.level ?: 1
+            drawIcon(
+                canvas,
+                info.chevronRes,
+                theme.accentArgb(HeadingStyles.accentRole(level)),
+                info.chevronLeft,
+                info.chevronTop,
+                info.chevronSize,
+            )
+        }
+        if (info.iconRes != 0) {
+            drawIcon(canvas, info.iconRes, info.iconTint, info.iconLeft, info.iconTop, info.iconSize)
+        }
+        if (info.markerLabel != null && info.textLayout != null) {
+            markerPaint.textSize = sp(BODY_TEXT_SP)
+            markerPaint.typeface = Typeface.DEFAULT
+            markerPaint.color = info.markerColor
+            val baseline = info.textTop + info.textLayout.getLineBaseline(0)
+            canvas.drawText(info.markerLabel, info.indentLeft.toFloat(), baseline.toFloat(), markerPaint)
+        }
+        val textLayout = info.textLayout
+        val textPaint = info.textPaint
+        if (textLayout != null && textPaint != null && info.row.blockId != editingBlockId) {
+            canvas.save()
+            canvas.translate(info.textX.toFloat(), info.textTop.toFloat())
+            textLayout.draw(canvas)
+            canvas.restore()
+        }
+        if (editMode && rowHasHandle(info.row)) {
+            val handleSize = dpInt(24)
+            val handleLeft = width - dpInt(PAGE_PADDING_DP) - handleSize
+            val handleTop = info.top + (info.bottom - info.top - handleSize) / 2
+            drawIcon(
+                canvas,
+                R.drawable.ic_drag_handle,
+                theme.baseArgb(BaseRole.SUBTEXT0),
+                handleLeft,
+                handleTop,
+                handleSize,
+            )
+        }
+    }
+
+    private fun drawSwipeRow(canvas: Canvas, info: RowLayout) {
+        if (swipeTranslationX >= 0f) {
+            drawRowTranslated(canvas, info, swipeTranslationX, 0f, 255)
+            return
+        }
+        // Red delete backing with a trash glyph revealed behind the left-moving row.
+        fillPaint.color = theme.accentArgb(AccentRole.RED)
+        canvas.drawRect(0f, info.top.toFloat(), width.toFloat(), info.bottom.toFloat(), fillPaint)
+        val trashSize = dpInt(26)
+        val trashLeft = width - dpInt(24) - trashSize
+        val trashTop = info.top + (info.bottom - info.top - trashSize) / 2
+        drawIcon(
+            canvas,
+            R.drawable.ic_delete,
+            theme.baseArgb(BaseRole.CRUST),
+            trashLeft,
+            trashTop,
+            trashSize,
+        )
+        val alpha = EditGestureLogic.swipeAlpha(swipeTranslationX, width)
+        drawRowTranslated(
+            canvas,
+            info,
+            swipeTranslationX,
+            0f,
+            alpha,
+            background = theme.baseArgb(BaseRole.BASE),
+        )
+    }
+
+    private fun drawRowTranslated(
+        canvas: Canvas,
+        info: RowLayout,
+        dx: Float,
+        dy: Float,
+        alpha: Int,
+        background: Int? = null,
+    ) {
+        canvas.save()
+        canvas.translate(dx, dy)
+        if (alpha < 255) {
+            canvas.saveLayerAlpha(
+                0f,
+                info.top.toFloat() - dp(8f),
+                width.toFloat(),
+                info.bottom.toFloat() + dp(8f),
+                alpha,
+            )
+            if (background != null) {
+                fillPaint.color = background
+                canvas.drawRect(0f, info.top.toFloat(), width.toFloat(), info.bottom.toFloat(), fillPaint)
+            }
+            drawRowContents(canvas, info)
+            canvas.restore()
+        } else {
+            if (background != null) {
+                fillPaint.color = background
+                canvas.drawRect(0f, info.top.toFloat(), width.toFloat(), info.bottom.toFloat(), fillPaint)
+            }
+            drawRowContents(canvas, info)
+        }
+        canvas.restore()
+    }
+
+    private fun drawDropIndicator(canvas: Canvas, drop: GestureDrop) {
+        dropPaint.color = theme.mainAccentArgb(accentRole)
+        val right = (width - dpInt(PAGE_PADDING_DP)).toFloat()
+        val left = drop.indicatorLeft.coerceIn(0f, right)
+        canvas.drawLine(left, drop.indicatorY, right, drop.indicatorY, dropPaint)
     }
 
     private fun drawIndentGuides(canvas: Canvas, info: RowLayout) {
@@ -517,7 +775,112 @@ class DocumentView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
         if (!layoutsReady) ensureLayouts()
-        if (gestureDetector.onTouchEvent(event)) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                longPressFired = false
+                suppressGestureForTouch = listener?.onContentTouchDown() ?: false
+                downRow = findRowAt(event.y)
+                if (suppressGestureForTouch) {
+                    handleCandidate = null
+                    requestParentDisallow(false)
+                    return true
+                }
+                val info = downRow
+                handleCandidate = if (editMode && info != null && isHandleTouch(info, event.x)) {
+                    requestParentDisallow(true)
+                    info
+                } else {
+                    null
+                }
+                gestureDetector.onTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (suppressGestureForTouch) return true
+                val candidate = handleCandidate
+                if (candidate != null && !dragging) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (dx * dx + dy * dy > touchSlop * touchSlop) {
+                        cancelGestureDetector(event)
+                        if (candidate.row is TaskRow || candidate.row is BulletRow || candidate.row is HeadingRow) {
+                            startDrag(candidate, event)
+                        } else {
+                            requestParentDisallow(false)
+                            resetDownState()
+                        }
+                        return true
+                    }
+                    if (longPressFired) return true
+                    gestureDetector.onTouchEvent(event)
+                    return true
+                }
+                if (dragging) {
+                    updateDragMove(event)
+                    return true
+                }
+                val info = downRow
+                if (editMode && !swiping && !longPressFired && info != null && canStartSwipe(info.row)) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (dx < -touchSlop && abs(dx) > abs(dy) * 1.5f) {
+                        swiping = true
+                        swipeInfo = info
+                        swipeTranslationX = 0f
+                        requestParentDisallow(true)
+                        cancelGestureDetector(event)
+                    }
+                }
+                if (swiping) {
+                    swipeTranslationX = (event.x - downX).coerceIn(-width.toFloat(), 0f)
+                    invalidate()
+                    return true
+                }
+                gestureDetector.onTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (suppressGestureForTouch) {
+                    suppressGestureForTouch = false
+                    handleCandidate = null
+                    requestParentDisallow(false)
+                    resetDownState()
+                    return true
+                }
+                if (dragging) {
+                    finishDrag()
+                    return true
+                }
+                if (swiping) {
+                    val info = swipeInfo
+                    val shouldDelete = EditGestureLogic.shouldSwipeDelete(swipeTranslationX, width, density)
+                    resetSwipe()
+                    requestParentDisallow(false)
+                    resetDownState()
+                    if (shouldDelete && info != null) listener?.onRowSwipeDelete(info.row)
+                    return true
+                }
+                if (handleCandidate != null) {
+                    requestParentDisallow(false)
+                }
+                gestureDetector.onTouchEvent(event)
+                resetDownState()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                suppressGestureForTouch = false
+                if (dragging) cancelDrag()
+                if (swiping) resetSwipe()
+                requestParentDisallow(false)
+                // Forward cancel to the detector so a pending long-press timer (e.g. when
+                // ScrollView intercepts a scroll) cannot fire the picker/menu afterwards.
+                gestureDetector.onTouchEvent(event)
+                resetDownState()
+                return true
+            }
+        }
         return super.onTouchEvent(event)
     }
 
@@ -528,20 +891,275 @@ class DocumentView(context: Context) : View(context) {
 
     private fun handleTap(x: Float, y: Float) {
         val info = findRowAt(y) ?: return
+        if (editMode && isHandleTouch(info, x)) return
         when (val row = info.row) {
-            is HeadingRow -> listener?.onHeadingClick(row.heading)
-            is TaskRow -> listener?.onTaskClick(row.task)
+            is HeadingRow -> {
+                if (editMode && x >= info.textX - dp(4f)) {
+                    listener?.onHeadingTitleClick(row.heading)
+                } else {
+                    listener?.onHeadingClick(row.heading)
+                }
+            }
+            is TaskRow -> {
+                if (editMode) {
+                    if (x <= info.indentLeft + dp(36f)) listener?.onTaskClick(row.task)
+                    else listener?.onItemTextClick(row.task)
+                } else {
+                    listener?.onTaskClick(row.task)
+                }
+            }
+            is BulletRow -> if (editMode) listener?.onItemTextClick(row.bullet)
             else -> Unit
         }
     }
 
     private fun handleLongPress(x: Float, y: Float) {
         val info = findRowAt(y) ?: return
+        if (editMode && isHandleTouch(info, x)) {
+            listener?.onHandleLongPress(info.row, x, y)
+            return
+        }
         when (info.row) {
             is HeadingRow, is TaskRow, is BulletRow -> listener?.onRowLongPress(info.row, x, y)
             else -> Unit
         }
     }
+
+    private fun isHandleTouch(info: RowLayout, x: Float): Boolean =
+        editMode && rowHasHandle(info.row) && x >= width - dp(48f)
+
+    private fun rowHasHandle(row: DocumentRow): Boolean =
+        row is HeadingRow || row is TaskRow || row is BulletRow
+
+    private fun canStartSwipe(row: DocumentRow): Boolean =
+        row is HeadingRow || row is TaskRow || row is BulletRow
+
+    private fun requestParentDisallow(disallow: Boolean) {
+        (parent as? ViewGroup)?.requestDisallowInterceptTouchEvent(disallow)
+    }
+
+    private fun cancelGestureDetector(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(
+            event.downTime,
+            event.eventTime,
+            MotionEvent.ACTION_CANCEL,
+            event.x,
+            event.y,
+            0,
+        )
+        gestureDetector.onTouchEvent(cancel)
+        cancel.recycle()
+    }
+
+    private fun resetDownState() {
+        handleCandidate = null
+        downRow = null
+        longPressFired = false
+    }
+
+    private fun resetSwipe() {
+        swiping = false
+        swipeInfo = null
+        swipeTranslationX = 0f
+        invalidate()
+    }
+
+    private fun resetTransientGestures() {
+        removeCallbacks(dragAutoScroll)
+        val hadCollapse = dragCollapseLevel != null
+        dragCollapseLevel = null
+        if (hadCollapse) {
+            rows = document?.let { DocumentRows.build(it) } ?: emptyList()
+            invalidateLayouts()
+        }
+        dragging = false
+        dragInfo = null
+        dragTarget = null
+        dragRows = emptyList()
+        dragRowIds = emptySet()
+        dragBlockId = -1
+        swiping = false
+        swipeInfo = null
+        swipeTranslationX = 0f
+        handleCandidate = null
+        downRow = null
+        longPressFired = false
+        requestParentDisallow(false)
+    }
+
+    private fun startDrag(info: RowLayout, event: MotionEvent) {
+        val doc = document ?: return
+        dragging = true
+        handleCandidate = null
+        dragDownX = event.x
+        dragOffsetX = 0f
+        dragOffsetY = 0f
+        var workingInfo = info
+        var workingDownY = event.y
+        if (info.row is HeadingRow) {
+            val heading = info.row.heading
+            val oldTop = info.top.toFloat()
+            val grabOffsetY = event.y - oldTop
+            dragCollapseLevel = heading.level
+            rows = DocumentRows.build(doc, dragCollapseLevel)
+            invalidateLayouts()
+            val w = if (width > 0) width else layoutWidth
+            if (w > 0) buildLayouts(w)
+            val newInfo = rowLayouts.firstOrNull {
+                (it.row as? HeadingRow)?.heading?.id == heading.id
+            } ?: info
+            val delta = newInfo.top - info.top
+            if (delta != 0) {
+                findScrollView()?.scrollBy(0, delta)
+                workingDownY = event.y + delta
+            }
+            workingInfo = newInfo
+        }
+        dragInfo = workingInfo
+        dragBlockId = workingInfo.row.blockId
+        val block = doc.block(dragBlockId)
+        dragStartLine = block?.startLine ?: 0
+        dragEndLine = if (workingInfo.row is HeadingRow) {
+            headingSectionEndLine(doc, workingInfo.row.heading)
+        } else {
+            block?.endLine ?: dragStartLine
+        }
+        dragSectionIndex = sectionIndexForLine(dragStartLine)
+        dragDownY = workingDownY
+        dragTouchY = workingDownY
+        dragRows = buildGestureRows()
+        dragRowIds = rowLayouts.filter { rowInfo ->
+            val rowBlock = doc.block(rowInfo.row.blockId)
+            val rowLine = rowBlock?.startLine ?: -1
+            rowLine in dragStartLine..dragEndLine || rowInfo.row.blockId == dragBlockId
+        }.map { it.row.blockId }.toSet()
+        updateDragTarget()
+        postOnAnimation(dragAutoScroll)
+        invalidate()
+    }
+
+    private fun findScrollView(): ScrollView? {
+        var node: android.view.ViewParent? = parent
+        while (node != null) {
+            if (node is ScrollView) return node
+            node = node.parent
+        }
+        return null
+    }
+
+    private fun headingSectionEndLine(doc: ParsedDocument, heading: Heading): Int {
+        val next = doc.allBlocks().filterIsInstance<Heading>()
+            .filter { it.startLine > heading.startLine && it.level <= heading.level }
+            .minByOrNull { it.startLine }
+        return if (next != null) {
+            (next.startLine - 1).coerceAtLeast(heading.startLine)
+        } else {
+            doc.source.lines.lastIndex.coerceAtLeast(heading.startLine)
+        }
+    }
+
+    private fun updateDragMove(event: MotionEvent) {
+        dragTouchY = event.y
+        dragOffsetY = event.y - dragDownY
+        dragOffsetX = (event.x - dragDownX).coerceIn(-dp(48f), dp(48f))
+        updateDragTarget()
+        invalidate()
+    }
+
+    private fun updateDragTarget() {
+        val info = dragInfo ?: return
+        val centerY = (info.top + info.bottom) / 2f + dragOffsetY
+        dragTarget = EditGestureLogic.resolveDropTarget(
+            rows = dragRows,
+            draggedBlockId = dragBlockId,
+            draggedStartLine = dragStartLine,
+            draggedEndLine = dragEndLine,
+            draggedSectionIndex = dragSectionIndex,
+            dragCenterY = centerY,
+            horizontalDragPx = dragOffsetX,
+            indentStepPx = dpInt(INDENT_STEP_DP).toFloat(),
+        )
+    }
+
+    private fun finishDrag() {
+        val blockId = dragBlockId
+        val target = dragTarget
+        endDragState()
+        if (target != null && blockId >= 0) {
+            listener?.onReorderDrop(blockId, target.position)
+        }
+    }
+
+    private fun cancelDrag() {
+        endDragState()
+    }
+
+    private fun endDragState() {
+        removeCallbacks(dragAutoScroll)
+        val hadCollapse = dragCollapseLevel != null
+        dragCollapseLevel = null
+        dragging = false
+        dragInfo = null
+        dragTarget = null
+        dragRows = emptyList()
+        dragRowIds = emptySet()
+        dragBlockId = -1
+        if (hadCollapse) {
+            rows = document?.let { DocumentRows.build(it) } ?: emptyList()
+            invalidateLayouts()
+            val w = if (width > 0) width else layoutWidth
+            if (w > 0) buildLayouts(w)
+            requestLayout()
+        }
+        requestParentDisallow(false)
+        resetDownState()
+        invalidate()
+    }
+
+    private fun buildGestureRows(): List<GestureRow> {
+        val doc = document ?: return emptyList()
+        return rowLayouts.map { info ->
+            val kind = when (info.row) {
+                is HeadingRow -> GestureRowKind.HEADING
+                is TaskRow -> GestureRowKind.TASK
+                is BulletRow -> GestureRowKind.BULLET
+                else -> GestureRowKind.OTHER
+            }
+            val block = doc.block(info.row.blockId)
+            val startLine = block?.startLine ?: 0
+            val endLine = if (info.row is HeadingRow) {
+                headingSectionEndLine(doc, info.row.heading)
+            } else {
+                block?.endLine ?: startLine
+            }
+            GestureRow(
+                blockId = info.row.blockId,
+                kind = kind,
+                startLine = startLine,
+                endLine = endLine,
+                sectionIndex = sectionIndexForLine(startLine),
+                depth = info.row.depth,
+                indentLeft = info.indentLeft.toFloat(),
+                top = info.top.toFloat(),
+                bottom = info.bottom.toFloat(),
+                headingLevel = (info.row as? HeadingRow)?.heading?.level ?: 0,
+            )
+        }
+    }
+
+    private fun sectionIndexForLine(line: Int): Int {
+        val sections = document?.sections ?: return 0
+        for (i in sections.indices) {
+            val section = sections[i]
+            if (section.endLine >= section.startLine && line >= section.startLine && line <= section.endLine) {
+                return i
+            }
+        }
+        return 0
+    }
+
+    private fun contentRightPadding(): Int =
+        dpInt(PAGE_PADDING_DP) + if (editMode) dpInt(EDIT_HANDLE_RESERVE_DP) else 0
 
     private fun findRowAt(y: Float): RowLayout? {
         var low = 0
@@ -566,5 +1184,6 @@ class DocumentView(context: Context) : View(context) {
         private const val PAGE_PADDING_DP = 16
         private const val INDENT_STEP_DP = 18
         private const val BODY_TEXT_SP = 16f
+        private const val EDIT_HANDLE_RESERVE_DP = 32
     }
 }

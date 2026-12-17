@@ -368,11 +368,15 @@ class EditEngineTest {
     }
 
     @Test
-    fun deleteHeadingRemovesItsSection() {
-        // Sections run to the next heading of any level.
+    fun deleteHeadingRemovesItsCascadingSection() {
+        // Higher-level heading deletion cascades through nested subheadings until the next
+        // heading of the same or higher level.
         val doc = parse("preamble\n# A\n- [ ] a\n## B\n- [ ] b\n# C\n- [ ] c\n")
         val r = EditEngine.deleteBlock(doc, doc.heading("A").id).ok()
-        assertEquals("preamble\n## B\n- [ ] b\n# C\n- [ ] c\n", r.after.render())
+        assertEquals("preamble\n# C\n- [ ] c\n", r.after.render())
+        // Deleting the nested subheading only removes that subsection.
+        val rSub = EditEngine.deleteBlock(doc, doc.heading("B").id).ok()
+        assertEquals("preamble\n# A\n- [ ] a\n# C\n- [ ] c\n", rSub.after.render())
 
         val doc2 = parse("# A\n- [ ] a\n# B\n- [ ] b")
         val r2 = EditEngine.deleteBlock(doc2, doc2.heading("B").id).ok()
@@ -717,5 +721,88 @@ class EditEngineTest {
         assertEquals(EditFailure.INVALID_TEXT, EditEngine.editHeading(doc, h.id, title = "a\rb").err().reason)
         assertEquals(EditFailure.WRONG_BLOCK_TYPE, EditEngine.editHeading(doc, doc.task("a").id, title = "x").err().reason)
         assertEquals(EditFailure.BLOCK_NOT_FOUND, EditEngine.editHeading(doc, 999, title = "x").err().reason)
+    }
+
+    // ----- moveSectionUp / moveSectionDown ----------------------------------------------
+
+    private fun ParsedDocument.sectionTasks(): List<String> =
+        allBlocks().filterIsInstance<Task>().map { it.text }
+
+    @Test
+    fun moveSectionSwapsWholeSiblingSectionsPreservingContent() {
+        val text = "# A\n- [ ] a1\n\n# B\n- [ ] b1\n\n# C\n- [ ] c1\n"
+        val doc = parse(text)
+        val b = doc.heading("B")
+
+        val up = EditEngine.moveSectionUp(doc, b.id).ok()
+        assertEquals("# B\n- [ ] b1\n\n# A\n- [ ] a1\n\n# C\n- [ ] c1\n", up.after.render())
+        assertEquals(listOf("B", "A", "C"), up.document.allBlocks().filterIsInstance<Heading>().map { it.title })
+        assertEquals(listOf("b1", "a1", "c1"), up.document.sectionTasks())
+
+        val down = EditEngine.moveSectionDown(up.document, up.document.heading("B").id).ok()
+        assertEquals(text, down.after.render())
+
+        val downB = EditEngine.moveSectionDown(doc, b.id).ok()
+        assertEquals("# A\n- [ ] a1\n\n# C\n- [ ] c1\n\n# B\n- [ ] b1\n", downB.after.render())
+        assertEquals(listOf("a1", "c1", "b1"), downB.document.sectionTasks())
+    }
+
+    @Test
+    fun moveSectionRulesAndNoFinalNewline() {
+        val doc = parse("preamble\n\n# A\n- [ ] a\n\n# B\n- [ ] b")
+        val a = doc.heading("A")
+        val b = doc.heading("B")
+        assertEquals(EditFailure.NO_SIBLING, EditEngine.moveSectionUp(doc, a.id).err().reason)
+        assertEquals(EditFailure.NO_SIBLING, EditEngine.moveSectionDown(doc, b.id).err().reason)
+        assertEquals(EditFailure.INVALID_SECTION, EditEngine.moveSectionUp(doc, 999).err().reason)
+        val swapped = EditEngine.moveSectionDown(doc, a.id).ok()
+        assertEquals("preamble\n\n# B\n- [ ] b\n\n# A\n- [ ] a", swapped.after.render())
+        val back = EditEngine.moveSectionUp(swapped.document, swapped.document.heading("A").id).ok()
+        assertEquals(doc.source.render(), back.after.render())
+
+        val nested = parse("# A\n## A1\n## A2\n")
+        val a1 = nested.heading("A1")
+        val a2 = nested.heading("A2")
+        assertEquals(EditFailure.NO_SIBLING, EditEngine.moveSectionUp(nested, a1.id).err().reason)
+        assertEquals(EditFailure.NO_SIBLING, EditEngine.moveSectionDown(nested, a2.id).err().reason)
+        val swapSub = EditEngine.moveSectionDown(nested, a1.id).ok()
+        assertEquals("# A\n## A2\n## A1\n", swapSub.after.render())
+        assertEquals(a2.title, swapSub.document.allBlocks().filterIsInstance<Heading>()[1].title)
+    }
+
+    @Test
+    fun pendingMoveSectionReappliesAfterUnrelatedChange() {
+        val batch = parse("# A\n- [ ] a\n# B\n- [ ] b\n")
+        val pending = EditEngine.pendingMoveSectionDown(batch, batch.heading("A").id)
+        val fresh = parse("# New\n# A\n- [ ] a\n# B\n- [ ] b\n")
+        val result = pending.applyToFresh(fresh.source).ok()
+        assertEquals("# New\n# B\n- [ ] b\n# A\n- [ ] a\n", result.after.render())
+    }
+
+    @Test
+    fun moveSectionCarriesNestedSubheadingsAndContent() {
+        val text = "# A\n- [ ] a\n## A1\n- [ ] a1\n\n# B\n- [ ] b\n\n# C\n- [ ] c\n"
+        val doc = parse(text)
+        val moved = EditEngine.moveSectionDown(doc, doc.heading("A").id).ok()
+        assertEquals("# B\n- [ ] b\n\n# A\n- [ ] a\n## A1\n- [ ] a1\n\n# C\n- [ ] c\n", moved.after.render())
+        val back = EditEngine.moveSectionUp(moved.document, moved.document.heading("A").id).ok()
+        assertEquals(text, back.after.render())
+        // Cross-parent same-level heading reorder is allowed and adopts the target parent.
+        val cross = parse("# A\n## A1\n# B\n## B1\n")
+        val crossMoved = EditEngine.reorderSection(cross, cross.heading("A1").id, cross.heading("B1").id, after = true).ok()
+        assertEquals("# A\n# B\n## B1\n## A1\n", crossMoved.after.render())
+        // Dropping an H2 onto a higher-level H1 parent puts it at the end of that section.
+        val under = parse("# A\n## A1\n- [ ] a1\n# B\n- [ ] b1\n")
+        val underMoved = EditEngine.moveSectionUnder(under, under.heading("A1").id, under.heading("B").id).ok()
+        assertEquals("# A\n# B\n- [ ] b1\n## A1\n- [ ] a1\n", underMoved.after.render())
+        // Dropping onto own subtree or a deeper-level heading is refused.
+        val nested = parse("# A\n## A1\n### A1a\n")
+        assertEquals(
+            EditFailure.INVALID_DROP_TARGET,
+            EditEngine.moveSectionUnder(nested, nested.heading("A").id, nested.heading("A1a").id).err().reason,
+        )
+        // Non-adjacent sibling reorder preserves gaps and nested content.
+        val reordered = EditEngine.reorderSection(doc, doc.heading("A").id, doc.heading("C").id, after = true).ok()
+        assertEquals("# B\n- [ ] b\n\n# C\n- [ ] c\n\n# A\n- [ ] a\n## A1\n- [ ] a1\n", reordered.after.render())
     }
 }

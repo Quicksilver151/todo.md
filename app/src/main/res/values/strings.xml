@@ -32,4 +32,53 @@
     <string name="forgotten_format">Forgot %1$s</string>
     <string name="current_cant_forget">The current file cannot be forgotten.</string>
     <string name="settings_not_ready">Settings are not available yet.</string>
+
+    <!-- Edit mode, FABs, menus and dialogs -->
+    <string name="cd_add_task">Add task</string>
+    <string name="cd_add_heading">Add heading</string>
+    <string name="deleted_undo">Deleted · Undo</string>
+    <string name="moved_undo">Moved · Undo</string>
+    <string name="restored">Restored</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="apply">Apply</string>
+    <string name="edit_text_title">Edit text</string>
+    <string name="edit_text_hint">Markdown text</string>
+    <string name="add_task_title">Add task</string>
+    <string name="add_task_hint">Task text</string>
+    <string name="add_heading_title">Add heading</string>
+    <string name="add_heading_hint">Heading title</string>
+    <string name="rename_heading_title">Rename heading</string>
+    <string name="change_level_title">Change heading level</string>
+    <string name="menu_set_state">Set state…</string>
+    <string name="menu_edit_text">Edit text</string>
+    <string name="menu_add_task_below">Add task below</string>
+    <string name="menu_add_heading_below">Add heading below</string>
+    <string name="menu_move_up">Move up</string>
+    <string name="menu_move_down">Move down</string>
+    <string name="menu_indent">Indent</string>
+    <string name="menu_outdent">Outdent</string>
+    <string name="menu_delete">Delete</string>
+    <string name="menu_rename_heading">Rename heading</string>
+    <string name="menu_change_level">Change level</string>
+    <string name="menu_add_task_below_heading">Add task below heading</string>
+    <string name="menu_add_heading_after">Add heading after</string>
+    <string name="menu_move_section_up">Move section up</string>
+    <string name="menu_move_section_down">Move section down</string>
+    <string name="menu_expand">Expand</string>
+    <string name="menu_collapse">Collapse</string>
+    <string name="menu_delete_section">Delete section</string>
+    <string name="delete_title">Delete?</string>
+    <string name="delete_block_message">Delete this block?</string>
+    <string name="delete_confirm_message">This block includes %1$s. Delete anyway?</string>
+    <string name="delete_section_confirm_message">This section includes %1$s. Delete the whole section?</string>
+    <string name="delete_section_block_message">Delete this section?</string>
+    <plurals name="task_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <string name="heading_label">Heading %1$d</string>
+    <string name="heading_option_format">H%1$d Heading</string>
+    <string name="menu_item_title_untitled">Untitled</string>
+    <string name="undo_failed">Could not restore — no document is open.</string>
 </resources>

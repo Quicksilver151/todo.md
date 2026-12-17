@@ -57,14 +57,27 @@ data class CodeRow(
  * continuation lines and then its children; code fences show only their content lines.
  */
 object DocumentRows {
-    fun build(document: ParsedDocument): List<DocumentRow> {
-        val visibleIds = HashSet<Int>()
-        for (block in document.visibleBlocks()) visibleIds.add(block.id)
-
+    /**
+     * Flatten visible blocks. [forceCollapsedHeadingLevel] temporarily treats every heading
+     * of that level as collapsed (used while dragging a heading section so same-level
+     * headings compactly reorder as cascading sections).
+     */
+    fun build(document: ParsedDocument, forceCollapsedHeadingLevel: Int? = null): List<DocumentRow> {
         val rows = ArrayList<DocumentRow>()
+        var hiddenBelowLevel: Int? = null
         for (block in document.blocks) {
-            if (block.id !in visibleIds) continue
-            appendBlock(document, block, visibleIds, rows)
+            val hidden = hiddenBelowLevel
+            if (hidden != null) {
+                if (block is Heading && block.level <= hidden) {
+                    hiddenBelowLevel = null
+                } else {
+                    continue
+                }
+            }
+            appendBlock(document, block, rows)
+            if (block is Heading && (block.collapsed || block.level == forceCollapsedHeadingLevel)) {
+                hiddenBelowLevel = block.level
+            }
         }
         return rows
     }
@@ -72,13 +85,12 @@ object DocumentRows {
     private fun appendBlock(
         document: ParsedDocument,
         block: dev.todomd.core.Block,
-        visibleIds: Set<Int>,
         rows: MutableList<DocumentRow>,
     ) {
         when (block) {
             is Heading -> rows.add(HeadingRow(block))
-            is Task -> appendItem(block, visibleIds, rows)
-            is Bullet -> appendItem(block, visibleIds, rows)
+            is Task -> appendItem(block, rows)
+            is Bullet -> appendItem(block, rows)
             is Prose -> if (block.lines.isNotEmpty()) rows.add(ProseRow(block))
             is CodeFence -> {
                 val lines = codeLines(document, block)
@@ -88,7 +100,7 @@ object DocumentRows {
         }
     }
 
-    private fun appendItem(item: ListItem, visibleIds: Set<Int>, rows: MutableList<DocumentRow>) {
+    private fun appendItem(item: ListItem, rows: MutableList<DocumentRow>) {
         when (item) {
             is Task -> rows.add(TaskRow(item))
             is Bullet -> rows.add(BulletRow(item))
@@ -105,7 +117,7 @@ object DocumentRows {
             )
         }
         for (child in item.children) {
-            if (child.id in visibleIds) appendItem(child, visibleIds, rows)
+            appendItem(child, rows)
         }
     }
 

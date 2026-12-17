@@ -167,4 +167,25 @@ class DocumentRowsTest {
         assertEquals(1, continuation.depth) // owner depth 0 + 1
         assertTrue(visualDepth(12) == 10)
     }
+
+    @Test
+    fun forcedCollapsedHeadingLevelHidesNestedContentButKeepsSameLevelHeadings() {
+        val doc = MarkdownParser.parse(
+            "# A\n- [ ] a\n## A1\n- [ ] a1\n## A2\n- [ ] a2\n# B\n- [ ] b\n## B1\n- [ ] b1\n",
+        )
+        // Force-collapse all H2 headings: H1s and H2s stay visible; their content and nested
+        // H3+ headings are hidden until the next heading of the same/higher level.
+        val rows = DocumentRows.build(doc, forceCollapsedHeadingLevel = 2)
+        assertEquals(
+            listOf("A", "A1", "A2", "B", "B1"),
+            rows.filterIsInstance<HeadingRow>().map { it.heading.title },
+        )
+        // Content directly under an H1 before its first H2 stays visible; content under every
+        // forced-collapsed H2 is hidden until the next same/higher-level heading.
+        assertEquals(listOf("a", "b"), rows.filterIsInstance<TaskRow>().map { it.task.text })
+        // Force-collapse H1s: only H1 headings remain visible.
+        val h1Rows = DocumentRows.build(doc, forceCollapsedHeadingLevel = 1)
+        assertEquals(listOf("A", "B"), h1Rows.filterIsInstance<HeadingRow>().map { it.heading.title })
+        assertTrue(h1Rows.none { it is TaskRow || it is HeadingRow && it.heading.level > 1 })
+    }
 }

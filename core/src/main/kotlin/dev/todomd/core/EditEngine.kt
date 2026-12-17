@@ -280,10 +280,8 @@ object EditEngine {
                 end = block.endLine
             }
             is Heading -> {
-                val section = doc.sections.firstOrNull { it.headingId == block.id }
-                    ?: return failure(EditFailure.INVALID_SECTION, "No section for heading $blockId")
                 start = block.startLine
-                end = section.endLine
+                end = headingSectionEndLine(doc, block, doc.source.lines)
             }
             is Prose, is CodeFence, is Comment ->
                 return failure(EditFailure.PROTECTED_BLOCK, "This block cannot be deleted")
@@ -335,6 +333,171 @@ object EditEngine {
         newLines.addAll(lines.subList(aStart, aEnd + 1)) // item subtree
         newLines.addAll(lines.subList(cEnd + 1, lines.size))
         return successFromLines(doc.source, newLines, touchedLines = (aStart..cEnd).toList())
+    }
+
+    /**
+     * Move a heading's whole cascading section before its previous sibling heading section.
+     * Only sibling headings of the same level may swap; nested subheadings/content move with
+     * their parent and every content line plus blank-line separator is preserved.
+     */
+    fun moveSectionUp(doc: ParsedDocument, headingId: Int): EditResult {
+        val heading = doc.block(headingId) as? Heading
+            ?: return failure(EditFailure.INVALID_SECTION, "No section for heading $headingId")
+        val siblings = siblingHeadings(doc, heading)
+        val idx = siblings.indexOfFirst { it.id == headingId }
+        if (idx <= 0) return failure(EditFailure.NO_SIBLING, "No previous sibling heading section")
+        return reorderSection(doc, headingId, siblings[idx - 1].id, after = false)
+    }
+
+    /** Move a heading's whole cascading section after its next sibling heading section. */
+    fun moveSectionDown(doc: ParsedDocument, headingId: Int): EditResult {
+        val heading = doc.block(headingId) as? Heading
+            ?: return failure(EditFailure.INVALID_SECTION, "No section for heading $headingId")
+        val siblings = siblingHeadings(doc, heading)
+        val idx = siblings.indexOfFirst { it.id == headingId }
+        if (idx < 0 || idx + 1 >= siblings.size) {
+            return failure(EditFailure.NO_SIBLING, "No next sibling heading section")
+        }
+        return reorderSection(doc, headingId, siblings[idx + 1].id, after = true)
+    }
+
+    /**
+     * Move a heading's cascading section (heading + nested subheadings/content until the next
+     * heading of same or higher level) before/after any same-level heading (including under a
+     * different higher-level parent).
+     */
+    fun reorderSection(
+        doc: ParsedDocument,
+        headingId: Int,
+        targetHeadingId: Int,
+        after: Boolean,
+    ): EditResult = moveHeadingSection(
+        doc,
+        headingId,
+        targetHeadingId,
+        if (after) DropPosition.After(targetHeadingId) else DropPosition.Before(targetHeadingId),
+    )
+
+    /** Move a heading's cascading section under [parentHeadingId] (level lower number). */
+    fun moveSectionUnder(doc: ParsedDocument, headingId: Int, parentHeadingId: Int): EditResult =
+        moveHeadingSection(doc, headingId, parentHeadingId, DropPosition.ChildOf(parentHeadingId))
+
+    private fun moveHeadingSection(
+        doc: ParsedDocument,
+        headingId: Int,
+        targetHeadingId: Int,
+        position: DropPosition,
+    ): EditResult {
+        val heading = doc.block(headingId) as? Heading
+            ?: return failure(EditFailure.INVALID_SECTION, "No section for heading $headingId")
+        val target = doc.block(targetHeadingId) as? Heading
+            ?: return failure(EditFailure.INVALID_DROP_TARGET, "Drop target must be a heading")
+        if (heading.id == target.id) return failure(EditFailure.NO_CHANGE, "Already in position")
+        val lines = doc.source.lines
+        val draggedEndLine = headingSectionEndLine(doc, heading, lines)
+        if (target.startLine in heading.startLine..draggedEndLine) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop a heading into its own subtree")
+        }
+        when (position) {
+            is DropPosition.Before, is DropPosition.After -> {
+                if (heading.level != target.level) {
+                    return failure(EditFailure.CROSS_SECTION, "Only headings of the same level can be reordered")
+                }
+            }
+            is DropPosition.ChildOf -> {
+                if (target.level >= heading.level) {
+                    return failure(EditFailure.CROSS_SECTION, "Parent heading must be a higher level")
+                }
+            }
+        }
+        val draggedContentEnd = lastNonBlankLine(lines, heading.startLine, draggedEndLine)
+            .let { if (it < heading.startLine) heading.startLine else it }
+        var removeEnd = draggedContentEnd
+        while (removeEnd + 1 <= draggedEndLine && removeEnd + 1 < lines.size && isBlankText(lines[removeEnd + 1].text)) {
+            removeEnd++
+        }
+        val removedCount = removeEnd - heading.startLine + 1
+        val moved = lines.subList(heading.startLine, draggedContentEnd + 1).toList()
+        val remaining = ArrayList<RawLine>(lines.size - removedCount)
+        remaining.addAll(lines.subList(0, heading.startLine))
+        remaining.addAll(lines.subList(removeEnd + 1, lines.size))
+        val useBlankSeparators = lines.any { isBlankText(it.text) }
+        val draggedAtEof = lines.subList(removeEnd + 1, lines.size).all { isBlankText(it.text) }
+        if (draggedAtEof) {
+            while (remaining.isNotEmpty() && isBlankText(remaining.last().text)) {
+                remaining.removeAt(remaining.size - 1)
+            }
+        }
+        fun adjust(line: Int): Int = if (line > removeEnd) line - removedCount else line
+        val insertionIndex: Int = when (position) {
+            is DropPosition.Before -> adjust(target.startLine)
+            is DropPosition.After -> {
+                val tEnd = headingSectionEndLine(doc, target, lines)
+                val tContentEnd = lastNonBlankLine(lines, target.startLine, tEnd)
+                    .let { if (it < target.startLine) target.startLine else it }
+                adjust(tContentEnd) + 1
+            }
+            is DropPosition.ChildOf -> {
+                val tEnd = headingSectionEndLine(doc, target, lines)
+                val tContentEnd = lastNonBlankLine(lines, target.startLine, tEnd)
+                    .let { if (it < target.startLine) target.startLine else it }
+                adjust(tContentEnd) + 1
+            }
+        }.coerceIn(0, remaining.size)
+        val dominant = doc.source.dominantEol
+        val inserted = ArrayList<RawLine>(moved.size + 2)
+        val beforeLine = remaining.getOrNull(insertionIndex - 1)
+        if (useBlankSeparators && beforeLine != null && !isBlankText(beforeLine.text)) {
+            inserted.add(RawLine("", dominant))
+        }
+        inserted.addAll(moved)
+        val afterLine = remaining.getOrNull(insertionIndex)
+        if (useBlankSeparators && afterLine != null && !isBlankText(afterLine.text)) {
+            inserted.add(RawLine("", dominant))
+        }
+        val newLines = ArrayList<RawLine>(remaining.size + inserted.size)
+        newLines.addAll(remaining.subList(0, insertionIndex))
+        newLines.addAll(inserted)
+        newLines.addAll(remaining.subList(insertionIndex, remaining.size))
+        normalizeMovedEol(newLines, dominant, lines.lastOrNull()?.eol ?: "")
+        val touchedStart = minOf(heading.startLine, target.startLine)
+        val touchedEnd = maxOf(draggedEndLine, headingSectionEndLine(doc, target, lines))
+        return successFromLines(doc.source, newLines, touchedLines = (touchedStart..touchedEnd).toList())
+    }
+
+    /** End line of a heading's cascading section (next heading of same or higher level - 1). */
+    private fun headingSectionEndLine(doc: ParsedDocument, heading: Heading, lines: List<RawLine>): Int {
+        val next = doc.allBlocks().filterIsInstance<Heading>()
+            .filter { it.startLine > heading.startLine && it.level <= heading.level }
+            .minByOrNull { it.startLine }
+        return if (next != null) (next.startLine - 1).coerceAtLeast(heading.startLine) else lines.lastIndex
+    }
+
+    /** Same-level sibling headings under the same parent heading (line-order). */
+    private fun siblingHeadings(doc: ParsedDocument, heading: Heading): List<Heading> {
+        val headings = doc.allBlocks().filterIsInstance<Heading>().sortedBy { it.startLine }
+        var parentStart = -1
+        var parentEnd = doc.source.lines.size
+        for (h in headings) {
+            if (h.startLine < heading.startLine && h.level < heading.level) parentStart = h.startLine
+            if (h.startLine > heading.startLine && h.level < heading.level) {
+                parentEnd = h.startLine
+                break
+            }
+        }
+        return headings.filter {
+            it.level == heading.level && it.startLine > parentStart && it.startLine < parentEnd
+        }
+    }
+
+    private fun normalizeMovedEol(lines: MutableList<RawLine>, dominantEol: String, finalEol: String) {
+        if (lines.isEmpty()) return
+        for (i in 0 until lines.lastIndex) {
+            val line = lines[i]
+            if (line.eol.isEmpty()) lines[i] = line.copy(eol = dominantEol)
+        }
+        val last = lines.last()
+        if (last.eol != finalEol) lines[lines.lastIndex] = last.copy(eol = if (finalEol.isEmpty()) "" else finalEol)
     }
 
     /**
@@ -504,6 +667,55 @@ object EditEngine {
         PendingEdit(doc, "Move down", listOf(doc.anchorOf(itemId)), listOf(itemId)) { d, ids ->
             val id = ids[0]
             if (id == null) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found") else moveDown(d, id)
+        }
+
+    fun pendingMoveSectionUp(doc: ParsedDocument, headingId: Int): PendingEdit =
+        PendingEdit(doc, "Move section", listOf(doc.anchorOf(headingId)), listOf(headingId)) { d, ids ->
+            val id = ids[0]
+            if (id == null) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found") else moveSectionUp(d, id)
+        }
+
+    fun pendingMoveSectionDown(doc: ParsedDocument, headingId: Int): PendingEdit =
+        PendingEdit(doc, "Move section", listOf(doc.anchorOf(headingId)), listOf(headingId)) { d, ids ->
+            val id = ids[0]
+            if (id == null) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found") else moveSectionDown(d, id)
+        }
+
+    fun pendingReorderSection(
+        doc: ParsedDocument,
+        headingId: Int,
+        targetHeadingId: Int,
+        after: Boolean,
+    ): PendingEdit =
+        PendingEdit(
+            doc,
+            "Reorder section",
+            listOf(doc.anchorOf(headingId), doc.anchorOf(targetHeadingId)),
+            listOf(headingId, targetHeadingId),
+        ) { d, ids ->
+            val id = ids[0]
+            val target = ids[1]
+            if (id == null || target == null) {
+                failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            } else {
+                reorderSection(d, id, target, after)
+            }
+        }
+
+    fun pendingMoveSectionUnder(doc: ParsedDocument, headingId: Int, parentHeadingId: Int): PendingEdit =
+        PendingEdit(
+            doc,
+            "Reorder section",
+            listOf(doc.anchorOf(headingId), doc.anchorOf(parentHeadingId)),
+            listOf(headingId, parentHeadingId),
+        ) { d, ids ->
+            val id = ids[0]
+            val parent = ids[1]
+            if (id == null || parent == null) {
+                failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            } else {
+                moveSectionUnder(d, id, parent)
+            }
         }
 
     fun pendingIndent(doc: ParsedDocument, itemId: Int): PendingEdit =

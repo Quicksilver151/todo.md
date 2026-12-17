@@ -43,6 +43,8 @@ class DocumentStore(context: Context, private val listener: Listener) {
         fun onDocumentUpdate(document: ParsedDocument, reason: DocumentUpdateReason)
         fun onNotice(message: String) {}
         fun onError(message: String) {}
+        /** Called after a successful write with the exact before/after bytes and label. */
+        fun onEditApplied(before: SourceFile, after: SourceFile, description: String) {}
     }
 
     private val appContext = context.applicationContext
@@ -147,6 +149,7 @@ class DocumentStore(context: Context, private val listener: Listener) {
                         errorNotified = false
                         WidgetRefresh.requestRefresh(appContext)
                         postUpdate(result.document, DocumentUpdateReason.EDIT_APPLIED)
+                        postEditApplied(result.before, result.after, pending.description)
                     } catch (e: Exception) {
                         notifyErrorOnce(e)
                     }
@@ -158,6 +161,46 @@ class DocumentStore(context: Context, private val listener: Listener) {
                         postNotice(result.message)
                     }
                 }
+            }
+        }
+        return true
+    }
+
+    /**
+     * Restore exact [previous] bytes if the document still equals [expectedAfter]; otherwise
+     * refuse as a stale snapshot, reload the fresh document and notice the user (PLAN.md §5,
+     * §7.5).
+     */
+    fun restoreSnapshot(previous: SourceFile, expectedAfter: SourceFile): Boolean {
+        val uri = activeUri ?: return false
+        executor.execute {
+            try {
+                val freshBytes = readBytes(uri)
+                val freshSource = SourceFile.fromBytes(freshBytes)
+                if (freshSource.render() != expectedAfter.render()) {
+                    val freshDoc = MarkdownParser.parse(freshSource)
+                    if (activeUri != uri) return@execute
+                    snapshotDoc = freshDoc
+                    lastBytes = freshBytes
+                    cachedMeta = readMetadata(uri)
+                    errorNotified = false
+                    postNotice(PendingEdit.STALE_MESSAGE)
+                    postUpdate(freshDoc, DocumentUpdateReason.CONFLICT_REFRESH)
+                    return@execute
+                }
+                val bytes = previous.toBytes()
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                    ?: throw IOException("Could not open document for writing")
+                val restoredDoc = MarkdownParser.parse(previous)
+                if (activeUri != uri) return@execute
+                snapshotDoc = restoredDoc
+                lastBytes = bytes
+                cachedMeta = readMetadata(uri)
+                errorNotified = false
+                WidgetRefresh.requestRefresh(appContext)
+                postUpdate(restoredDoc, DocumentUpdateReason.EDIT_APPLIED)
+            } catch (e: Exception) {
+                notifyErrorOnce(e)
             }
         }
         return true
@@ -263,6 +306,10 @@ class DocumentStore(context: Context, private val listener: Listener) {
 
     private fun postUpdate(document: ParsedDocument, reason: DocumentUpdateReason) {
         post { listener.onDocumentUpdate(document, reason) }
+    }
+
+    private fun postEditApplied(before: SourceFile, after: SourceFile, description: String) {
+        post { listener.onEditApplied(before, after, description) }
     }
 
     private fun postNotice(message: String) {
