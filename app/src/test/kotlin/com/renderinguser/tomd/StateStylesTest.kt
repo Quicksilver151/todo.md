@@ -185,4 +185,82 @@ class StateStylesTest {
         assertEquals("Down stocks", TaskStateKind.DOWN.displayName)
         assertEquals("Birthday cake", TaskStateKind.WIN.displayName)
     }
+
+    @Test
+    fun statePickerIsPerfectGroupedGridWithoutCheckStates() {
+        val picker = StatePickerStyles.states
+        assertEquals(20, picker.size)
+        assertEquals(0, picker.size % StatePickerStyles.COLUMNS)
+        assertEquals(4, picker.size / StatePickerStyles.COLUMNS)
+        assertFalse(TaskStateKind.UNCHECKED in picker)
+        assertFalse(TaskStateKind.CHECKED in picker)
+        assertEquals(
+            TaskStateKind.entries.toSet() - setOf(TaskStateKind.UNCHECKED, TaskStateKind.CHECKED),
+            picker.toSet(),
+        )
+        val rows = picker.chunked(StatePickerStyles.COLUMNS)
+        assertEquals(4, rows.size)
+        // Row 1 — circular badges only.
+        assertEquals(
+            listOf(
+                TaskStateKind.IN_PROGRESS,
+                TaskStateKind.CANCELLED,
+                TaskStateKind.INFO,
+                TaskStateKind.QUESTION,
+                TaskStateKind.LOCATION,
+            ),
+            rows[0],
+        )
+        // Rows 2–3 right 2×2 block (cols 4–5) — positive/negative pairs:
+        // negatives column 4 (index 3), positives column 5 (index 4, positive on right).
+        assertEquals(TaskStateKind.THUMBS_DOWN, rows[1][3])
+        assertEquals(TaskStateKind.THUMBS_UP, rows[1][4])
+        assertEquals(TaskStateKind.DOWN, rows[2][3])
+        assertEquals(TaskStateKind.UP, rows[2][4])
+        // Remaining 11 cells — miscellaneous (rows 2–3 cols 1–3 plus row 4).
+        val misc = rows[1].dropLast(2) + rows[2].dropLast(2) + rows[3]
+        assertEquals(11, misc.size)
+        // Bookmarks together at bottom right: regular b immediately left of check-bookmark S.
+        assertEquals(TaskStateKind.BOOKMARK, rows[3][3])
+        assertEquals(TaskStateKind.SAVED, rows[3][4])
+        assertEquals(TaskStateKind.IMPORTANT, rows[3][2])
+        // Requested misc placement: f row 2 col 3, I row 3 col 1.
+        assertEquals(TaskStateKind.FLAG, rows[1][2])
+        assertEquals(TaskStateKind.IDEA, rows[2][0])
+        assertEquals(
+            setOf(
+                TaskStateKind.FORWARDED,
+                TaskStateKind.SCHEDULED,
+                TaskStateKind.BOOKMARK,
+                TaskStateKind.FLAG,
+                TaskStateKind.STAR,
+                TaskStateKind.KEY,
+                TaskStateKind.WIN,
+                TaskStateKind.QUOTE,
+                TaskStateKind.SAVED,
+                TaskStateKind.IDEA,
+                TaskStateKind.IMPORTANT,
+            ),
+            misc.toSet(),
+        )
+        // Every picker state has a non-empty symbol label.
+        assertTrue(picker.all { StatePickerStyles.symbolLabel(it).isNotEmpty() })
+    }
+
+    @Test
+    fun statePickerUsesDarkCompactPaletteAndHalfScreenCap() {
+        assertEquals(BaseRole.MANTLE, StatePickerStyles.sheetBackgroundRole())
+        assertEquals(BaseRole.SURFACE0, StatePickerStyles.tileBackgroundRole(selected = false))
+        assertEquals(BaseRole.SURFACE1, StatePickerStyles.tileBackgroundRole(selected = true))
+        assertEquals(BaseRole.SURFACE2, StatePickerStyles.handleRole())
+        assertTrue(StatePickerStyles.MAX_HEIGHT_FRACTION <= 0.5f)
+        assertEquals(0, StatePickerStyles.maxSheetHeightPx(1))
+        assertEquals(500, StatePickerStyles.maxSheetHeightPx(1000))
+        assertEquals(0, StatePickerStyles.maxSheetHeightPx(-10))
+        assertTrue(StatePickerStyles.TILE_SIZE_DP <= 48)
+        assertEquals(12, StatePickerStyles.TILE_RADIUS_DP)
+        assertTrue(StatePickerStyles.CELL_MARGIN_H_DP <= 4)
+        assertTrue(StatePickerStyles.CELL_MARGIN_V_DP <= 4)
+        assertTrue(StatePickerStyles.SYMBOL_TEXT_SP <= 12f)
+    }
 }

@@ -463,31 +463,43 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val appTheme = themeManager.theme()
         val accent = themeManager.mainAccentArgb()
         val subtext = appTheme.baseArgb(BaseRole.SUBTEXT0)
+        val padH = dp(StatePickerStyles.SHEET_PADDING_H_DP)
+        val padTop = dp(StatePickerStyles.SHEET_PADDING_TOP_DP)
+        val padBottomBase = dp(StatePickerStyles.SHEET_PADDING_BOTTOM_DP)
+        val handleHeight = dp(StatePickerStyles.HANDLE_HEIGHT_DP)
+        val handleMarginBottom = dp(StatePickerStyles.HANDLE_MARGIN_BOTTOM_DP)
+        val navInsetEstimate = currentNavigationBarInset()
+        val initialBottomPad = padBottomBase + navInsetEstimate
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
+                val radius = dp(StatePickerStyles.SHEET_RADIUS_DP).toFloat()
                 cornerRadii = floatArrayOf(
-                    dp(24).toFloat(), dp(24).toFloat(),
-                    dp(24).toFloat(), dp(24).toFloat(),
-                    0f, 0f, 0f, 0f,
+                    radius, radius,
+                    radius, radius,
+                    0f, 0f,
+                    0f, 0f,
                 )
-                setColor(appTheme.baseArgb(BaseRole.SURFACE0))
+                setColor(appTheme.baseArgb(StatePickerStyles.sheetBackgroundRole()))
             }
-            setPadding(dp(12), dp(10), dp(12), dp(28))
+            setPadding(padH, padTop, padH, initialBottomPad)
         }
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(2).toFloat()
-                setColor(appTheme.baseArgb(BaseRole.OVERLAY0))
+                cornerRadius = dp(StatePickerStyles.HANDLE_RADIUS_DP).toFloat()
+                setColor(appTheme.baseArgb(StatePickerStyles.handleRole()))
             }
         }
         sheet.addView(
             handle,
-            LinearLayout.LayoutParams(dp(44), dp(4)).apply {
+            LinearLayout.LayoutParams(
+                dp(StatePickerStyles.HANDLE_WIDTH_DP),
+                handleHeight,
+            ).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(14)
+                bottomMargin = handleMarginBottom
             },
         )
         val grid = GridLayout(this).apply {
@@ -496,11 +508,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             useDefaultMargins = false
         }
         var dialogRef: Dialog? = null
-        for (kind in TaskStateKind.entries) {
+        for (kind in StatePickerStyles.states) {
             val style = StateStyles.of(kind)
             val selected = task.stateKind == kind
             val symbol = StatePickerStyles.symbolLabel(kind)
-            val sample = if (symbol.isEmpty()) "[ ]" else "[$symbol]"
+            val sample = "[$symbol]"
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -510,41 +522,38 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             val tile = ImageView(this).apply {
                 setImageResource(style.iconRes)
                 setColorFilter(style.argb(appTheme))
-                setPadding(dp(14), dp(14), dp(14), dp(14))
+                val tilePadding = dp(StatePickerStyles.TILE_PADDING_DP)
+                setPadding(tilePadding, tilePadding, tilePadding, tilePadding)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(14).toFloat()
-                    setColor(appTheme.baseArgb(if (selected) BaseRole.SURFACE2 else BaseRole.SURFACE1))
+                    cornerRadius = dp(StatePickerStyles.TILE_RADIUS_DP).toFloat()
+                    setColor(appTheme.baseArgb(StatePickerStyles.tileBackgroundRole(selected)))
                     if (selected) {
-                        setStroke(dp(2), accent)
-                    } else {
-                        setStroke(dp(1), appTheme.baseArgb(BaseRole.SURFACE2))
+                        setStroke(dp(StatePickerStyles.SELECTED_STROKE_DP), accent)
                     }
                 }
             }
-            cell.addView(tile, LinearLayout.LayoutParams(dp(58), dp(58)))
+            val tileSize = dp(StatePickerStyles.TILE_SIZE_DP)
+            cell.addView(tile, LinearLayout.LayoutParams(tileSize, tileSize))
             val symbolView = TextView(this).apply {
                 text = symbol
-                textSize = 13f
+                textSize = StatePickerStyles.SYMBOL_TEXT_SP
                 gravity = Gravity.CENTER
                 setTypeface(Typeface.DEFAULT_BOLD)
                 setTextColor(if (selected) accent else subtext)
-                minHeight = dp(18)
+                includeFontPadding = false
+                minHeight = dp(StatePickerStyles.SYMBOL_MIN_HEIGHT_DP)
             }
             cell.addView(
                 symbolView,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(5) },
+                ).apply { topMargin = dp(StatePickerStyles.SYMBOL_TOP_MARGIN_DP) },
             )
             cell.setOnClickListener {
-                val newState = when (kind) {
-                    TaskStateKind.CHECKED -> if (task.isChecked) task.state else document.dominantCheckedChar
-                    TaskStateKind.UNCHECKED -> TaskStates.UNCHECKED_CHAR
-                    else -> kind.canonicalChar
-                }
+                val newState = kind.canonicalChar
                 dialogRef?.dismiss()
                 stateDialog = null
                 documentView.showOptimisticState(task.id, newState)
@@ -553,15 +562,31 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                     Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
+            val marginH = dp(StatePickerStyles.CELL_MARGIN_H_DP)
+            val marginV = dp(StatePickerStyles.CELL_MARGIN_V_DP)
             val params = GridLayout.LayoutParams().apply {
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
                 width = 0
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
-                setMargins(dp(4), dp(6), dp(4), dp(6))
+                setMargins(marginH, marginV, marginH, marginV)
             }
             grid.addView(cell, params)
         }
+        // Measure the grid so the sheet can be capped at half the screen height; the grid
+        // scrolls inside that cap when needed.
+        val metrics = resources.displayMetrics
+        val gridWidth = (metrics.widthPixels - padH * 2).coerceAtLeast(1)
+        grid.measure(
+            View.MeasureSpec.makeMeasureSpec(gridWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val desiredGridHeight = grid.measuredHeight
+        val maxSheetHeight = StatePickerStyles.maxSheetHeightPx(metrics.heightPixels)
+        val handleBlock = handleHeight + handleMarginBottom
+        fun cappedGridHeight(bottomPad: Int): Int =
+            minOf(desiredGridHeight, (maxSheetHeight - padTop - bottomPad - handleBlock).coerceAtLeast(0))
+        val initialScrollHeight = cappedGridHeight(initialBottomPad)
         val scroll = ScrollView(this).apply {
             isFillViewport = false
             addView(
@@ -576,7 +601,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             scroll,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                initialScrollHeight,
             ),
         )
         val dialog = Dialog(this, R.style.Theme_TodoMd_BottomSheet)
@@ -604,10 +629,31 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 @Suppress("DEPRECATION")
                 insets.systemWindowInsetBottom
             }
-            view.setPadding(dp(12), dp(10), dp(12), dp(24) + bottomInset)
+            val bottomPad = padBottomBase + bottomInset
+            view.setPadding(padH, padTop, padH, bottomPad)
+            val scrollHeight = cappedGridHeight(bottomPad)
+            val lp = scroll.layoutParams as LinearLayout.LayoutParams
+            if (lp.height != scrollHeight) {
+                lp.height = scrollHeight
+                scroll.layoutParams = lp
+            }
             insets
         }
         sheet.requestApplyInsets()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun currentNavigationBarInset(): Int {
+        val rootInsets = window.decorView.rootWindowInsets
+        if (rootInsets != null) {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                rootInsets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            } else {
+                rootInsets.systemWindowInsetBottom
+            }
+        }
+        val resId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (resId > 0) resources.getDimensionPixelSize(resId) else 0
     }
 
     // ----- SAF picker ---------------------------------------------------------------------
