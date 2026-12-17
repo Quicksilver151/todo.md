@@ -90,8 +90,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   heading) and **+** (add task) buttons.
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
   edge auto-scroll; indentation follows the new siblings.
-- Swipe-left to delete a block or subtree, with a short-lived **Undo** pill that restores the
-  original bytes. Menu deletes ask for confirmation when children are involved.
+- Swipe-left to delete a block or subtree: a red backing with a trash icon is revealed
+  behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
+  original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for
+  confirmation when children are involved.
 - Context menus for tasks and headings: set state, edit text, add task/heading below, change
   heading level, move up/down, indent/outdent, expand/collapse, delete.
 - Tapping the checkbox preserves whether the file used `x` or `X`; checking a fresh task

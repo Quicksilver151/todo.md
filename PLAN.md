@@ -503,10 +503,12 @@ whole section). Invalid drops (into own subtree, outside the list) cancel with a
 
 **Swipe to delete** (edit mode only): dragging a row left past ~35% of the view width (or
 96dp) with a quick release deletes that block. A live translation/alpha fade follows the
-finger and snaps back if released short. Task/bullet delete removes the subtree; a heading
-swipe asks for confirmation when the section contains tasks. After deletion a small
-"Deleted · Undo" pill appears bottom-left for ~5 s (or until the next edit) and restores the
-exact original bytes.
+finger while a **`RED` row backing with a `CRUST` trash/delete icon on the right** is
+revealed behind the moving row (the row content carries an opaque `BASE` backing so only
+the uncovered right strip shows red + trash); releasing short snaps back. Task/bullet
+delete removes the subtree; a heading swipe asks for confirmation when the section contains
+tasks. After deletion a small "Deleted · Undo" pill appears bottom-left for ~5 s (or until
+the next edit) and restores the exact original bytes.
 
 ### 7.4 Menus & dialogs
 
@@ -573,9 +575,11 @@ included); swipe-delete uses the Undo pill instead.
 
 - Optimistic local apply, then write; on failure (precondition mismatch, I/O) reload and show
   a short `Toast`.
-- Undo: swipe/delete and drag-reorder push the pre-edit snapshot to the Undo pill; the pill
-  writes the previous content back (subject to the same file-changed precondition check).
-  At most one-level pill undo; deeper undo is not needed in v1.
+- Undo: swipe/delete, drag-reorder, and menu move operations push the pre-edit snapshot to
+  the Undo pill; the pill label reflects the action — **"Deleted · Undo"** for deletions and
+  **"Moved · Undo"** for reorder/move operations — and writes the previous content back
+  (subject to the same file-changed precondition check). At most one-level pill undo; deeper
+  undo is not needed in v1.
 
 ### 7.6 Settings: themes & main accent
 
@@ -766,7 +770,8 @@ miscellaneous with regular bookmark left of check-bookmark at bottom right; 44dp
 only the single symbol letter below, no descriptions; sheet `MANTLE`/tiles `SURFACE0`,
 selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; tap sets
 state and dismisses, outside/Back cancels without writing); tap heading collapses; view ↔ edit mode toggle; drag-handle reorder
-(including nested subtrees and auto-scroll) and swipe-left delete + Undo pill; H+ / + FABs;
+(including nested subtrees and auto-scroll; "Moved · Undo" pill) and swipe-left delete
+with revealed red backing + trash icon ("Deleted · Undo" pill); H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
 accent, reset to default, verify persistence after restart and that Mocha + lavender is the
 first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; app icon:

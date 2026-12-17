@@ -686,8 +686,11 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       auto-scroll, `requestDisallowInterceptTouchEvent`, write subtree move/reorder on drop.
 - [ ] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
-      subtree delete through edit engine; "Deleted · Undo" pill (bottom-left, ~5 s) restoring
-      exact bytes through precondition check.
+      subtree delete through edit engine; **while swiping reveal a red (`RED`) backing with a
+      `CRUST` trash/delete glyph behind the moving row** (opaque `BASE` row backing so the
+      red+trash show in the uncovered right strip); Undo pill (bottom-left, ~5 s) restoring
+      exact bytes through precondition check with **label by action: "Deleted · Undo" for
+      deletions and "Moved · Undo" for drag-reorder/menu moves**.
 - [ ] **R9.4** Edit text dialog (themed `EditText`, raw inline Markdown, Cancel/Save) opened
       by tapping task text in edit mode (checkbox tap toggles; holding task row opens the
       bottom-sheet state picker); edit-mode context menus opened by holding the `≡` drag
@@ -698,7 +701,8 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       (track last-interacted section; fallback last section/end); **H+** opens level picker
       H1–H6 + title dialog and inserts at end of current section with blank-line separation.
 - [ ] **R9.6** Unit tests for gesture helpers (drop target resolution, reorder mapping,
-      swipe threshold decisions); manual gesture QA checklist; commit (`feat(ui): …`).
+      swipe threshold decisions); manual gesture QA checklist (including red+trash swipe
+      reveal and correct Deleted/Moved Undo labels); commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -807,6 +811,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner feedback during Phase 9 — move/reorder Undo pill wrongly said "Deleted"; make labels action-specific ("Deleted · Undo" for deletions, "Moved · Undo" for reorder/menus) and show a red `RED` backing with a `CRUST` trash/delete icon behind a row while swiping left. Updated R9.3/R9.6, PLAN §7.3/§7.5/§10 and README; re-read Phase 9/12 — no phase/order change. | Owner requested correct move Undo label and swipe red+trash reveal (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested recoloring the `!` Important state to orange — map `IMPORTANT` from `AccentRole.RED` to `AccentRole.PEACH` (`#fab387` in Mocha) and recolor the alternate launcher `important` glyph to match. Queued R8.25–R8.26, updated Phase 8 exit criteria and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §4.4 and §7.7. | Owner requested orange `!` color (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested exact picker tile order `/ - i ? l` / `> < f c p` / `I * k d u` / `w " ! b S` (swapping `i`/`?`, moving `f` to row 2 col 3, `I` to row 3 col 1, `!` to row 4 col 3). Queued R8.23–R8.24, updated gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4. | Owner specified exact grid order (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested moving bookmarks in the picker — check-bookmark (`S` Saved) to bottom-right (row 4 col 5), regular bookmark (`b`) immediately left of it (row 4 col 4); displaced `I` Idea to row 4 col 3 and `!` Important to row 2 col 3, keeping misc region and perfect 5×4 grid. Queued R8.21–R8.22, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner requested bookmark placement at bottom right (2026-12-17). |
