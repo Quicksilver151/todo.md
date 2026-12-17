@@ -95,13 +95,23 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   list and immediately opens the inline editor/keyboard; **H+** appends an empty H1 heading
   (the highest level) at the bottom and immediately opens the inline editor/keyboard; hold
   **H+** to pick a heading level from a bottom sheet and add that level from the start.
-- Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
-  edge auto-scroll; indentation follows the new siblings. Grabbing a heading handle
-  temporarily collapses all headings of that level so cascading heading sections move
-  cleanly; headings can move within or across parent headings (drop before/after a
-  same-level heading, or onto a higher-level heading to become its child subsection), and
-  heading moves/deletes cascade through nested subheadings, with delete confirmation
-  counting nested tasks too.
+- Drag a handle to reorder whole subtrees with a drop-position indicator and edge
+  auto-scroll; indentation follows the new siblings. Tasks/bullets have full placement
+  freedom — drop them before/after any heading, task, bullet, prose, or code row (including
+  between headings under any parent), or nest under another list item. Dragging a row and
+  leaving it back in its original place is a valid no-op drop — the original slot is
+  indicated and releasing there changes nothing. Grabbing a heading
+  handle keeps all items and rows visible in place, collapsing only the dragged heading's
+  own descendant child headings/content so only the grabbed heading floats without
+  reshuffling the list (its child subtree still moves with it) — headings can
+  move before/after any heading across parents or onto any higher-level heading
+  (including ancestor headings, even several levels up like H3 onto H1) to append as its
+  child subsection; heading placement snaps to the nearest valid heading boundary gap
+  (above a heading or at the end of a section's last content row — e.g. the gap above H2a
+  puts H3 right under H1) so dragging slowly up/down moves monotonically without jumping
+  between distant spots, and lines never appear between a heading and its items — and
+  heading moves/deletes cascade through nested
+  subheadings, with delete confirmation counting nested tasks too.
 - Swipe-left to delete a block or subtree: a red backing with a trash icon is revealed
   behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
   original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for

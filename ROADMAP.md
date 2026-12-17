@@ -51,9 +51,15 @@ collapse and cross-parent/under-parent moves, inline editing with IME resize and
 cursor/keyboard dismissal, bottom-appended +/H+ with H+ long-press level picker, heading
 level bottom sheet, menus/delete confirmations with cascading counts, red+trash swipe
 delete and action-specific Undo pills, plus landscape full-width header ribbon; verified by
-224 host tests, debug/release builds and device QA on a test file, plus bounded title ripple
-and bottom-add IME scroll fixes (R9.8; release APK 143,000 bytes). Next implementation
-phase: Phase 10 (settings screen: themes, accent and app icon). Work proceeds top-down
+245 test executions, debug/release builds and device QA on a test file, plus bounded title
+ripple, bottom-add IME scroll fixes (R9.8), cross-heading item moves (R9.9), full item
+placement freedom before/after any heading/item/prose/code row (R9.10), dragging a heading
+with normal item rows kept visible and only its own child section collapsed (R9.11/R9.13),
+leaving any dragged block at its original slot as a no-op drop (R9.12), heading drop lines
+only at valid heading boundaries (R9.14), heading drops onto higher-level ancestor headings
+(R9.15), and stable monotonic heading gap snapping with before-drop above any target
+boundary (R9.17/R9.18; release APK 144,440 bytes). Next implementation phase: Phase 10
+(settings screen: themes, accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -691,11 +697,14 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       target resolution by y + x/indent hint, heading drop before/after sibling level, valid
       drop, section boundary rule, invalid snap-back) + DocumentView integration: row
       translation, 2dp drop indicator, edge auto-scroll, `requestDisallowInterceptTouchEvent`,
-      write subtree move/reorder on drop; **grabbing a heading handle temporarily collapses
-      all headings of that level (nested content hidden) so same-level heading sections move
-      as cascading sections, restoring presentation after drop; headings can move before/
-      after same-level headings under different higher-level parents, or be dropped onto a
-      higher-level heading to become a child subsection**.
+      write subtree move/reorder on drop; **grabbing a heading handle keeps normal document
+      rows/items visible in place (respecting their collapse state), temporarily collapsing
+      only the dragged heading's own cascading descendant section (child headings/content)
+      so only the grabbed heading floats without layout jump; headings can move before/
+      after same-level headings across different parents or onto a higher-level heading to
+      become its child subsection; task/bullet items have full placement freedom before/
+      after any visible heading/task/bullet/prose/code row or child of another list item
+      across all heading sections**; normal rows/collapse state restore after drop.
 - [x] **R9.3** Swipe-left delete: horizontal drag tracking, translation/alpha feedback,
       threshold ~35% width or 96dp, snap-back, confirm dialog for headings containing tasks,
       subtree delete through edit engine; **while swiping reveal a red (`RED`) backing with a
@@ -737,8 +746,9 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       +/H+, H+ long-press level picker adding chosen-level heading at bottom, heading level
       bottom sheet, heading-drag same-level collapse and cascading delete confirm counting
       nested tasks, keyboard resizing, cursor/keyboard removed on keyboard close and on any
-      other interaction without overlap, cross-parent heading moves and drop-under-higher-
-      level parent); commit (`feat(ui): …`).
+      other interaction without overlap, cross-parent heading moves, normal-rows heading
+      drag with dragged-subtree-only collapse, drop-under-higher-level parent, cross-heading
+      item moves); commit (`feat(ui): …`).
 - [x] **R9.7** Fix landscape edge-to-edge header ribbon: remove horizontal root padding so
       the mantle top bar spans the full screen width including landscape side insets; apply
       left/right insets only to top-bar inner padding and content area padding; verify
@@ -754,6 +764,125 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       icons, clipped below status bar. Also fixed bottom-add scroll: absolute scroll target
       + IME-inset re-scroll; on a 40-task file + appended bottom item, screenshot
       `/tmp/qa-bottom-add2.png` shows the new empty row visible above keyboard.
+- [x] **R9.9** Refine drag scope per owner: heading drag shows ONLY headings (all non-heading
+      content collapsed/hidden, all heading rows visible); items (tasks/bullets) may drag
+      across different heading sections. Update DocumentRows headings-only option,
+      DocumentView heading-drag rows, EditGestureLogic heading/item target filtering,
+      EditEngine.reorder cross-section allowance and tests; verify device drag outline and
+      cross-heading item move; commit (`feat(ui): refine heading-only drag and cross-heading items`).
+      **Verified 2026-12-17:** 227 tests 0 failures; release APK 143,020 bytes. Device on
+      test file: task drag from `# H1` section into `## H2` produced
+      `# H1 / ## H2 / - [ ] a1 / - [ ] b1 / - [ ] b2`; grabbing H2 handle mid-drag screenshot
+      `/tmp/qa-headings-only.png` shows ONLY H1/H2 headings with tasks hidden; CANCEL
+      restored without file change. Artifacts copied to `build/device-qa/20261217-phase9/`.
+- [x] **R9.11** While dragging a heading with child headings, collapse/hide all of the
+      dragged heading's descendant headings/content during drag so only the single grabbed
+      heading row floats (child sections still move together on drop); other remaining
+      headings stay visible as drop targets. Add DocumentRows headings-only dragged-subtree
+      filtering/tests, verify build/tests/device if possible; commit
+      (`fix(ui): collapse dragged heading child outline during drag`).
+      **Verified 2026-12-17:** 232 test executions 0 failures; release APK 143,312 bytes.
+      DocumentRowsTest covers nested descendants, H1-with-children and leaf headings. Device
+      on test file (# H1 / ## child1 / ### grandchild / ## child2 / # H2): dragging H1 shows
+      only floating H1 and H2 rows, child headings hidden; cancel restored original rows/file.
+      Artifacts in `build/device-qa/20261217-phase9/qa-drag-heading-child-*.png`.
+- [x] **R9.12** Allow leaving any dragged block (item/bullet/heading) at its original place:
+      returning the floating row over its original slot shows a no-op drop indicator there
+      and releasing performs no edit/write/no Undo; adjacent-boundary drops equivalent to
+      the current position also return NO_CHANGE (preserve blank lines/indent byte-for-byte).
+      Extend EditGestureLogic GestureDrop noChange + original-slot detection, DocumentView
+      skip edit on noChange, core EditEngine no-change guards for items/headings; add tests;
+      verify build/device if possible; commit (`fix(ui): allow dropping dragged block in place`).
+      **Verified 2026-12-17:** 238 test executions 0 failures; release APK 143,788 bytes.
+      Tests cover item/heading original-slot noChange indicator, horizontal ChildOf not
+      overridden, single-row no-op, blank-line/indent-preserving core NO_CHANGE boundaries.
+      Device RFCTA0B77ZW on test file: quick drag of b within own row left file md5
+      unchanged; separate quick drag of b to row a reordered to b,a (gesture works).
+- [x] **R9.13** Fix heading-drag layout jump: keep normal document rows/items visible in
+      place during heading drag (revert R9.9 headings-only compaction), collapsing only the
+      dragged heading's own descendant heading/content rows so only the single grabbed
+      heading floats and other items/headings keep stable positions; whole child subtree
+      still moves on drop. Update DocumentRows (force-collapse dragged heading id instead of
+      headingsOnly), DocumentView heading drag rows, tests, verify build/device drag; commit
+      (`fix(ui): keep items visible while dragging headings`).
+      **Verified 2026-12-17:** 236 test executions 0 failures; release APK 143,428 bytes.
+      DocumentRowsTest asserts only dragged subtree (nested A, whole H1, leaf-with-content
+      B) is hidden while all other items stay visible. Device RFCTA0B77ZW on test file:
+      mid-drag screenshot `build/device-qa/20261217-phase9/qa-heading-keep-rows.png` shows
+      H1/t1/B/b1/H2/t2 visible in place while only A floats and its a1/A1/a1t descendants
+      collapse; ACTION_CANCEL restored rows and exact file md5. Supersedes R9.9/R9.11
+      headings-only display behavior.
+- [x] **R9.14** Fix misleading heading drop indicator: only show the 2dp line at valid
+      heading boundaries — before a heading (line above its row) or after a heading's whole
+      cascading section (line at the bottom of its last visible content row), never between
+      a heading line and its own items/content. After/ChildOf heading drops target section
+      end so indicator matches actual insertion; e.g. dragging `# h2` in `# h1 / - item /
+      # h2` offers only above `# h1` or below `- [ ] item`. Update EditGestureLogic section-end
+      geometry + tests; verify build/device; commit (`fix(ui): only show valid heading drop lines`).
+      **Verified 2026-12-17:** 238 test executions 0 failures; release APK 143,620 bytes.
+      Gesture tests cover the owner example and parent ChildOf section end. Device on test
+      file `# h1 / - [ ] item / # h2`: mid-drag screenshot
+      `build/device-qa/20261217-phase9/qa-heading-valid-line.png` shows line below item (never
+      between h1 and item); cancel restored file md5.
+- [x] **R9.15** Allow heading drops onto higher-level ancestor headings (e.g. low-level H3
+      onto H1 two levels above): heading drag candidates exclude only the dragged heading's
+      own subtree/self, keeping ancestor headings as valid ChildOf/After targets whose
+      section-end indicator appends the moved section at the end of that ancestor's section;
+      verify level-gap and core ancestor moves/no-op with tests, build/device if possible;
+      commit (`feat(ui): allow heading drops under ancestor headings`).
+      **Verified 2026-12-17:** 241 test executions 0 failures; release APK 143,660 bytes.
+      Tests cover H3->H1 and H3->H2a gesture ChildOf targets, core ancestor append at H1
+      section end and immediate-parent no-op. Device RFCTA0B77ZW on test file
+      (`# H1 / - [ ] t1 / ## H2a / ### H3 / - [ ] t3 / ## H2b / - [ ] t4`): dragging H3 onto
+      H1 ancestor shows ellipse/child line at end of H1 section below t4
+      (`build/device-qa/20261217-phase9/qa-heading-ancestor-childof.png`); cancel preserved file.
+- [x] **R9.16** Use task items (`- [ ] ...`), not plain bullets (`- ...`), in QA/manual
+      fixtures and documentation examples representing todo content ("this is a todo app");
+      keep bullet Markdown support covered by parser/editor tests. Update AGENTS.md testing
+      rules, PLAN §10 note, R9.14 examples and roadmap change log; QA fixtures updated.
+      **Verified 2026-12-17:** docs updated and QA file uses `- [ ] t1/t3/t4`; no app code
+      change needed (bullets remain supported Markdown).
+- [x] **R9.17** Allow heading before-drop on any heading including higher-level/ancestor
+      targets: upper half of target heading row -> Before(target) with line above target row;
+      lower half keeps ChildOf for higher-level targets (section end) or After for
+      same/deeper targets. Enables dragging H3 before H2a to place it right under H1 instead
+      of only between H2a and H2b. Update EditGestureLogic heading target halves + tests,
+      core move before higher-level heading test, verify build/device; commit
+      (`fix(ui): allow before-drop above any heading target`).
+      **Verified 2026-12-17:** 243 test executions 0 failures; release APK 143,692 bytes.
+      Tests cover upper-half Before on H2a/H1, lower-half ChildOf, and core H3 before H2a
+      rendering `# H1 / ### H3 / ## H2a / ## H2b / ### H3b`. Device RFCTA0B77ZW on test file
+      (`# H1 / - [ ] t1 / ## H2a / - [ ] a / ### H3 / - [ ] t3 / ## H2b / - [ ] t4`): mid-drag
+      screenshot `build/device-qa/20261217-phase9/qa-heading-before-h2a.png` shows drop line
+      above H2a right under H1 content; cancel preserved file md5.
+- [x] **R9.18** Stabilize heading drag placement: replace nearest-heading-center + half
+      resolution (which jumped between before-line and far section-end/child positions) with
+      nearest valid heading gap snapping — gaps are above each visible heading row and at
+      each heading's section end (bottom of last visible non-dragged content row) plus the
+      dragged heading's original no-op slot; exclude dragged subtree, dedupe coincident gaps
+      deterministically (original no-op > Before next heading > section-end ChildOf/After),
+      sort by Y and pick nearest gap to drag center so moving slowly up/down is monotonic.
+      Update EditGestureLogic + tests (gap snapping, monotonic sequence, coincident dedupe,
+      owner H3/H1/H2a/H2b case); build/tests only (no device access), commit
+      (`fix(ui): stabilize heading drop placement with gap snapping`).
+      **Verified 2026-12-17 (host only):** 245 test executions 0 failures; release APK
+      144,440 bytes. Added 2px-step sweep test over H1/t1/H2a/a/H3/H2b/t4 asserting
+      monotonic gap sequence 0/100/190/340, gap above H2a = Before H2a (H3 right under H1),
+      original-slot gap deduped no-op, end gap deduped ChildOf H1; coincident Before/section
+      boundary tests updated. Device QA not run — no device access per owner.
+- [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
+      (headings, tasks/bullets across sections, prose, code; child only under list items),
+      dropping before/after a heading inserts at that heading boundary (e.g. item between
+      H3 and H4), dropping before/after prose/code inserts around that block. Extend
+      EditGestureLogic item target filtering, core EditEngine.reorder to accept non-list
+      block targets with marker column 0, update tests/device verification; commit
+      (`feat(ui): give items full placement freedom`). **Verified 2026-12-17:** 230 tests
+      0 failures; release APK 143,072 bytes. Core tests cover exact owner example
+      `# h1\n# h2\n## h3\n## h4\n- [ ] item` moving before H4 and after H3 to
+      `# h1\n# h2\n## h3\n- [ ] item\n## h4`, before H1, and around prose/code; gesture
+      tests cover heading/prose item targets; earlier device test verified cross-heading
+      item moves. Direct device re-check of dropping an item between headings was deferred
+      while switching test files and is carried to R12.2 manual QA.
 
 **Phase 9 verification 2026-12-17:** `./gradlew test assembleDebug assembleRelease` green —
 224 tests, 0 failures; release APK 142,736 bytes (under 500 KB budget). Device
@@ -882,6 +1011,17 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner reported heading drag placement jumps all over up/down while moving slowly. Replaced nearest-heading-row/half targeting with deterministic nearest-valid-gap snapping (gaps above headings + section ends + original no-op slot, excluding dragged subtree, deduped coincident gaps); added R9.18 and updated PLAN §7.3/README. No phase/order change. | Owner reported unstable heading placement during slow drags (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner still could not move H3 to right under H1, only between H2a/H2b, because higher-level heading targets always resolved ChildOf regardless of pointer half, so Before(H2a) was unreachable. Added R9.17 and updated PLAN §7.3/README: upper half of any heading row (including higher-level/ancestor) resolves Before(target) with line above it; lower half keeps ChildOf for higher-level or After for same/deeper. No phase/order change. | Owner could not place H3 right under H1 before H2a (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner said "dont use bullets. this is a todo app" after a QA fixture rendered a plain `- item` bullet dot. Added R9.16 and updated AGENTS.md testing rules, PLAN §10 and R9.14 examples/changelog to use task items `- [ ] ...` in QA/manual fixtures and doc examples; bullet Markdown stays supported by parser tests. No phase/order change. | Owner requires task items instead of bullets in QA/examples (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner asked why a low-level heading cannot go under a heading 2 levels higher. Root cause: gesture heading-target filtering excluded ancestor headings (their section overlaps the dragged section), though core allows target.level < dragged.level. Added R9.15 and updated PLAN §7.3/README: ancestor higher-level headings are valid drop targets at any level gap (H3 onto H1), appending at the end of that ancestor's section with section-end indicator. No phase/order change. | Owner asked about dropping low-level heading under higher-level ancestor heading (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner reported misleading heading drop line between a heading and its items; e.g. dragging `# h2` in `# h1 / - [ ] item / # h2` should only allow lines above `# h1` or below `- [ ] item`. Added R9.14 and updated PLAN §7.3/README: heading drop indicators appear only at valid heading boundaries (before heading rows or at end of target section's last visible content row); after/onto parent heading targets section end. No phase/order change. | Owner reported invalid heading drop line placement (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner reversed headings-only drag view — hiding all items compacted rows and made headings jump/reposition. Added R9.13 and updated PLAN §7.3/§10, README, R9.2/R9.6: heading drag keeps all normal document items/rows visible in place and temporarily collapses only the dragged heading's own descendant section (child headings/content), so only that heading floats without layout jump. No phase/order change. | Owner reported list/headings jump when dragging headings with items hidden (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner reported no way to leave a dragged item/block at its original place. Added R9.12 and updated PLAN §7.3/README: returning a dragged row to its original slot is an explicit no-op drop with indicator and byte-identical result (no write, no Undo); adjacent-boundary no-op drops also return NO_CHANGE. No phase/order change. | Owner reported inability to drag an item and leave it where it was (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report — dragging a heading with child headings showed multiple child headings being dragged together. Added R9.11 and updated PLAN §7.3/README: headings-only drag also hides/collapses the dragged heading's descendant heading rows/content during drag so only the grabbed heading floats; child subtree still moves on drop. No phase/order change. | Owner reported multiple headings appearing dragged together (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report — items could only drop relative to other list items (couldn't move between headings like H3/H4). Added R9.10 and updated PLAN §7.3/§10, README, R9.2: items can drop before/after any visible row (heading, task/bullet, prose, code) or child of list items, with heading-boundary insertion giving full placement freedom; no phase/order change. | Owner requested full item placement freedom (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner changed drag plan — never mind heading drop among item positions; heading drag should show ONLY headings (collapse/hide all other content) to reorder heading outline; task/bullet items should be movable across different heading sections. Updated PLAN §7.3/§10, README, R9.2/R9.6 and queued R9.9; no phase/order change; next phase remains Phase 10 after R9.9. | Owner requested headings-only drag view and cross-heading item moves (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner feedback during Phase 9 — heading dragging still restrictive; headings should move to any position other items occupy (any heading level/parent or task/bullet row), with hierarchy following surrounding heading levels and drop-on-higher-level appending as child. Updated PLAN §7.3/§10, README, R9.2/R9.6 and change log; no phase/order change. | Owner requested unrestricted heading drop positions (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report — newly added bottom item was scrolled before keyboard opened and then hidden; root causes: bottom scroll target treated as delta instead of absolute scrollY and not re-run on IME inset resize. Updated PLAN §7.2/§10 and R9.5: absolute bottom target + re-scroll on IME inset changes; no phase/order change. | Owner reported new bottom item hidden after keyboard opens (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner clarified title tap feedback bug — the circle stopped just after the first character and extended toward the notification area. Replaced planned wrap/spacer wording: title keeps full remaining ribbon width with inner start padding; bounded rounded-rect ripple spans full title bounds from left content edge to icon buttons, clipped to title bounds (not status bar). Added R9.8 and updated PLAN §7.1/§10 + change log; no phase/order change; next phase still Phase 10. | Owner clarified title ripple should span all the way left without covering notification area (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner request during Phase 9 — allow headings to move under different higher-level headings. Updated R9.2: same-level heading reorder across parents (before/after target sibling) and dropping a heading onto a higher-level heading inserts its cascading section as that parent's child subsection; drops into own subtree/deeper-level heading refused. No phase/order change. | Owner requested cross-parent heading moves (2026-12-17). |

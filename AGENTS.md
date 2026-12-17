@@ -159,6 +159,11 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - **Tests are not optional.** Never delete, skip, or weaken a test to get green; fix the code
   or, if the spec changed, update the spec and test together. Do not mark a roadmap item done
   while its checks fail.
+- **Use task items, not bullets, for QA/todo fixtures:** when writing device QA documents,
+  manual test fixtures, or documentation examples that represent todo content, use task
+  items (`- [ ] ...`), never plain bullet rows (`- ...`) — this is a todo app. Bullet syntax
+  remains supported Markdown and stays covered by parser/editor tests, but don't use bullets
+  as sample todo content in QA or examples.
 - **Manual QA:** `PLAN.md` §10 lists the device QA checklist. Run the relevant parts when a
   UI/widget/SAF change lands; record pass/fail or "not run — no device" in the commit body
   or roadmap note. Honesty over optimism.

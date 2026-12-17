@@ -524,18 +524,49 @@ after a row of the same heading section, or inside a parent when horizontal posi
 target indicates nesting). Auto-scroll when near the top/bottom edge. On release the whole
 subtree (children + continuation lines) is moved as one block to the drop position; indent is
 adopted from the new siblings (or nests under the preceding task), and the edit is written.
-Reordering list items never crosses a heading boundary. **Headings may move among same-level
-headings anywhere in the document, including under a different higher-level parent, and may
-be dropped onto a higher-level heading to become its child subsection** (the moved heading's
-cascading subtree inserts before/after the target sibling or at the end of the target
-parent's section, adopting that hierarchy; drops into own subtree or onto a deeper-level
-heading are refused). Invalid drops cancel with a snap-back.
-**Grabbing a heading's drag handle temporarily collapses all headings of that level**
-(their nested content is hidden, including the dragged section) so same-level heading
-sections compactly move as whole cascading sections; on drop the heading section is
-reordered before/after a same-level sibling and normal expand/collapse presentation is
-restored. Moving/deleting a heading section cascades through nested subheadings/content
-until the next heading of the same or higher level.
+**Reordering list items (tasks/bullets) has full placement freedom:** a dragged task or
+bullet can drop before/after **any visible row — headings of any level, tasks/bullets
+(including across different heading sections), prose, or code blocks** — as well as child
+of any visible list item, adopting the destination's indentation/structure. Dropping
+before/after a heading inserts the item at that heading boundary (so an item can be placed
+between any two headings, belong to the preceding heading/root, or be moved anywhere in the
+document); prose/code targets insert before/after that block. **Returning a dragged block to
+its original slot is always a valid no-op drop:** while the floating row is back over its
+own original position a 2dp accent indicator marks that original slot, and releasing there
+leaves the document byte-for-byte unchanged (no write, no "Moved · Undo" pill); releasing on
+the equivalent adjacent boundary also performs no change instead of rewriting blank lines or
+re-indenting. Own-subtree/self drops are refused and invalid drops cancel with a snap-back.
+**Grabbing a heading's drag handle keeps the normal document rows visible and in place**
+(all items/tasks/bullets/prose/code and other headings stay laid out normally, respecting
+their own collapse state — no headings-only compaction that makes the list jump) while
+**temporarily collapsing only the dragged heading's own cascading descendant section
+(its child headings, nested items/content)**. During the drag only the single grabbed
+heading row floats (never multiple headings/children dragged together), and the collapsed
+subtree is hidden from the drag layout; the entire cascading child subtree still moves with
+the heading on drop. Heading drops target the remaining visible/other headings —
+before/after any heading or onto any higher-level heading (including an **ancestor** of
+the dragged heading, at any level gap such as H3 onto H1) to append the moved cascading
+section at the end of that heading's section as its child subsection. **Heading drop
+targeting snaps to the nearest valid heading drop gap** rather than selecting a heading
+row by its center, so moving slowly up/down steps monotonically and never jumps between
+distant positions: valid gaps are the line immediately above each visible heading row
+(`Before` that heading) and the end of each heading's cascading section (bottom of its
+last visible non-dragged content row, `After`/`ChildOf`), plus the dragged heading's
+original slot as a no-op gap. The dragged heading's own subtree is excluded from gap
+calculations; coincident gaps (e.g. after one section = before the next heading = child
+of a containing heading) are deduplicated deterministically (prefer original no-op, then
+`Before` next heading, then section-end `ChildOf`/`After`) so the target/position and
+indicator never flicker between equivalent spots. Dragging H3 to the gap right above H2a
+places it before H2a — right under its H1 parent — while other gaps place it at other
+valid heading boundaries. Dropping into the dragged heading's own subtree or onto a
+same/deeper-level heading as a child is refused and normal document rows/collapse state
+restore on drop/cancel. **Heading drop indicators only appear at valid heading
+boundaries:** above a heading row (before it) or after a heading's entire cascading section
+at the bottom of its last visible content row (for after/onto a heading) — never between a
+heading line and its own items/content, and never at a spot where releasing would not
+place the heading there. Dropping "after" a heading or onto a parent targets the end of
+that heading's section, so the 2dp line matches the actual insertion point. Moving/deleting a heading section cascades through nested
+subheadings/content until the next heading of the same or higher level.
 
 **Swipe to delete** (edit mode only): dragging a row left past ~35% of the view width (or
 96dp) with a quick release deletes that block. A live translation/alpha fade follows the
@@ -802,6 +833,11 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 
 ## 10. Testing & QA
 
+**Todo fixtures use task items:** device/manual QA documents and documentation examples
+representing todo rows use `- [ ] ...` tasks, never plain bullet `- ...` rows ("this is a
+todo app"). Bullet Markdown remains a supported list form covered by parser/editor tests,
+but is not used as sample todo content in QA or examples.
+
 ### Automated (JVM, `:core`, run with `./gradlew test`)
 
 - **Round-trip identity:** corpus of messy documents (CRLF, LF, mixed, BOM, no final newline,
@@ -849,10 +885,11 @@ full width behind side insets; title tap feedback bounded rounded rect spanning 
 view above IME with absolute target + re-scroll on IME resize; + appends empty task at bottom
 of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
 keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
-(including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
-collapses all headings of that level so cascading heading sections move properly; headings
-may move before/after same-level headings under other parents or be dropped onto a
-higher-level heading to become its child subsection); heading
+(including nested subtrees and auto-scroll; "Moved · Undo" pill; items may move before/after any visible heading/task/bullet/prose/code row
+across all sections; grabbing a heading keeps all normal document items/rows visible in
+place and collapses only the dragged heading's own cascading descendant section (child
+headings/content) so only that single heading floats without layout jump, allowing heading
+sections to move among headings across parents or under higher-level parents); heading
 deletion cascades through nested subheadings and counts nested tasks for its confirm
 dialog; swipe-left delete with revealed red backing
 + trash icon ("Deleted · Undo" pill); holding during scroll never opens the variant
