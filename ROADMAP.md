@@ -740,6 +740,12 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       the mantle top bar spans the full screen width including landscape side insets; apply
       left/right insets only to top-bar inner padding and content area padding; verify
       landscape screenshot. Commit with Phase 9 (`fix(ui): span header ribbon edge-to-edge`).
+- [ ] **R9.8** Fix file-switcher title tap feedback: title keeps full remaining ribbon width
+      (inner start padding 16dp+left inset, no wrap/spacer); replace borderless circular
+      ripple with a bounded rounded-rect **RippleDrawable mask spanning the full title
+      bounds all the way to the left content edge** (never stopping after first char) and
+      clipped to title bounds so it never reaches the status/notification area; verify
+      pressed-title screenshot. Commit (`fix(ui): use bounded ripple for file title`).
 
 **Phase 9 verification 2026-12-17:** `./gradlew test assembleDebug assembleRelease` green —
 224 tests, 0 failures; release APK 142,736 bytes (under 500 KB budget). Device
@@ -868,6 +874,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner clarified title tap feedback bug — the circle stopped just after the first character and extended toward the notification area. Replaced planned wrap/spacer wording: title keeps full remaining ribbon width with inner start padding; bounded rounded-rect ripple spans full title bounds from left content edge to icon buttons, clipped to title bounds (not status bar). Added R9.8 and updated PLAN §7.1/§10 + change log; no phase/order change; next phase still Phase 10. | Owner clarified title ripple should span all the way left without covering notification area (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner request during Phase 9 — allow headings to move under different higher-level headings. Updated R9.2: same-level heading reorder across parents (before/after target sibling) and dropping a heading onto a higher-level heading inserts its cascading section as that parent's child subsection; drops into own subtree/deeper-level heading refused. No phase/order change. | Owner requested cross-parent heading moves (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — landscape header ribbon did not cover the full width on the left because horizontal insets padded the root. Documented/queued R9.7: ribbon background edge-to-edge full width, horizontal insets only on top-bar inner padding + content area padding. Updated PLAN §7.1/§10, README and change log; no phase/order change. | Owner reported landscape ribbon inset bug (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner changes during Phase 9 — new **+** tasks and **H+** headings append at the bottom of the list/document (not current section); **holding H+** opens the bottom-sheet H1–H6 vertical picker and creates the empty heading at the chosen level from the start. Updated PLAN §7.2/§7.4/§10, README, R9.5/R9.6 and change log; no phase/order change. | Owner requested bottom insertion and H+ long-press level picker (2026-12-17). |
