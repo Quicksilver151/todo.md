@@ -22,11 +22,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–5 (project skeleton, core parser, surgical edit
-engine, themes/palettes/icons, device testing & deploy tooling) are complete. Next up:
-Phase 6 (app icon variants & launcher switching) — the owner asked only for the plan/roadmap
-and default SVG so far; no Phase 6 implementation yet. Work proceeds top-down through this
-roadmap; tick items only after their checks pass.
+**Implementation gate: OPEN.** Phases 1–6 (project skeleton, core parser, surgical edit
+engine, themes/palettes/icons, device testing & deploy tooling, app icon variants &
+launcher switching) are complete. Next up: Phase 7 (app shell, file access, recent-files
+history). Work proceeds top-down through this roadmap; tick items only after their checks
+pass.
 
 ---
 
@@ -233,8 +233,12 @@ devShell toolchain. See `PLAN.md` §3 and §10.
 both scripts; `--help` works outside the devShell; both scripts fail fast with exit 2 and
 clear hints when no authorized device is available (attached `RFCTA0B77ZW` is currently
 `unauthorized`); the `nix develop` re-exec path was exercised from the host without adb.
-**On-device deploy + smoke not run — no authorized device attached; to be run in Phase 12
-QA.**
+**On-device run (2026-12-17, device RFCTA0B77ZW now authorized):**
+`nix develop -c scripts/device-smoke.sh` → BUILD SUCCESSFUL, Gradle install via
+`dev-deploy.sh --no-launch`, `adb install -r` Success, launched
+`dev.todomd.app/.MainActivity` (Status ok, LaunchState COLD, TotalTime 1264 ms); PASS:
+MainActivity is resumed, no fatal crash in logcat, process running (pid 11129), screenshot
+saved. Artifacts: `build/device-qa/20261217-141610/` (gitignored).
 
 **Exit criteria:** adb available from the existing devShell set with no duplicate packages;
 scripts pass syntax/help checks and fail fast with clear hints when no device is connected;
@@ -243,33 +247,43 @@ or honestly marked "not run — no device".
 
 ---
 
-## Phase 6 — App icon variants & launcher switching
+## Phase 6 — App icon variants & launcher switching (complete)
 
 Goal: ship multiple built-in launcher icon variants switchable from Settings, with the old
 app's `todo.md` M-check mark as the default. See `PLAN.md` §7.7.
 
-- [ ] **R6.1** Icon source set in `art/icons/`: default `todo-md-default.svg` is already saved
+- [x] **R6.1** Icon source set in `art/icons/`: default `todo-md-default.svg` is already saved
       (Catppuccin Mocha mantle tile, lavender M stems + wedge, green check); author the
       starter alternates (`check`, `star`, `question`, `in-progress`, `important`) as SVGs
       using the same 108×108 grid and Mocha palette roles.
-- [ ] **R6.2** Android icon resources per variant: adaptive icon background color + vector
+- [x] **R6.2** Android icon resources per variant: adaptive icon background color + vector
       foreground drawables converted from the SVGs, `mipmap-anydpi-v26/ic_launcher_<id>.xml`
       (and round icon) plus legacy fallback for API 26; vectors only, no bitmaps.
-- [ ] **R6.3** Manifest launcher aliases: remove the MAIN/LAUNCHER filter from
+- [x] **R6.3** Manifest launcher aliases: remove the MAIN/LAUNCHER filter from
       `MainActivity`; add one exported `<activity-alias>` per variant targeting
       `.MainActivity` with its own icon/roundIcon and label (`default` enabled, all others
       `android:enabled="false"`).
-- [ ] **R6.4** `AppIconManager` + `IconCatalog` in `:app`: stable variant ids, display names,
+- [x] **R6.4** `AppIconManager` + `IconCatalog` in `:app`: stable variant ids, display names,
       drawable + alias component names; read/write the `app_icon_id` pref (default `default`,
       unknown value falls back to `default`); on switch enable the chosen alias first, then
       disable every other alias via `PackageManager.setComponentEnabledSetting`; reconcile
       alias state with the pref on app start; never touch document data or widgets.
-- [ ] **R6.5** Pure unit tests: catalog completeness/uniqueness, default variant exists,
+- [x] **R6.5** Pure unit tests: catalog completeness/uniqueness, default variant exists,
       id → alias/icon mapping, pref fallback and the alias-reconciliation decision helper.
-- [ ] **R6.6** Manual QA notes: switching each icon updates the launcher (allow launcher
+- [x] **R6.6** Manual QA notes: switching each icon updates the launcher (allow launcher
       refresh lag), reverts cleanly, survives reboot, no duplicate launcher entries; record
       "not run — no device" honestly until tested on device.
-- [ ] **R6.7** Commit (`feat(app): add launcher icon variants and switching`).
+- [x] **R6.7** Commit (`feat(app): add launcher icon variants and switching`).
+
+**Verification 2026-12-17:** `./gradlew test assembleDebug` → BUILD SUCCESSFUL, 146 test
+executions, 0 failures (IconCatalogTest 7 tests × debug/release). `aapt2 dump xmltree` on the
+debug APK confirms six exported `activity-alias` entries with per-variant icon/roundIcon:
+five `enabled=false`, `IconDefault` `enabled=true`; badging shows
+`res/mipmap-anydpi-v26/ic_launcher_default.xml`. On device RFCTA0B77ZW,
+`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER dev.todomd.app`
+returns `dev.todomd.app/.IconDefault`. **Settings-driven icon switching QA not run yet** —
+picker UI is built in Phase 10; full switch/persist/no-duplicate QA tracked in `R10.7` and
+`R12.2`.
 
 **Exit criteria:** catalog + six SVG sources exist, adaptive icons and default alias compile,
 `AppIconManager` pure logic unit-tested, no duplicate launcher entries; Settings UI hookup is
