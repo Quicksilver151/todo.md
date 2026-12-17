@@ -22,9 +22,9 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phase 1 (project skeleton) is complete. Next up: Phase 2
-(core line model & parser). Work proceeds top-down through this roadmap; tick items only
-after their checks pass.
+**Implementation gate: OPEN.** Phases 1–2 (project skeleton, core parser) are complete.
+Next up: Phase 3 (surgical edit operations). Work proceeds top-down through this roadmap;
+tick items only after their checks pass.
 
 ---
 
@@ -75,41 +75,45 @@ debug APK exists; `./gradlew test` runs (even with zero tests).
 
 ---
 
-## Phase 2 — Core line model & parser (`:core`)
+## Phase 2 — Core line model & parser (`:core`) (complete)
 
 Goal: parse every construct in `PLAN.md` §4 into a read-only tree while reconstructing the
 input byte-for-byte.
 
-- [ ] **R2.1** `SourceFile`/`RawLine(text, eol)` model, BOM flag, UTF-8 validation, dominant
+- [x] **R2.1** `SourceFile`/`RawLine(text, eol)` model, BOM flag, UTF-8 validation, dominant
       terminator, `render()` identity; no Android imports.
-- [ ] **R2.2** Block scanner skeleton with precedence fence/comment → heading → list item →
+- [x] **R2.2** Block scanner skeleton with precedence fence/comment → heading → list item →
       prose; ATX headings (0–3 spaces, 1–6 `#`, closing hashes preserved) and the `# > `
       collapse flag; prose and blank lines.
-- [ ] **R2.3** Fenced code blocks (``` / ~~~) and HTML comments (single/multi-line) as opaque
+- [x] **R2.3** Fenced code blocks (``` / ~~~) and HTML comments (single/multi-line) as opaque
       regions; nothing inside them is parsed as a task or heading.
-- [ ] **R2.4** List items: markers `-`, `*`, `+`, `N.`, `N)`, horizontal whitespace, checkbox
+- [x] **R2.4** List items: markers `-`, `*`, `+`, `N.`, `N)`, horizontal whitespace, checkbox
       token `[s]`; bullets without checkboxes; indentation-based nesting (tabs = 4 columns
       for comparison only); continuation lines; blank-line tolerance; heading resets depth.
-- [ ] **R2.5** Task state table with all 22 markview states (` `, `x`/`X`, `/`, `>`, `<`,
+- [x] **R2.5** Task state table with all 22 markview states (` `, `x`/`X`, `/`, `>`, `<`,
       `-`, `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`),
       state names, checked-casing detection (`x`/`X`), default checked char.
-- [ ] **R2.6** Block tree: `Block` kinds (`Heading`, `Task`, `Bullet`, `Prose`, `CodeFence`,
+- [x] **R2.6** Block tree: `Block` kinds (`Heading`, `Task`, `Bullet`, `Prose`, `CodeFence`,
       `Comment`), pre-order IDs, line ranges (inclusive subtree ranges), text ranges,
       headinglevel, collapsed sections, section model (preamble = root section).
-- [ ] **R2.7** Collapse semantics: a collapsed heading hides everything until the next
+- [x] **R2.7** Collapse semantics: a collapsed heading hides everything until the next
       heading with level ≤ its level or EOF; visible-row flattening skips hidden blocks
       (including nested headings).
-- [ ] **R2.8** Inline span parser over raw ranges: bold (`**`/`__`), italic (`*`/`_`),
+- [x] **R2.8** Inline span parser over raw ranges: bold (`**`/`__`), italic (`*`/`_`),
       strikethrough (`~~`), inline code, links `[label](url)` → label, backslash escapes;
       unmatched markers stay literal.
-- [ ] **R2.9** Test corpus + tests: byte-identical round-trip for messy documents (CRLF, LF,
+- [x] **R2.9** Test corpus + tests: byte-identical round-trip for messy documents (CRLF, LF,
       mixed, BOM, no final newline, tabs, trailing spaces, unicode/emoji, closing hashes,
       fences, comments, nested/ordered/loose lists, all states, upper/lower `x`); parser tree
       shape per construct; collapse range tests; indentation/continuation tests; inline span
       tests; empty-file and edge cases from `PLAN.md` §10.
-- [ ] **R2.10** Parse benchmarks: typical 100-task file < 5 ms, ~1 MB pathological file
+- [x] **R2.10** Parse benchmarks: typical 100-task file < 5 ms, ~1 MB pathological file
       < 100 ms; record numbers in the commit body.
-- [ ] **R2.11** Commit parser (`feat(core): …` / split into logical commits as needed).
+- [x] **R2.11** Commit parser (`feat(core): …` / split into logical commits as needed).
+
+**Verification 2026-12-17:** `./gradlew :core:test assembleDebug` green — 59 core tests, 0 failures;
+typical 100-task doc (8,112 chars) 0.288 ms (budget 5 ms), 1 MB pathological doc (18,605
+lines) 11.16 ms (budget 100 ms). No mutation APIs exist yet.
 
 **Exit criteria:** all parser tests green; every corpus fixture satisfies
 `render(parse(text)) == text`; benchmark budgets met; no mutation APIs exist yet.
