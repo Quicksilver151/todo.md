@@ -60,7 +60,8 @@ only at valid heading boundaries (R9.14), heading drops onto higher-level ancest
 (R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
 (R9.17/R9.18), bidirectional heading collapse/expand animation including heading-drag
 collapse/restore with frame-animated height and bottom-section expansion fixed
-(R9.19–R9.22; release APK 146,628 bytes). Next implementation phase: Phase 10 (settings
+(R9.19–R9.22), and horizontal bottom-right FABs with scroll-list bottom clearance above
+them (R9.23; release APK 146,716 bytes). Next implementation phase: Phase 10 (settings
 screen: themes, accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
@@ -924,11 +925,16 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       (artifacts `build/device-qa/20261218-phase9/qa-bottom-expand-anim.mp4`,
       `qa-bottom-expand-frames.png`); grab animation recording `qa-grab-anim.mp4`. File bytes
       restored expanded after two chevron taps.
-- [ ] **R9.23** Move H+ FAB left of + in a horizontal bottom-right row and add edit-mode
+- [x] **R9.23** Move H+ FAB left of + in a horizontal bottom-right row and add edit-mode
       bottom clearance padding to the scroll list so last rows/drag handles scroll above the
       FAB row (not covered in long lists); view mode no extra padding; scrollBlockIntoView /
       bottom-add scroll accounting for padding; verify on device with long list screenshot
       scrolled to bottom, commit (`fix(ui): move H+ beside + and pad list above FABs`).
+      **Verified 2026-12-18:** 251 test executions 0 failures; release APK 146,716 bytes.
+      Device RFCTA0B77ZW on 30-task test file: top screenshot shows H+ left of + in one
+      horizontal row; scrolled-to-bottom screenshot shows task 30 and its drag handle fully
+      above the FABs (artifacts `build/device-qa/20261218-phase9/qa-long-list-top.png`,
+      `qa-long-list-bottom.png`). Test file used; user file untouched.
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
