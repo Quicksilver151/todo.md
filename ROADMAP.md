@@ -22,10 +22,10 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–7 (project skeleton, core parser, surgical edit
-engine, themes/palettes/icons, device testing & deploy tooling, app icon variants &
-launcher switching, app shell/file access/recent history incl. the file-switcher redesign)
-are complete. Next up: Phase 8 (document view and view mode). Work proceeds top-down
+**Implementation gate: OPEN.** Phases 1–7 are complete. Phase 8 (document view and view
+mode) is implemented (R8.1–R8.6) with host tests and device rendering verified; its R8.7
+interaction/large-file manual QA subset stays unticked and is carried into Phase 12 device
+QA. Next implementation phase: Phase 9 (edit mode and gestures). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
 ---
@@ -372,29 +372,39 @@ notice.
 
 ---
 
-## Phase 8 — Document view and view mode
+## Phase 8 — Document view and view mode (implementation complete; R8.7 device QA pending)
 
 Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
 changes. See `PLAN.md` §4.5, §7.2, §7.4.
 
-- [ ] **R8.1** `DocumentView` inside `ScrollView`: flatten visible rows (respect collapse),
+- [x] **R8.1** `DocumentView` inside `ScrollView`: flatten visible rows (respect collapse),
       row kinds (`HeadingRow`, `TaskRow`, `BulletRow`, `ContinuationRow`, `ProseRow`,
       `CodeRow`; comments hidden), `StaticLayout` with inline spans, cached per width/doc,
       measure full height, draw only rows inside `clipBounds`.
-- [ ] **R8.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
+- [x] **R8.2** Visual spec: themed colors via roles, heading icons/colors/sizes, task
       checkbox icons tinted by state, checked/cancelled dimmed + struck, indentation guides
       (18dp per depth, capped), continuation/prose/code styling, touch targets ≥ 40dp,
       section spacing.
-- [ ] **R8.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
+- [x] **R8.3** Hit testing + tap: checkbox hit-area toggles (optimistic repaint + write via
       DocumentStore); heading/chevron toggles collapse on disk; continuation/prose no-op.
-- [ ] **R8.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
+- [x] **R8.4** Set state picker dialog: themed `AlertDialog` with 4-column scrollable
       `GridLayout` of all 22 states (icon + name + `[char]`, selected highlighted), opened
       by tapping task text in view mode; sets state through edit engine.
-- [ ] **R8.5** Long-press hook on rows (menu implementation completed in Phase 9).
-- [ ] **R8.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
+- [x] **R8.5** Long-press hook on rows (menu implementation completed in Phase 9).
+- [x] **R8.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
       politely on external reload; empty/error states.
 - [ ] **R8.7** Manual QA subset: theme readability, collapse, state changes, large file
-      scroll performance; commit (`feat(ui): …`).
+      scroll performance; commit (`feat(ui): …`). **Commit done (`6372a4a`); device QA
+      subset pending** (theme readability observed in device screenshot; collapse/state
+      picker/large-file interaction QA carried to Phase 12 `R12.2`).
+
+**Verification 2026-12-17:** `./gradlew test assembleDebug` green — 198 test executions,
+0 failures (`DocumentRowsTest` 6 new). Device smoke passed (artifact
+`build/device-qa/20261217-145720`); screenshot shows the rendered document view: pink H1
+`Uni`/`Archived`, peach H2, yellow H3, chevrons + H1–H3 badges, green check icons with
+dimmed struck completed rows matching the reference. Checkbox/heading write taps, the
+state-picker dialog and large-file scrolling were not manually exercised on device (phone
+was in use/locked), so `R8.7` remains unticked for Phase 12 QA.
 
 **Exit criteria:** view mode matches `PLAN.md` §7.2; tapping checkbox/heading/task behaves
 as specified; file content after tap differs only in the expected char.
