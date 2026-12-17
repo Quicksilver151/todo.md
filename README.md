@@ -91,9 +91,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   touch/gesture/move/collapse/menu action finishes editing and removes the cursor/keyboard),
   hold a heading for the vertical H1–H6
   level picker, hold a handle for its context menu,
-  and floating **H+** and **+** buttons. **+** adds an empty task at the end of the section
-  list and immediately opens the inline editor/keyboard; **H+** adds an empty H1 heading
-  (the highest level) and immediately opens the inline editor/keyboard.
+  and floating **H+** and **+** buttons. **+** appends an empty task at the bottom of the
+  list and immediately opens the inline editor/keyboard; **H+** appends an empty H1 heading
+  (the highest level) at the bottom and immediately opens the inline editor/keyboard; hold
+  **H+** to pick a heading level from a bottom sheet and add that level from the start.
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
   edge auto-scroll; indentation follows the new siblings. Grabbing a heading handle
   temporarily collapses all headings of that level so cascading heading sections move

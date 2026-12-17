@@ -495,12 +495,15 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     above the on-screen keyboard and bottom rows are never covered by it.
   - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, above content, hidden in
     view mode): **+** (theme blue role `#89b4fa`, or lavender when blue is the chosen
-    accent; crust-colored glyph) immediately inserts an **empty task at the end of the
-    current section's list**, scrolls/navigates to it if needed and opens the inline editor
-    with the keyboard; **H+** (main accent; Mocha default lavender `#b4befe`, crust-colored
-    glyph) immediately inserts an **empty heading at default level H1 (the highest level)**
-    after the current section with blank-line separation, navigates to it and opens the
-    inline editor with the keyboard. No add-task/add-heading popup dialogs.
+    accent; crust-colored glyph) immediately appends an **empty task (`- [ ]`) at the very
+    bottom of the list/document**, scrolls/navigates to it if needed and opens the inline
+    editor with the keyboard; **H+** (main accent; Mocha default lavender `#b4befe`,
+    crust-colored glyph) immediately appends an **empty heading at default level H1 (the
+    highest level) at the bottom of the document** with blank-line separation, navigates to
+    it and opens the inline editor with the keyboard. **Holding H+ opens the bottom-sheet
+    H1–H6 level picker first; choosing a level appends the new empty heading at that level
+    from the start** (then scrolls/opens inline keyboard). No add-task/add-heading popup
+    dialogs.
 - Accessibility baseline: row content descriptions, checkbox click action names; deeper
   TalkBack virtual-node support is a stretch goal (not required for v1).
 
@@ -603,17 +606,18 @@ removes its cursor and hides the keyboard before the interaction proceeds**, pre
 cursor/keyboard overlap with other gestures. Empty new items open straight into this inline
 editor.
 
-**Add task (`+` FAB):** immediately inserts an **empty task (`- [ ]`) at the end of the
-current section's list** (the section of the last row the user interacted with, else the
-last section, else document end), scrolls to the new row if needed, and opens its inline
-editor with the keyboard. "Add task below" inserts an empty sibling directly after that
-item's subtree and opens its inline editor the same way.
+**Add task (`+` FAB):** immediately appends an **empty task (`- [ ]`) at the very bottom of
+the list/document**, scrolls to the new row if needed, and opens its inline editor with the
+keyboard. "Add task below" inserts an empty sibling directly after that item's subtree and
+opens its inline editor the same way.
 
-**Add heading (`H+` FAB):** immediately inserts an **empty heading at H1 (highest level)**
-after the end of the current section (or document end) with blank-line separation, scrolls
-to it if needed, and opens its inline editor with the keyboard. "Add heading after / below"
-do the same with H1 default next to the chosen section/task; level can be changed afterward
-from the heading handle menu or by holding the heading to open the level picker.
+**Add heading (`H+` FAB):** tap immediately appends an **empty heading at H1 (highest
+level) at the bottom of the document** with blank-line separation, scrolls to it if needed,
+and opens its inline editor with the keyboard. **Hold H+ to choose a level from the
+bottom-sheet H1–H6 vertical picker and create the new empty heading at that level directly
+at the bottom.** "Add heading after / below" add with H1 default next to the chosen
+section/task; level can be changed afterward from the heading handle menu or by holding the
+heading to open the level picker.
 
 **Delete:** from menu removes the whole subtree (confirmation states how many tasks are
 included; **heading deletion confirmation counts every task in the cascading section,
@@ -824,9 +828,9 @@ heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle
 text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
 cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
 keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
-finishes inline editing and hides keyboard/cursor first); + adds empty task
-at current section list end and opens inline keyboard; H+
-adds empty H1 heading and opens inline keyboard; drag-handle reorder
+finishes inline editing and hides keyboard/cursor first); + appends empty task at bottom
+of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
+keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
 collapses all headings of that level so cascading heading sections move properly); heading
 deletion cascades through nested subheadings and counts nested tasks for its confirm

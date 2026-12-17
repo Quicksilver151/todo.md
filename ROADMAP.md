@@ -712,19 +712,21 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       collapse, delete with child-count confirmation that counts every task in the cascading
       nested subheadings so heading delete confirms whenever any task is included); heading
       deletes/moves cascade through nested subheadings until next same/higher-level heading.
-- [ ] **R9.5** FAB actions: **+** immediately inserts an empty task at end of current
-      section's list (track last-interacted section; fallback last section/end), scrolls to
-      it and opens the inline editor with keyboard; **H+** immediately inserts an empty H1
-      (highest level) heading after current section with blank-line separation, scrolls to
-      it and opens the inline editor with keyboard. No add dialogs.
+- [ ] **R9.5** FAB actions: **+** immediately appends an empty task at the very bottom of
+      the list/document, scrolls to it and opens the inline editor with keyboard; **H+**
+      immediately appends an empty H1 (highest level) heading at the bottom of the document
+      with blank-line separation, scrolls to it and opens the inline editor with keyboard;
+      **holding H+ opens the bottom-sheet H1–H6 level picker and appends the new empty
+      heading at the chosen level**. No add dialogs.
 - [ ] **R9.6** Unit tests for gesture helpers (drop target resolution incl. heading drops,
       reorder mapping, swipe threshold decisions), core heading cascade delete/move/reorder
       tests, and DocumentRows forced-collapse tests; manual gesture QA checklist (including
       red+trash swipe reveal, correct Deleted/Moved Undo labels, touch-cancel during scroll
-      never opening the variant picker/menus, inline editing/keyboard, H1 + empty adds,
-      heading level bottom sheet, heading-drag same-level collapse and cascading delete
-      confirm counting nested tasks, keyboard resizing, cursor/keyboard removed on keyboard
-      close and on any other interaction without overlap); commit (`feat(ui): …`).
+      never opening the variant picker/menus, inline editing/keyboard, bottom appends for
+      +/H+, H+ long-press level picker adding chosen-level heading at bottom, heading level
+      bottom sheet, heading-drag same-level collapse and cascading delete confirm counting
+      nested tasks, keyboard resizing, cursor/keyboard removed on keyboard close and on any
+      other interaction without overlap); commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -833,6 +835,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner changes during Phase 9 — new **+** tasks and **H+** headings append at the bottom of the list/document (not current section); **holding H+** opens the bottom-sheet H1–H6 vertical picker and creates the empty heading at the chosen level from the start. Updated PLAN §7.2/§7.4/§10, README, R9.5/R9.6 and change log; no phase/order change. | Owner requested bottom insertion and H+ long-press level picker (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — inline editor cursor/keyboard lingered and overlapped when moving items, collapsing headings, or other actions. Documented that closing keyboard or any other interaction (outside touch—first consumed—scroll, drag/reorder, swipe, heading collapse, menus/pickers, FABs, top-bar/file controls) finishes inline editing and hides cursor+keyboard before proceeding. Updated PLAN §7.2/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported inline editor cursor/keyboard overlap (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug reports during Phase 9 — (1) no confirm popup when deleting cascading headings because task count used only the flat section before the next heading; heading delete/section count now covers the entire cascading section including nested subheading tasks and confirms whenever count > 0; (2) cursor lingered in the inline editor after closing the keyboard; closing keyboard now finishes/commits the inline edit and removes the cursor. Updated PLAN §7.2/§7.4/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported missing cascade delete confirm and lingering cursor (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — on-screen keyboard covered bottom list items during inline editing. Documented window `ADJUST_RESIZE` + live IME inset bottom padding on the content area so ScrollView/FABs shrink above keyboard in PLAN §7.2/§10, README and R9.4/R9.6 QA; no phase/order change. | Owner requested keyboard resizing (2026-12-17). |
