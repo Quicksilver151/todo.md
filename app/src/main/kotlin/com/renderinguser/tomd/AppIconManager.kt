@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 import android.content.ComponentName
 import android.content.Context
@@ -80,7 +80,7 @@ class AppIconManager(context: Context) {
     }
 
     companion object {
-        const val PREFERENCES_NAME = "dev.todomd.app.prefs"
+        const val PREFERENCES_NAME = "com.renderinguser.tomd.prefs"
         const val KEY_APP_ICON_ID = "app_icon_id"
     }
 }

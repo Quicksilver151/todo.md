@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,7 +39,7 @@ class IconCatalogTest {
         assertEquals("todo.md", IconCatalog.default.displayName)
         assertTrue(IconCatalog.default.isDefault)
         assertEquals(R.mipmap.ic_launcher_default, IconCatalog.default.iconRes)
-        assertEquals("dev.todomd.app.IconDefault", IconCatalog.default.aliasClassName)
+        assertEquals("com.renderinguser.tomd.IconDefault", IconCatalog.default.aliasClassName)
         assertEquals(1, IconCatalog.variants.count { it.isDefault })
         for (variant in IconCatalog.variants) {
             if (variant.id != "default") assertFalse("${variant.id} must not be default", variant.isDefault)
@@ -49,12 +49,12 @@ class IconCatalogTest {
     @Test
     fun idToAliasAndIconMapping() {
         val expected = mapOf(
-            "default" to Pair("dev.todomd.app.IconDefault", R.mipmap.ic_launcher_default),
-            "check" to Pair("dev.todomd.app.IconCheck", R.mipmap.ic_launcher_check),
-            "star" to Pair("dev.todomd.app.IconStar", R.mipmap.ic_launcher_star),
-            "question" to Pair("dev.todomd.app.IconQuestion", R.mipmap.ic_launcher_question),
-            "in-progress" to Pair("dev.todomd.app.IconInProgress", R.mipmap.ic_launcher_in_progress),
-            "important" to Pair("dev.todomd.app.IconImportant", R.mipmap.ic_launcher_important),
+            "default" to Pair("com.renderinguser.tomd.IconDefault", R.mipmap.ic_launcher_default),
+            "check" to Pair("com.renderinguser.tomd.IconCheck", R.mipmap.ic_launcher_check),
+            "star" to Pair("com.renderinguser.tomd.IconStar", R.mipmap.ic_launcher_star),
+            "question" to Pair("com.renderinguser.tomd.IconQuestion", R.mipmap.ic_launcher_question),
+            "in-progress" to Pair("com.renderinguser.tomd.IconInProgress", R.mipmap.ic_launcher_in_progress),
+            "important" to Pair("com.renderinguser.tomd.IconImportant", R.mipmap.ic_launcher_important),
         )
         for ((id, pair) in expected) {
             val variant = IconCatalog.byId(id)!!
@@ -64,7 +64,7 @@ class IconCatalogTest {
             assertEquals(id, IconCatalog.resolveId(id))
         }
         for (variant in IconCatalog.variants) {
-            assertTrue(variant.aliasClassName.startsWith("dev.todomd.app.Icon"))
+            assertTrue(variant.aliasClassName.startsWith("com.renderinguser.tomd.Icon"))
         }
     }
 
@@ -80,40 +80,40 @@ class IconCatalogTest {
         assertEquals("default", IconCatalog.resolveId("legacy-id"))
         assertEquals(AliasSwitchPlan(
             targetVariantId = "default",
-            aliasToEnable = "dev.todomd.app.IconDefault",
+            aliasToEnable = "com.renderinguser.tomd.IconDefault",
             aliasesToDisable = IconCatalog.variants.filter { it.id != "default" }.map { it.aliasClassName },
             needsChange = true,
-        ), IconCatalog.switchPlan("nope", setOf("dev.todomd.app.IconStar")))
+        ), IconCatalog.switchPlan("nope", setOf("com.renderinguser.tomd.IconStar")))
     }
 
     @Test
     fun switchPlanIsNoOpWhenStoredAliasIsAlreadyTheOnlyEnabledOne() {
-        val enabled = setOf("dev.todomd.app.IconDefault")
+        val enabled = setOf("com.renderinguser.tomd.IconDefault")
         val plan = IconCatalog.switchPlan("default", enabled)
         assertEquals("default", plan.targetVariantId)
-        assertEquals("dev.todomd.app.IconDefault", plan.aliasToEnable)
+        assertEquals("com.renderinguser.tomd.IconDefault", plan.aliasToEnable)
         assertFalse(plan.needsChange)
         assertEquals(5, plan.aliasesToDisable.size)
-        assertFalse("dev.todomd.app.IconDefault" in plan.aliasesToDisable)
-        assertTrue("dev.todomd.app.IconCheck" in plan.aliasesToDisable)
-        assertTrue("dev.todomd.app.IconImportant" in plan.aliasesToDisable)
+        assertFalse("com.renderinguser.tomd.IconDefault" in plan.aliasesToDisable)
+        assertTrue("com.renderinguser.tomd.IconCheck" in plan.aliasesToDisable)
+        assertTrue("com.renderinguser.tomd.IconImportant" in plan.aliasesToDisable)
 
         // Same for a non-default variant that is the only enabled alias.
-        val checkPlan = IconCatalog.switchPlan("check", setOf("dev.todomd.app.IconCheck"))
+        val checkPlan = IconCatalog.switchPlan("check", setOf("com.renderinguser.tomd.IconCheck"))
         assertEquals("check", checkPlan.targetVariantId)
-        assertEquals("dev.todomd.app.IconCheck", checkPlan.aliasToEnable)
+        assertEquals("com.renderinguser.tomd.IconCheck", checkPlan.aliasToEnable)
         assertFalse(checkPlan.needsChange)
-        assertFalse("dev.todomd.app.IconCheck" in checkPlan.aliasesToDisable)
-        assertTrue("dev.todomd.app.IconDefault" in checkPlan.aliasesToDisable)
+        assertFalse("com.renderinguser.tomd.IconCheck" in checkPlan.aliasesToDisable)
+        assertTrue("com.renderinguser.tomd.IconDefault" in checkPlan.aliasesToDisable)
     }
 
     @Test
     fun switchPlanEnablesTargetAndDisablesEveryOtherAlias() {
         // Switching from default to check.
-        val plan = IconCatalog.switchPlan("check", setOf("dev.todomd.app.IconDefault"))
+        val plan = IconCatalog.switchPlan("check", setOf("com.renderinguser.tomd.IconDefault"))
         assertTrue(plan.needsChange)
         assertEquals("check", plan.targetVariantId)
-        assertEquals("dev.todomd.app.IconCheck", plan.aliasToEnable)
+        assertEquals("com.renderinguser.tomd.IconCheck", plan.aliasToEnable)
         assertEquals(
             IconCatalog.variants.filter { it.id != "check" }.map { it.aliasClassName },
             plan.aliasesToDisable,
@@ -122,34 +122,34 @@ class IconCatalogTest {
         // Interrupted/duplicated state: two aliases enabled -> heal to target only.
         val heal = IconCatalog.switchPlan(
             "star",
-            setOf("dev.todomd.app.IconCheck", "dev.todomd.app.IconStar", "dev.todomd.app.IconQuestion"),
+            setOf("com.renderinguser.tomd.IconCheck", "com.renderinguser.tomd.IconStar", "com.renderinguser.tomd.IconQuestion"),
         )
         assertTrue(heal.needsChange)
-        assertEquals("dev.todomd.app.IconStar", heal.aliasToEnable)
-        assertTrue("dev.todomd.app.IconCheck" in heal.aliasesToDisable)
-        assertTrue("dev.todomd.app.IconQuestion" in heal.aliasesToDisable)
-        assertFalse("dev.todomd.app.IconStar" in heal.aliasesToDisable)
+        assertEquals("com.renderinguser.tomd.IconStar", heal.aliasToEnable)
+        assertTrue("com.renderinguser.tomd.IconCheck" in heal.aliasesToDisable)
+        assertTrue("com.renderinguser.tomd.IconQuestion" in heal.aliasesToDisable)
+        assertFalse("com.renderinguser.tomd.IconStar" in heal.aliasesToDisable)
 
         // Missing target: target enabled, others still listed for disabling.
         val missing = IconCatalog.switchPlan(null, emptySet())
         assertTrue(missing.needsChange)
         assertEquals("default", missing.targetVariantId)
-        assertEquals("dev.todomd.app.IconDefault", missing.aliasToEnable)
+        assertEquals("com.renderinguser.tomd.IconDefault", missing.aliasToEnable)
         assertEquals(5, missing.aliasesToDisable.size)
 
         // Non-default stored id with only the default alias enabled -> real switch.
-        val fromDefault = IconCatalog.switchPlan("in-progress", setOf("dev.todomd.app.IconDefault"))
+        val fromDefault = IconCatalog.switchPlan("in-progress", setOf("com.renderinguser.tomd.IconDefault"))
         assertTrue(fromDefault.needsChange)
         assertEquals("in-progress", fromDefault.targetVariantId)
-        assertEquals("dev.todomd.app.IconInProgress", fromDefault.aliasToEnable)
-        assertTrue("dev.todomd.app.IconDefault" in fromDefault.aliasesToDisable)
-        assertFalse("dev.todomd.app.IconInProgress" in fromDefault.aliasesToDisable)
+        assertEquals("com.renderinguser.tomd.IconInProgress", fromDefault.aliasToEnable)
+        assertTrue("com.renderinguser.tomd.IconDefault" in fromDefault.aliasesToDisable)
+        assertFalse("com.renderinguser.tomd.IconInProgress" in fromDefault.aliasesToDisable)
     }
 
     @Test
     fun everyVariantCanBeTheOnlyEnabledAlias() {
         for (variant in IconCatalog.variants) {
-            val plan = IconCatalog.switchPlan(variant.id, setOf("dev.todomd.app.IconDefault", variant.aliasClassName))
+            val plan = IconCatalog.switchPlan(variant.id, setOf("com.renderinguser.tomd.IconDefault", variant.aliasClassName))
             // Default enabled alongside a non-default target is the only case needing change.
             if (variant.id == "default") {
                 assertFalse(plan.needsChange)
@@ -158,7 +158,7 @@ class IconCatalogTest {
             }
             assertEquals(variant.aliasClassName, plan.aliasToEnable)
             assertEquals(5, plan.aliasesToDisable.size)
-            assertEquals("dev.todomd.app.IconDefault", IconCatalog.default.aliasClassName)
+            assertEquals("com.renderinguser.tomd.IconDefault", IconCatalog.default.aliasClassName)
         }
     }
 }

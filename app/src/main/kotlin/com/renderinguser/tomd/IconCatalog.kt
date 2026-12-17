@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 /** One selectable launcher icon variant: manifest alias + adaptive icon resources. */
 data class AppIconVariant(
@@ -34,38 +34,38 @@ object IconCatalog {
             id = DEFAULT_ID,
             displayName = "todo.md",
             iconRes = R.mipmap.ic_launcher_default,
-            aliasClassName = "dev.todomd.app.IconDefault",
+            aliasClassName = "com.renderinguser.tomd.IconDefault",
             isDefault = true,
         ),
         AppIconVariant(
             id = "check",
             displayName = "Check",
             iconRes = R.mipmap.ic_launcher_check,
-            aliasClassName = "dev.todomd.app.IconCheck",
+            aliasClassName = "com.renderinguser.tomd.IconCheck",
         ),
         AppIconVariant(
             id = "star",
             displayName = "Star",
             iconRes = R.mipmap.ic_launcher_star,
-            aliasClassName = "dev.todomd.app.IconStar",
+            aliasClassName = "com.renderinguser.tomd.IconStar",
         ),
         AppIconVariant(
             id = "question",
             displayName = "Question",
             iconRes = R.mipmap.ic_launcher_question,
-            aliasClassName = "dev.todomd.app.IconQuestion",
+            aliasClassName = "com.renderinguser.tomd.IconQuestion",
         ),
         AppIconVariant(
             id = "in-progress",
             displayName = "In progress",
             iconRes = R.mipmap.ic_launcher_in_progress,
-            aliasClassName = "dev.todomd.app.IconInProgress",
+            aliasClassName = "com.renderinguser.tomd.IconInProgress",
         ),
         AppIconVariant(
             id = "important",
             displayName = "Important",
             iconRes = R.mipmap.ic_launcher_important,
-            aliasClassName = "dev.todomd.app.IconImportant",
+            aliasClassName = "com.renderinguser.tomd.IconImportant",
         ),
     )
 

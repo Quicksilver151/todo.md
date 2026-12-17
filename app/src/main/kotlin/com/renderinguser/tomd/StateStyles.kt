@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole

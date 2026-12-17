@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

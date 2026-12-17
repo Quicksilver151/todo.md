@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -28,7 +28,7 @@ class AppPreferences(context: Context) {
         set(value) { prefs.edit().putString(KEY_RECENT_FILES, value).apply() }
 
     companion object {
-        const val PREFERENCES_NAME = "dev.todomd.app.prefs"
+        const val PREFERENCES_NAME = "com.renderinguser.tomd.prefs"
         const val KEY_THEME_ID = "theme_id"
         const val KEY_ACCENT_ROLE = "accent_role"
         const val KEY_EDIT_MODE = "edit_mode"

@@ -6,12 +6,12 @@ plugins {
 }
 
 android {
-    namespace = "dev.todomd.app"
+    namespace = "com.renderinguser.tomd"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "dev.todomd.app"
+        applicationId = "com.renderinguser.tomd"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

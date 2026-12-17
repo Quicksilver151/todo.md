@@ -1,4 +1,4 @@
-package dev.todomd.app
+package com.renderinguser.tomd
 
 /** Last-modified/size metadata read from a SAF provider (either field may be unavailable). */
 internal data class DocumentMetadata(val lastModified: Long?, val size: Long?)
