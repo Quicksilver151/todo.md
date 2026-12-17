@@ -46,12 +46,13 @@ R8.23–R8.24 is complete to the exact grid: `/ - i ? l` / `> < f c p` / `I * k 
 color tweak R8.25–R8.26 is complete: the `!` Important state color is now orange (the
 `PEACH` role `#fab387`, also applied to the alternate `important` launcher glyph), verified
 by tests/build, fresh install/smoke and a live picker screenshot. Phase 9 (edit mode and
-gestures) is complete (R9.1–R9.7): handles/FABs, drag reorder with heading same-level
+gestures) is complete (R9.1–R9.8): handles/FABs, drag reorder with heading same-level
 collapse and cross-parent/under-parent moves, inline editing with IME resize and
 cursor/keyboard dismissal, bottom-appended +/H+ with H+ long-press level picker, heading
 level bottom sheet, menus/delete confirmations with cascading counts, red+trash swipe
 delete and action-specific Undo pills, plus landscape full-width header ribbon; verified by
-224 host tests, debug/release builds and device QA on a test file. Next implementation
+224 host tests, debug/release builds and device QA on a test file, plus bounded title ripple
+and bottom-add IME scroll fixes (R9.8; release APK 143,000 bytes). Next implementation
 phase: Phase 10 (settings screen: themes, accent and app icon). Work proceeds top-down
 through this roadmap; tick items only after their checks pass.
 
@@ -742,12 +743,17 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       the mantle top bar spans the full screen width including landscape side insets; apply
       left/right insets only to top-bar inner padding and content area padding; verify
       landscape screenshot. Commit with Phase 9 (`fix(ui): span header ribbon edge-to-edge`).
-- [ ] **R9.8** Fix file-switcher title tap feedback: title keeps full remaining ribbon width
+- [x] **R9.8** Fix file-switcher title tap feedback: title keeps full remaining ribbon width
       (inner start padding 16dp+left inset, no wrap/spacer); replace borderless circular
       ripple with a bounded rounded-rect **RippleDrawable mask spanning the full title
       bounds all the way to the left content edge** (never stopping after first char) and
       clipped to title bounds so it never reaches the status/notification area; verify
       pressed-title screenshot. Commit (`fix(ui): use bounded ripple for file title`).
+      **Verified 2026-12-17:** pressed-title screenshot `/tmp/qa-ripple.png` (copied to
+      `build/device-qa/20261217-phase9/`) shows rounded rect from left screen edge to before
+      icons, clipped below status bar. Also fixed bottom-add scroll: absolute scroll target
+      + IME-inset re-scroll; on a 40-task file + appended bottom item, screenshot
+      `/tmp/qa-bottom-add2.png` shows the new empty row visible above keyboard.
 
 **Phase 9 verification 2026-12-17:** `./gradlew test assembleDebug assembleRelease` green —
 224 tests, 0 failures; release APK 142,736 bytes (under 500 KB budget). Device
