@@ -1,0 +1,25 @@
+# Build output
+build/
+.gradle/
+app/build/
+core/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local machine / IDE
+local.properties
+.idea/
+*.iml
+.kotlin/
+.direnv/
+.cache/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS noise
+.DS_Store
+*~
