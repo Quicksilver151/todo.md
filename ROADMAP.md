@@ -22,11 +22,11 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–6 are complete; the Phase 7 app shell shipped but
-is reopened for a design follow-up (`R7.8`–`R7.10`: top-left title as the file switcher,
-removal of the clock/history icon, top-left anchored quick-switch popup with file name +
-full path rows). Next full phase after that: Phase 8 (document view and view mode). Work
-proceeds top-down through this roadmap; tick items only after their checks pass.
+**Implementation gate: OPEN.** Phases 1–7 (project skeleton, core parser, surgical edit
+engine, themes/palettes/icons, device testing & deploy tooling, app icon variants &
+launcher switching, app shell/file access/recent history incl. the file-switcher redesign)
+are complete. Next up: Phase 8 (document view and view mode). Work proceeds top-down
+through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -291,7 +291,7 @@ completed in Phase 10 (`R10.6`–`R10.7`).
 
 ---
 
-## Phase 7 — App shell, file access, and recent-files history (reopened: file-switcher redesign)
+## Phase 7 — App shell, file access, and recent-files history (complete)
 
 Goal: open, persist, reload, write, and switch files safely, wrapped in the reference top
 bar. See `PLAN.md` §6, §7.1.
@@ -332,13 +332,13 @@ window-inset padding and the shell pads the top bar (56dp + status-bar/cutout to
 background behind the status bar) and content (horizontal + navigation-bar insets). Re-verified
 on device: status bar is clear of the title and ribbon icons.
 
-- [ ] **R7.8** File-switcher title and ribbon cleanup: ribbon title shows the open file's
+- [x] **R7.8** File-switcher title and ribbon cleanup: ribbon title shows the open file's
       display name, or `select file` when nothing is open (never `todo.md`); tapping it with
       empty history performs the folder action (SAF picker), with history opens the
       quick-switch popup; remove the clock/history button so the ribbon has only title + mode
       toggle (eye/pencil), folder and gear; update title on picker selection, history switch
       and restart restore; add/update strings and content descriptions.
-- [ ] **R7.9** Top-left quick-switch popup and full-path history: replace the centered
+- [x] **R7.9** Top-left quick-switch popup and full-path history: replace the centered
       history `AlertDialog` with a framework `PopupWindow` expanding from the top-left below
       the ribbon (16dp screen margin, width = min(screen width − 32dp, 420dp), rounded
       `surface0` card with `surface1` border/elevation), rows showing file name (current
@@ -349,11 +349,20 @@ on device: status bar is clear of the title and ribbon icons.
       persist path in versioned v2 history encoding while decoding existing v1 entries and
       deriving their paths; add `DocumentPathTest` and extend `RecentFilesLogicTest`; popup
       follows the active theme/accent and dismisses on pause.
-- [ ] **R7.10** Verify the redesign: `./gradlew test assembleDebug` green; reinstall/launch
+- [x] **R7.10** Verify the redesign: `./gradlew test assembleDebug` green; reinstall/launch
       on device, capture screenshots of the `select file`/filename ribbon and the top-left
       anchored popup showing names + full paths (note any no-device/locked-screen gaps
       honestly); update roadmap verification and commit (`feat(app): redesign file switcher
       title and quick-switch popup`).
+
+**File-switcher redesign verified 2026-12-17:** `./gradlew test assembleDebug` green — 186
+test executions, 0 failures (`DocumentPathTest` 5; `RecentFilesLogicTest` 11 incl. v2 path
+persistence and legacy v1 path derivation). Device smoke passed (artifact
+`build/device-qa/20261217-144815`); unlocked screenshot shows current title `todo.md` with
+the 3-icon ribbon (eye, folder, gear; no clock). A `uiautomator dump` of the opened
+top-left popup shows the row `todo.md · current` with full path
+`/storage/emulated/0/Documents/todo.md` derived from legacy v1 history. The empty
+`select file` state is verified by code/unit tests only (device already had history).
 
 **Exit criteria:** pick → render data available; top-left title is the file switcher
 (`select file` or open file name; no clock icon); quick-switch popup expands from the
