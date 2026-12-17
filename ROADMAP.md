@@ -22,8 +22,9 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: CLOSED** — awaiting the owner's go-ahead. Only Phase 0 is open.
-When the owner says to start building, begin at Phase 1 and tick items in order.
+**Implementation gate: OPEN** — the owner greenlit implementation starting with the Phase 1
+project skeleton. Work proceeds top-down through this roadmap; tick items only after their
+checks pass.
 
 ---
 
