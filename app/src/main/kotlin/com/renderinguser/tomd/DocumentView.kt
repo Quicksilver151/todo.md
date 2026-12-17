@@ -43,6 +43,7 @@ import dev.todomd.core.TaskStates
 import dev.todomd.core.Theme
 import dev.todomd.core.ThemeCatalog
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Geometry/style for mounting an inline EditText over a row's text area. */
 data class InlineEditGeometry(
@@ -370,6 +371,14 @@ class DocumentView(context: Context) : View(context) {
         animator.interpolator = AccelerateDecelerateInterpolator()
         animator.addUpdateListener { anim ->
             collapseProgress = anim.animatedValue as Float
+            // Shrink/grow the measured view height with the moving content bottom (R9.22):
+            // keeping a fixed old height clipped expansion to zero when no rows follow.
+            val remaining = (collapseShiftPx * (1f - collapseProgress)).roundToInt()
+            collapseHeightOffset = when (collapseAnimMode) {
+                CollapseAnimationMode.COLLAPSE -> remaining
+                CollapseAnimationMode.EXPAND -> -remaining
+            }
+            requestLayout()
             invalidate()
         }
         animator.addListener(object : AnimatorListenerAdapter() {
