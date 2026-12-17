@@ -22,9 +22,9 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN** — the owner greenlit implementation starting with the Phase 1
-project skeleton. Work proceeds top-down through this roadmap; tick items only after their
-checks pass.
+**Implementation gate: OPEN.** Phase 1 (project skeleton) is complete. Next up: Phase 2
+(core line model & parser). Work proceeds top-down through this roadmap; tick items only
+after their checks pass.
 
 ---
 
@@ -49,25 +49,26 @@ clean; nothing pushed by an agent.
 
 ---
 
-## Phase 1 — Gradle project skeleton (gated)
+## Phase 1 — Gradle project skeleton (complete)
 
 Goal: an installable empty app builds and the test task runs. See `PLAN.md` §2, §3, §9.
 
-- [ ] **R1.1** Root build files: `settings.gradle.kts` (`include(":core", ":app")`, Google +
+- [x] **R1.1** Root build files: `settings.gradle.kts` (`include(":core", ":app")`, Google +
       Maven Central repos), `build.gradle.kts` (AGP 8.13.2, Kotlin 2.2.21, apply false),
       `gradle.properties` (`android.useAndroidX=false`, non-transitive R, parallel/caching,
       UTF-8).
-- [ ] **R1.2** Generate and commit the Gradle wrapper (8.14.4, bin distribution) with
+- [x] **R1.2** Generate and commit the Gradle wrapper (8.14.4, bin distribution) with
       `nix develop -c gradle wrapper --gradle-version 8.14.4 --distribution-type bin`.
-- [ ] **R1.3** `:core` module: `kotlin("jvm")`, Java/Kotlin target 17, JUnit 4.13.2,
+- [x] **R1.3** `:core` module: `kotlin("jvm")`, Java/Kotlin target 17, JUnit 4.13.2,
       placeholder source; `:app` module: `com.android.application` + `kotlin-android`,
       namespace/applicationId `dev.todomd.app`, compileSdk 36, `buildToolsVersion = "36.0.0"`,
       minSdk 26, targetSdk 36, release minify + shrinkResources + proguard file, no AndroidX,
       depends on `:core`.
-- [ ] **R1.4** App shell resources: manifest (launcher `MainActivity`, no permissions),
+- [x] **R1.4** App shell resources: manifest (launcher `MainActivity`, no permissions),
       Mocha theme/colors/strings, vector launcher icon, minimal placeholder `MainActivity`.
-- [ ] **R1.5** Verify `nix develop -c ./gradlew test assembleDebug`; record APK path/size.
-- [ ] **R1.6** Commit skeleton (`chore(build): …`) after checks pass.
+- [x] **R1.5** Verify `nix develop -c ./gradlew test assembleDebug`; record APK path/size. **Verified 2026-12-17:** 1 core smoke test passes;
+      debug APK `app/build/outputs/apk/debug/app-debug.apk` (856,896 bytes).
+- [x] **R1.6** Commit skeleton (`chore(build): …`) after checks pass.
 
 **Exit criteria:** fresh clone + `nix develop` + `./gradlew test assembleDebug` succeeds;
 debug APK exists; `./gradlew test` runs (even with zero tests).
