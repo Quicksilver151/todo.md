@@ -98,7 +98,8 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   (the highest level) at the bottom and immediately opens the inline editor/keyboard; hold
   **H+** to pick a heading level from a bottom sheet and add that level from the start.
 - Drag a handle to reorder whole subtrees with a drop-position indicator and edge
-  auto-scroll; indentation follows the new siblings. Tasks/bullets have full placement
+  auto-scroll whose speed ramps up the closer/past the viewport edge you drag; indentation
+  follows the new siblings. Tasks/bullets have full placement
   freedom — drop them before/after any heading, task, bullet, prose, or code row (including
   between headings under any parent), or nest under another list item. Dragging a row and
   leaving it back in its original place is a valid no-op drop — the original slot is

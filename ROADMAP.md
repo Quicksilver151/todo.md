@@ -935,12 +935,14 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       horizontal row; scrolled-to-bottom screenshot shows task 30 and its drag handle fully
       above the FABs (artifacts `build/device-qa/20261218-phase9/qa-long-list-top.png`,
       `qa-long-list-bottom.png`). Test file used; user file untouched.
-- [ ] **R9.24** Fix drag edge auto-scroll for both items and headings: `dragAutoScroll`
-      used `parent as? ScrollView` but DocumentView's parent is the `documentContainer`
-      FrameLayout, so it returned early and never scrolled; use `findScrollView()` ancestor
-      lookup, keep offset/pointer coordinate tracking correct while scrolling, extract pure
-      edge-delta helper + JVM tests (top/bottom/inside/step); build/tests only (no device per
-      owner), commit (`fix(ui): enable edge auto-scroll while dragging any row`).
+- [ ] **R9.24** Fix drag edge auto-scroll for both items and headings and make speed
+      edge-depth adjustable: `dragAutoScroll` used `parent as? ScrollView` but DocumentView's
+      parent is the `documentContainer` FrameLayout, so it returned early and never scrolled;
+      use `findScrollView()` ancestor lookup, keep offset/pointer coordinate tracking correct
+      while scrolling, add linear speed ramp in 48dp edge zone (0 at boundary to ~24dp/frame
+      max at/past edge) with fractional pixel accumulation, extract pure edge-step helper +
+      JVM tests (top/bottom/inside/ramp/clamp); build/tests only (no device per owner),
+      commit (`fix(ui): enable speed-ramped edge auto-scroll while dragging any row`).
 - [x] **R9.10** Give list items full placement freedom: item drag targets any visible row
       (headings, tasks/bullets across sections, prose, code; child only under list items),
       dropping before/after a heading inserts at that heading boundary (e.g. item between
