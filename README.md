@@ -98,8 +98,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
   edge auto-scroll; indentation follows the new siblings. Grabbing a heading handle
   temporarily collapses all headings of that level so cascading heading sections move
-  cleanly; heading moves/deletes cascade through nested subheadings, with delete
-  confirmation counting nested tasks too.
+  cleanly; headings can move within or across parent headings (drop before/after a
+  same-level heading, or onto a higher-level heading to become its child subsection), and
+  heading moves/deletes cascade through nested subheadings, with delete confirmation
+  counting nested tasks too.
 - Swipe-left to delete a block or subtree: a red backing with a trash icon is revealed
   behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
   original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for

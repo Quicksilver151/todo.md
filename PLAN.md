@@ -519,8 +519,12 @@ after a row of the same heading section, or inside a parent when horizontal posi
 target indicates nesting). Auto-scroll when near the top/bottom edge. On release the whole
 subtree (children + continuation lines) is moved as one block to the drop position; indent is
 adopted from the new siblings (or nests under the preceding task), and the edit is written.
-Reordering never crosses a heading boundary (a heading may move among its siblings as a
-whole section). Invalid drops (into own subtree, outside the list) cancel with a snap-back.
+Reordering list items never crosses a heading boundary. **Headings may move among same-level
+headings anywhere in the document, including under a different higher-level parent, and may
+be dropped onto a higher-level heading to become its child subsection** (the moved heading's
+cascading subtree inserts before/after the target sibling or at the end of the target
+parent's section, adopting that hierarchy; drops into own subtree or onto a deeper-level
+heading are refused). Invalid drops cancel with a snap-back.
 **Grabbing a heading's drag handle temporarily collapses all headings of that level**
 (their nested content is hidden, including the dragged section) so same-level heading
 sections compactly move as whole cascading sections; on drop the heading section is
@@ -836,7 +840,9 @@ full width behind side insets; + appends empty task at bottom
 of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
 keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
-collapses all headings of that level so cascading heading sections move properly); heading
+collapses all headings of that level so cascading heading sections move properly; headings
+may move before/after same-level headings under other parents or be dropped onto a
+higher-level heading to become its child subsection); heading
 deletion cascades through nested subheadings and counts nested tasks for its confirm
 dialog; swipe-left delete with revealed red backing
 + trash icon ("Deleted · Undo" pill); holding during scroll never opens the variant
