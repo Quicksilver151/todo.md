@@ -727,6 +727,10 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       bottom sheet, heading-drag same-level collapse and cascading delete confirm counting
       nested tasks, keyboard resizing, cursor/keyboard removed on keyboard close and on any
       other interaction without overlap); commit (`feat(ui): …`).
+- [ ] **R9.7** Fix landscape edge-to-edge header ribbon: remove horizontal root padding so
+      the mantle top bar spans the full screen width including landscape side insets; apply
+      left/right insets only to top-bar inner padding and content area padding; verify
+      landscape screenshot. Commit with Phase 9 (`fix(ui): span header ribbon edge-to-edge`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -835,6 +839,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — landscape header ribbon did not cover the full width on the left because horizontal insets padded the root. Documented/queued R9.7: ribbon background edge-to-edge full width, horizontal insets only on top-bar inner padding + content area padding. Updated PLAN §7.1/§10, README and change log; no phase/order change. | Owner reported landscape ribbon inset bug (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner changes during Phase 9 — new **+** tasks and **H+** headings append at the bottom of the list/document (not current section); **holding H+** opens the bottom-sheet H1–H6 vertical picker and creates the empty heading at the chosen level from the start. Updated PLAN §7.2/§7.4/§10, README, R9.5/R9.6 and change log; no phase/order change. | Owner requested bottom insertion and H+ long-press level picker (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — inline editor cursor/keyboard lingered and overlapped when moving items, collapsing headings, or other actions. Documented that closing keyboard or any other interaction (outside touch—first consumed—scroll, drag/reorder, swipe, heading collapse, menus/pickers, FABs, top-bar/file controls) finishes inline editing and hides cursor+keyboard before proceeding. Updated PLAN §7.2/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported inline editor cursor/keyboard overlap (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug reports during Phase 9 — (1) no confirm popup when deleting cascading headings because task count used only the flat section before the next heading; heading delete/section count now covers the entire cascading section including nested subheading tasks and confirms whenever count > 0; (2) cursor lingered in the inline editor after closing the keyboard; closing keyboard now finishes/commits the inline edit and removes the cursor. Updated PLAN §7.2/§7.4/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported missing cascade delete confirm and lingering cursor (2026-12-17). |

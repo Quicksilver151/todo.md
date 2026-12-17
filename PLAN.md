@@ -426,9 +426,12 @@ icon buttons on top, document list in the middle, floating **H+** / **+** button
 - **Window insets / edge-to-edge:** the activity draws edge-to-edge (enforced on Android 15+
   with targetSdk 36, enabled explicitly on API 26–34). The top bar's mantle background extends
   behind the status bar and its content is padded down by the status-bar/cutout top inset
-  (height = 56dp + top inset) so status-bar icons never overlap the title or ribbon icons;
-  content clears the navigation bar via bottom padding and landscape cutouts via horizontal
-  insets.
+  (height = 56dp + top inset) so status-bar icons never overlap the title or ribbon icons.
+  The mantle ribbon background spans the full screen width including landscape left/right
+  system-bar/cutout side insets; horizontal insets are applied only to top-bar inner padding
+  and content-area horizontal padding, never to the root container, so the ribbon reaches
+  both screen edges. Content clears the navigation bar via bottom padding and landscape
+  cutouts via content horizontal padding.
 - No other chrome in the top bar. Empty state: centered title, one-line explanation, and an
   "Open a Markdown file" button.
 
@@ -828,7 +831,8 @@ heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle
 text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
 cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
 keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
-finishes inline editing and hides keyboard/cursor first); + appends empty task at bottom
+finishes inline editing and hides keyboard/cursor first); landscape header ribbon spans
+full width behind side insets; + appends empty task at bottom
 of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
 keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading

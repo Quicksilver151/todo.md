@@ -123,6 +123,7 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   mark (lavender M with green check on a dark tile) plus check, star, question,
   in-progress and important tiles built from the same reference Material glyphs. Switch
   from Settings; the choice persists and leaves document data untouched.
+- Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape.
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 
