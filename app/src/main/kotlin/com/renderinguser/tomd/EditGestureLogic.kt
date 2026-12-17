@@ -44,6 +44,32 @@ private data class HeadingDropSlot(
 object EditGestureLogic {
     const val SWIPE_DELETE_WIDTH_FRACTION = 0.35f
     const val SWIPE_DELETE_DP = 96f
+    const val DRAG_EDGE_SCROLL_ZONE_DP = 48f
+    const val DRAG_EDGE_SCROLL_MAX_DP = 24f
+
+    /**
+     * Signed per-frame drag auto-scroll step (negative = scroll up/toward top, positive =
+     * scroll down/toward bottom). Speed ramps linearly from 0 at the inner edge-zone
+     * boundary to ±[maxStepPx] at/past the viewport edge (PLAN.md §7.3).
+     */
+    fun dragAutoScrollStep(
+        viewportTop: Float,
+        viewportBottom: Float,
+        touchY: Float,
+        edgeZonePx: Float,
+        maxStepPx: Float,
+    ): Float {
+        if (edgeZonePx <= 0f || maxStepPx <= 0f) return 0f
+        if (touchY < viewportTop + edgeZonePx) {
+            val depth = (viewportTop + edgeZonePx - touchY).coerceIn(0f, edgeZonePx)
+            return -maxStepPx * (depth / edgeZonePx)
+        }
+        if (touchY > viewportBottom - edgeZonePx) {
+            val depth = (touchY - (viewportBottom - edgeZonePx)).coerceIn(0f, edgeZonePx)
+            return maxStepPx * (depth / edgeZonePx)
+        }
+        return 0f
+    }
 
     /** Delete once the leftward drag passes 35% of view width or 96dp (whichever is reached first). */
     fun swipeDeleteThresholdPx(widthPx: Int, density: Float): Float =

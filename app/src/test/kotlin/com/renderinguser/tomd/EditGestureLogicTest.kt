@@ -27,6 +27,32 @@ class EditGestureLogicTest {
     }
 
     @Test
+    fun dragAutoScrollSpeedRampsWithEdgeDepthAndDirection() {
+        val top = 100f
+        val bottom = 1100f
+        val zone = 100f
+        val maxStep = 24f
+        // Outside both edge zones -> no scroll.
+        assertEquals(0f, EditGestureLogic.dragAutoScrollStep(top, bottom, 500f, zone, maxStep), 0.001f)
+        // Exactly at inner zone boundaries -> zero speed.
+        assertEquals(0f, EditGestureLogic.dragAutoScrollStep(top, bottom, 200f, zone, maxStep), 0.001f)
+        assertEquals(0f, EditGestureLogic.dragAutoScrollStep(top, bottom, 1000f, zone, maxStep), 0.001f)
+        // Halfway into either edge zone -> half speed, correct direction.
+        assertEquals(-12f, EditGestureLogic.dragAutoScrollStep(top, bottom, 150f, zone, maxStep), 0.001f)
+        assertEquals(12f, EditGestureLogic.dragAutoScrollStep(top, bottom, 1050f, zone, maxStep), 0.001f)
+        // At or past the viewport edge -> capped max speed.
+        assertEquals(-24f, EditGestureLogic.dragAutoScrollStep(top, bottom, 100f, zone, maxStep), 0.001f)
+        assertEquals(-24f, EditGestureLogic.dragAutoScrollStep(top, bottom, 20f, zone, maxStep), 0.001f)
+        assertEquals(24f, EditGestureLogic.dragAutoScrollStep(top, bottom, 1100f, zone, maxStep), 0.001f)
+        assertEquals(24f, EditGestureLogic.dragAutoScrollStep(top, bottom, 1300f, zone, maxStep), 0.001f)
+        // Quarter-depth in bottom zone -> quarter speed (adjustable continuously).
+        assertEquals(6f, EditGestureLogic.dragAutoScrollStep(top, bottom, 1025f, zone, maxStep), 0.001f)
+        // Degenerate configuration never scrolls.
+        assertEquals(0f, EditGestureLogic.dragAutoScrollStep(top, bottom, 100f, 0f, maxStep), 0.001f)
+        assertEquals(0f, EditGestureLogic.dragAutoScrollStep(top, bottom, 100f, zone, 0f), 0.001f)
+    }
+
+    @Test
     fun swipeAlphaFadesWithDistanceAndClamps() {
         assertEquals(255, EditGestureLogic.swipeAlpha(0f, 1000))
         assertEquals(255, EditGestureLogic.swipeAlpha(20f, 1000))

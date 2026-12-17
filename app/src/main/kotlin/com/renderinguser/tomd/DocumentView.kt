@@ -154,6 +154,7 @@ class DocumentView(context: Context) : View(context) {
     private var dragOffsetX = 0f
     private var dragOffsetY = 0f
     private var dragTouchY = 0f
+    private var dragAutoScrollRemainder = 0f
     private var dragRows: List<GestureRow> = emptyList()
     private var dragTarget: GestureDrop? = null
     private var dragRowIds: Set<Int> = emptySet()
@@ -173,19 +174,29 @@ class DocumentView(context: Context) : View(context) {
     private val dragAutoScroll = object : Runnable {
         override fun run() {
             if (!dragging) return
-            val scroll = parent as? ScrollView ?: return
+            // DocumentView is wrapped in documentContainer; resolve the ancestor ScrollView.
+            val scroll = findScrollView() ?: return
             val viewportTop = scroll.scrollY.toFloat()
             val viewportBottom = viewportTop + scroll.height
-            val edge = dp(48f)
-            val step = dp(10f)
-            val delta = when {
-                dragTouchY < viewportTop + edge -> -step
-                dragTouchY > viewportBottom - edge -> step
-                else -> 0f
+            val delta = EditGestureLogic.dragAutoScrollStep(
+                viewportTop = viewportTop,
+                viewportBottom = viewportBottom,
+                touchY = dragTouchY,
+                edgeZonePx = dp(EditGestureLogic.DRAG_EDGE_SCROLL_ZONE_DP),
+                maxStepPx = dp(EditGestureLogic.DRAG_EDGE_SCROLL_MAX_DP),
+            )
+            if (delta == 0f) {
+                dragAutoScrollRemainder = 0f
+                postOnAnimation(this)
+                return
             }
-            if (delta != 0f) {
+            // Accumulate fractions so slow edge speeds still scroll smoothly.
+            val wanted = delta + dragAutoScrollRemainder
+            val stepInt = wanted.toInt()
+            dragAutoScrollRemainder = wanted - stepInt
+            if (stepInt != 0) {
                 val before = scroll.scrollY
-                scroll.scrollBy(0, delta.toInt())
+                scroll.scrollBy(0, stepInt)
                 val actual = (scroll.scrollY - before).toFloat()
                 if (actual != 0f) {
                     dragTouchY += actual
@@ -1249,6 +1260,7 @@ class DocumentView(context: Context) : View(context) {
         dragging = false
         dragInfo = null
         dragTarget = null
+        dragAutoScrollRemainder = 0f
         dragRows = emptyList()
         dragRowIds = emptySet()
         dragBlockId = -1
@@ -1319,6 +1331,7 @@ class DocumentView(context: Context) : View(context) {
             val rowLine = rowBlock?.startLine ?: -1
             rowLine in dragStartLine..dragEndLine || rowInfo.row.blockId == dragBlockId
         }.map { it.row.blockId }.toSet()
+        dragAutoScrollRemainder = 0f
         updateDragTarget()
         postOnAnimation(dragAutoScroll)
         invalidate()
@@ -1389,6 +1402,7 @@ class DocumentView(context: Context) : View(context) {
         dragging = false
         dragInfo = null
         dragTarget = null
+        dragAutoScrollRemainder = 0f
         dragRows = emptyList()
         dragRowIds = emptySet()
         dragBlockId = -1
