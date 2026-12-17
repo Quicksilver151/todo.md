@@ -725,7 +725,9 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       immediately appends an empty H1 (highest level) heading at the bottom of the document
       with blank-line separation, scrolls to it and opens the inline editor with keyboard;
       **holding H+ opens the bottom-sheet H1–H6 level picker and appends the new empty
-      heading at the chosen level**. No add dialogs.
+      heading at the chosen level**. No add dialogs. **Bottom-row scroll uses an absolute
+      target and re-runs after IME insets resize the viewport so newly added bottom items
+      stay visible above the keyboard.**
 - [x] **R9.6** Unit tests for gesture helpers (drop target resolution incl. heading drops,
       reorder mapping, swipe threshold decisions), core heading cascade delete/move/reorder
       tests, and DocumentRows forced-collapse tests; manual gesture QA checklist (including
@@ -874,6 +876,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug report — newly added bottom item was scrolled before keyboard opened and then hidden; root causes: bottom scroll target treated as delta instead of absolute scrollY and not re-run on IME inset resize. Updated PLAN §7.2/§10 and R9.5: absolute bottom target + re-scroll on IME inset changes; no phase/order change. | Owner reported new bottom item hidden after keyboard opens (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner clarified title tap feedback bug — the circle stopped just after the first character and extended toward the notification area. Replaced planned wrap/spacer wording: title keeps full remaining ribbon width with inner start padding; bounded rounded-rect ripple spans full title bounds from left content edge to icon buttons, clipped to title bounds (not status bar). Added R9.8 and updated PLAN §7.1/§10 + change log; no phase/order change; next phase still Phase 10. | Owner clarified title ripple should span all the way left without covering notification area (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner request during Phase 9 — allow headings to move under different higher-level headings. Updated R9.2: same-level heading reorder across parents (before/after target sibling) and dropping a heading onto a higher-level heading inserts its cascading section as that parent's child subsection; drops into own subtree/deeper-level heading refused. No phase/order change. | Owner requested cross-parent heading moves (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — landscape header ribbon did not cover the full width on the left because horizontal insets padded the root. Documented/queued R9.7: ribbon background edge-to-edge full width, horizontal insets only on top-bar inner padding + content area padding. Updated PLAN §7.1/§10, README and change log; no phase/order change. | Owner reported landscape ribbon inset bug (2026-12-17). |
