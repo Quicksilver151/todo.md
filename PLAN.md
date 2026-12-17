@@ -593,8 +593,10 @@ heading title in edit mode mounts a styled `EditText` exactly over that row's te
 color/size/bold, transparent background, no border, text cursor accent), hides the row's
 painted text while editing, and opens the keyboard with the cursor at the end. IME Done or
 losing focus commits the raw inline Markdown (line breaks sanitized to spaces) through
-`setItemText`/`editHeading` with conflict safety; Back cancels without writing. Empty new
-items open straight into this inline editor.
+`setItemText`/`editHeading` with conflict safety; Back cancels without writing. **When the
+on-screen keyboard is closed while inline editing, the editor commits/finishes and its
+cursor disappears** (no lingering focused cursor after IME hides). Empty new items open
+straight into this inline editor.
 
 **Add task (`+` FAB):** immediately inserts an **empty task (`- [ ]`) at the end of the
 current section's list** (the section of the last row the user interacted with, else the
@@ -609,7 +611,10 @@ do the same with H1 default next to the chosen section/task; level can be change
 from the heading handle menu or by holding the heading to open the level picker.
 
 **Delete:** from menu removes the whole subtree (confirmation states how many tasks are
-included); swipe-delete uses the Undo pill instead.
+included; **heading deletion confirmation counts every task in the cascading section,
+including nested subheadings, and must show the confirm dialog whenever that count is > 0**);
+swipe-delete uses the Undo pill instead (heading swipe also confirms when any cascaded task
+exists).
 
 ### 7.5 Edit feedback
 
@@ -812,12 +817,14 @@ selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; 
 state and dismisses, outside/Back cancels without writing); tap heading collapses; hold
 heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle; inline
 text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
-cancels; keyboard resizes list above IME so bottom rows stay visible); + adds empty task
+cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
+keyboard removes the editor cursor); + adds empty task
 at current section list end and opens inline keyboard; H+
 adds empty H1 heading and opens inline keyboard; drag-handle reorder
 (including nested subtrees and auto-scroll; "Moved · Undo" pill; grabbing a heading
 collapses all headings of that level so cascading heading sections move properly); heading
-deletion cascades through nested subheadings; swipe-left delete with revealed red backing
+deletion cascades through nested subheadings and counts nested tasks for its confirm
+dialog; swipe-left delete with revealed red backing
 + trash icon ("Deleted · Undo" pill); holding during scroll never opens the variant
 picker; H+ / + FABs;
 revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each

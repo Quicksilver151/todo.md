@@ -699,14 +699,16 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       bold, painted text hidden while editing) and opens the keyboard; IME Done/focus loss
       commits via `setItemText`/`editHeading`, Back cancels. Window uses `adjustResize` +
       live **IME inset bottom padding on the content area so the list shrinks above the
-      keyboard** (bottom rows never covered). Checkbox tap toggles; heading
+      keyboard** (bottom rows never covered); closing the keyboard commits/finishes the
+      inline editor and removes its cursor. Checkbox tap toggles; heading
       chevron tap collapses; holding a task row opens the state picker; **holding a heading
       opens the dark compact bottom-sheet vertical H1–H6 level picker** (like variant sheet;
       `#` prefixes + colored heading previews; tap applies `editHeading(level)`). Context
       menus opened by holding `≡` handle (tasks/bullets) or heading handle (heading ops:
       rename inline, change level, add task below, add heading after, move section, expand/
-      collapse, delete with child-count confirmation); heading deletes/moves cascade through
-      nested subheadings until next same/higher-level heading.
+      collapse, delete with child-count confirmation that counts every task in the cascading
+      nested subheadings so heading delete confirms whenever any task is included); heading
+      deletes/moves cascade through nested subheadings until next same/higher-level heading.
 - [ ] **R9.5** FAB actions: **+** immediately inserts an empty task at end of current
       section's list (track last-interacted section; fallback last section/end), scrolls to
       it and opens the inline editor with keyboard; **H+** immediately inserts an empty H1
@@ -717,8 +719,8 @@ menus, text editing. See `PLAN.md` §5, §7.2–7.5.
       tests, and DocumentRows forced-collapse tests; manual gesture QA checklist (including
       red+trash swipe reveal, correct Deleted/Moved Undo labels, touch-cancel during scroll
       never opening the variant picker/menus, inline editing/keyboard, H1 + empty adds,
-      heading level bottom sheet, heading-drag same-level collapse and cascading delete,
-      keyboard resizing list so bottom items stay visible); commit (`feat(ui): …`).
+      heading level bottom sheet, heading-drag same-level collapse and cascading delete
+      confirm counting nested tasks, keyboard resizing and cursor removed on keyboard close); commit (`feat(ui): …`).
 
 **Exit criteria:** every `PLAN.md` §5 operation reachable from UI; drag reorder/swipe delete/
 undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gesture writes.
@@ -827,6 +829,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | **Whole-roadmap refactor:** owner bug reports during Phase 9 — (1) no confirm popup when deleting cascading headings because task count used only the flat section before the next heading; heading delete/section count now covers the entire cascading section including nested subheading tasks and confirms whenever count > 0; (2) cursor lingered in the inline editor after closing the keyboard; closing keyboard now finishes/commits the inline edit and removes the cursor. Updated PLAN §7.2/§7.4/§10, README, R9.4/R9.6 and change log; no phase/order change. | Owner reported missing cascade delete confirm and lingering cursor (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — on-screen keyboard covered bottom list items during inline editing. Documented window `ADJUST_RESIZE` + live IME inset bottom padding on the content area so ScrollView/FABs shrink above keyboard in PLAN §7.2/§10, README and R9.4/R9.6 QA; no phase/order change. | Owner requested keyboard resizing (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner design changes during Phase 9 — replace text-edit popups with in-place inline text editing; **+** immediately adds an empty task to current section list end, scrolls to it and opens keyboard; **H+** adds an empty H1 (highest level) heading inline with keyboard; holding a heading opens a bottom-sheet vertical H1–H6 level picker like variants; grabbing a heading handle collapses all headings of that level so cascading heading sections move properly; heading deletion/move cascades through nested subheadings until next same/higher-level heading. Updated PLAN §5/§7.2–§7.5/§10, README, Phase 9 R9.2/R9.4/R9.5/R9.6 and change log; re-read phases — no phase/order change. | Owner requested inline editing, inline add, heading level sheet, heading drag collapse and cascading delete (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner bug report during Phase 9 — holding while scrolling opened the variant picker because the child view did not forward ScrollView's touch-cancel to its gesture detector. Documented in PLAN §7.2/§10 and R9.6 QA that scroll/touch cancellation cancels pending long-press (never opens picker/menus); no phase/order change. | Owner reported long-press firing during scroll (2026-12-17). |

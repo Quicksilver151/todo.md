@@ -87,7 +87,8 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   context menu.
 - **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
   toggle, in-place text editing (tap task/bullet text or a heading title — no popup dialog;
-  the list resizes above the on-screen keyboard), hold a heading for the vertical H1–H6
+  the list resizes above the on-screen keyboard and closing it removes the cursor), hold a
+  heading for the vertical H1–H6
   level picker, hold a handle for its context menu,
   and floating **H+** and **+** buttons. **+** adds an empty task at the end of the section
   list and immediately opens the inline editor/keyboard; **H+** adds an empty H1 heading
@@ -95,7 +96,8 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 - Drag a handle to reorder whole subtrees within a section with a drop-position indicator and
   edge auto-scroll; indentation follows the new siblings. Grabbing a heading handle
   temporarily collapses all headings of that level so cascading heading sections move
-  cleanly; heading moves/deletes cascade through nested subheadings.
+  cleanly; heading moves/deletes cascade through nested subheadings, with delete
+  confirmation counting nested tasks too.
 - Swipe-left to delete a block or subtree: a red backing with a trash icon is revealed
   behind the row as it slides, with a short-lived **Deleted · Undo** pill that restores the
   original bytes. Reorders/moves show a **Moved · Undo** pill instead. Menu deletes ask for
