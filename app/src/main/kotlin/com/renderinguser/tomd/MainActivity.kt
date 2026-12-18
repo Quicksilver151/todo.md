@@ -251,7 +251,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
         settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
             if (inlineEditor != null) commitInlineEdit()
-            Toast.makeText(this, R.string.settings_not_ready, Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
         for (button in listOf(modeButton, folderButton, settingsButton)) topBar.addView(button)
         topBar.addView(titleView, 0)

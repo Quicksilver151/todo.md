@@ -31,7 +31,17 @@
     <string name="forget">Forget</string>
     <string name="forgotten_format">Forgot %1$s</string>
     <string name="current_cant_forget">The current file cannot be forgotten.</string>
-    <string name="settings_not_ready">Settings are not available yet.</string>
+    <string name="settings_title">Settings</string>
+    <string name="cd_back">Back</string>
+    <string name="settings_theme_section">Theme</string>
+    <string name="settings_accent_section">Accent color</string>
+    <string name="settings_reset_accent">Reset to theme default</string>
+    <string name="settings_app_icon_section">App icon</string>
+    <string name="settings_app_icon_note">The launcher may take a moment to update. Document data is untouched.</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_about_body">todo.md\nVersion %1$s\nFiles sync externally (for example with Syncthing); todo.md only edits them locally.</string>
+    <string name="settings_item_format">%1$s</string>
+    <string name="settings_selected_format">%1$s, selected</string>
 
     <!-- Edit mode, FABs, menus and dialogs -->
     <string name="cd_add_task">Add task</string>
