@@ -1,5 +1,30 @@
 package dev.todomd.core
 
+/** A named theme family whose variants are ordered darkest → lightest (PLAN.md §7.6). */
+data class ThemeFamily(
+    val id: String,
+    val displayName: String,
+    /** Variants in dark→light display order. */
+    val themes: List<Theme>,
+) {
+    init {
+        require(id.isNotBlank()) { "Theme family id must not be blank" }
+        require(displayName.isNotBlank()) { "Theme family displayName must not be blank" }
+        require(themes.isNotEmpty()) { "Theme family $id must have at least one theme" }
+    }
+
+    /** Short label for a variant tile inside this family (e.g. "Mocha", "Dark", "Light"). */
+    fun shortName(theme: Theme): String {
+        val full = theme.displayName
+        return when {
+            full.equals(displayName, ignoreCase = true) -> if (theme.isLight) "Light" else "Dark"
+            full.startsWith(displayName + " ", ignoreCase = true) ->
+                full.substring(displayName.length + 1).trim()
+            else -> full
+        }
+    }
+}
+
 /**
  * Built-in themes. Catppuccin Mocha with a lavender accent is the default (PLAN.md §7.6).
  * Every theme defines all 12 base roles and all 14 accent roles.
@@ -124,6 +149,25 @@ object ThemeCatalog {
         ),
     )
 
+    val NORD_LIGHT: Theme = Theme(
+        id = "nord-light",
+        displayName = "Nord Light",
+        isLight = true,
+        defaultAccent = AccentRole.SKY,
+        baseColors = base(
+            "#eceff4", "#e5e9f0", "#d8dee9",
+            "#dfe3ec", "#d3d9e5", "#c2c9d6",
+            "#97a2b8", "#7b88a1", "#616e88",
+            "#4c566a", "#3b4252", "#2e3440",
+        ),
+        accentColors = accents(
+            "#b76e79", "#c26a77", "#b48ead", "#8f6aa8",
+            "#bf616a", "#a34d57", "#bf6b3a", "#b58a2a",
+            "#5e8a57", "#3f8c8a", "#4f86a8", "#3b7ea1",
+            "#5e81ac", "#6d7fa8",
+        ),
+    )
+
     // ----- Gruvbox ----------------------------------------------------------------------
 
     val GRUVBOX_DARK: Theme = Theme(
@@ -161,6 +205,86 @@ object ThemeCatalog {
             "#9d0006", "#cc241d", "#af3a03", "#b57614",
             "#79740e", "#427b58", "#2a7f8f", "#0e7490",
             "#076678", "#7c5e99",
+        ),
+    )
+
+    // ----- Material ---------------------------------------------------------------------
+
+    val MATERIAL_DARK: Theme = Theme(
+        id = "material-dark",
+        displayName = "Material Dark",
+        isLight = false,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#121212", "#0e0e0e", "#000000",
+            "#1e1e1e", "#2c2c2c", "#3a3a3a",
+            "#616161", "#757575", "#9e9e9e",
+            "#bdbdbd", "#e0e0e0", "#ffffff",
+        ),
+        accentColors = accents(
+            "#ef9a9a", "#f48fb1", "#f06292", "#ce93d8",
+            "#ef5350", "#e57373", "#ffb74d", "#fff176",
+            "#81c784", "#4db6ac", "#4fc3f7", "#64b5f6",
+            "#42a5f5", "#b39ddb",
+        ),
+    )
+
+    val MATERIAL_LIGHT: Theme = Theme(
+        id = "material-light",
+        displayName = "Material Light",
+        isLight = true,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#fafafa", "#f5f5f5", "#eeeeee",
+            "#ffffff", "#f0f0f0", "#e0e0e0",
+            "#9e9e9e", "#757575", "#616161",
+            "#5f6368", "#424242", "#212121",
+        ),
+        accentColors = accents(
+            "#c62828", "#ad1457", "#d81b60", "#8e24aa",
+            "#d32f2f", "#b71c1c", "#ef6c00", "#f9a825",
+            "#2e7d32", "#00695c", "#0277bd", "#1565c0",
+            "#1976d2", "#5e35b1",
+        ),
+    )
+
+    // ----- GitHub -----------------------------------------------------------------------
+
+    val GITHUB_DARK: Theme = Theme(
+        id = "github-dark",
+        displayName = "GitHub Dark",
+        isLight = false,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#0d1117", "#010409", "#000000",
+            "#161b22", "#21262d", "#30363d",
+            "#484f58", "#6e7681", "#8b949e",
+            "#8b949e", "#b1bac4", "#e6edf3",
+        ),
+        accentColors = accents(
+            "#f9a8a8", "#f778ba", "#db61a2", "#bc8cff",
+            "#f85149", "#da3633", "#ffa657", "#e3b341",
+            "#3fb950", "#39c5cf", "#56d4dd", "#2f81f7",
+            "#58a6ff", "#a371f7",
+        ),
+    )
+
+    val GITHUB_LIGHT: Theme = Theme(
+        id = "github-light",
+        displayName = "GitHub Light",
+        isLight = true,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#ffffff", "#f6f8fa", "#eaeef2",
+            "#f6f8fa", "#eaeef2", "#d0d7de",
+            "#8c959f", "#6e7781", "#57606a",
+            "#57606a", "#424a53", "#1f2328",
+        ),
+        accentColors = accents(
+            "#c44343", "#bf4b8a", "#bf3989", "#8250df",
+            "#cf222e", "#a40e26", "#bc4c00", "#9a6700",
+            "#1a7f37", "#1b7c83", "#0e8a9f", "#218bff",
+            "#0969da", "#6e40c9",
         ),
     )
 
@@ -206,6 +330,25 @@ object ThemeCatalog {
         ),
     )
 
+    val TOKYO_NIGHT_DAY: Theme = Theme(
+        id = "tokyo-night-day",
+        displayName = "Tokyo Night Day",
+        isLight = true,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#e1e2e7", "#d5d6db", "#c4c8da",
+            "#d5d6db", "#c4c8da", "#b6b9ca",
+            "#9699a3", "#73768f", "#5f6385",
+            "#6172b0", "#4f5f9f", "#3760bf",
+        ),
+        accentColors = accents(
+            "#d68284", "#c86d7d", "#c75b8c", "#9854f1",
+            "#f52a65", "#c53b63", "#b15c00", "#8c6c3e",
+            "#587539", "#007197", "#3b8fb0", "#2e7de9",
+            "#2b6cd4", "#7847bd",
+        ),
+    )
+
     // ----- One Dark ---------------------------------------------------------------------
 
     val ONE_DARK: Theme = Theme(
@@ -227,6 +370,25 @@ object ThemeCatalog {
         ),
     )
 
+    val ONE_LIGHT: Theme = Theme(
+        id = "one-light",
+        displayName = "One Light",
+        isLight = true,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#fafafa", "#f0f0f1", "#e5e5e6",
+            "#f0f0f1", "#e5e5e6", "#d4d4d6",
+            "#a0a1a7", "#80828b", "#696c77",
+            "#696c77", "#4b4d57", "#383a42",
+        ),
+        accentColors = accents(
+            "#c95d63", "#d15b6a", "#c678dd", "#a626a4",
+            "#e45649", "#a9433b", "#d75f00", "#986801",
+            "#50a14f", "#0f8b8d", "#0184bc", "#2b7bb9",
+            "#4078f2", "#7c66dc",
+        ),
+    )
+
     // ----- Rosé Pine --------------------------------------------------------------------
 
     val ROSE_PINE: Theme = Theme(
@@ -245,6 +407,46 @@ object ThemeCatalog {
             "#eb6f92", "#b4637a", "#f5a97f", "#f6c177",
             "#9fc7a5", "#7fc8c0", "#9ccfd8", "#5a94ad",
             "#31748f", "#d5c0f0",
+        ),
+    )
+
+    val ROSE_PINE_DAWN: Theme = Theme(
+        id = "rose-pine-dawn",
+        displayName = "Rosé Pine Dawn",
+        isLight = true,
+        defaultAccent = AccentRole.MAUVE,
+        baseColors = base(
+            "#faf4ed", "#f2e9e1", "#dfdad9",
+            "#fffaf3", "#f4ede8", "#dfdad9",
+            "#9893a5", "#797593", "#6f6b86",
+            "#797593", "#6e6a86", "#575279",
+        ),
+        accentColors = accents(
+            "#d7827e", "#cf7a80", "#b4637a", "#907aa9",
+            "#b4637a", "#8f475f", "#ea9d34", "#c98f2e",
+            "#4f8f73", "#56949f", "#5b9bb0", "#3f7fa3",
+            "#286983", "#8a79a8",
+        ),
+    )
+
+    // ----- Ayu --------------------------------------------------------------------------
+
+    val AYU_DARK: Theme = Theme(
+        id = "ayu-dark",
+        displayName = "Ayu Dark",
+        isLight = false,
+        defaultAccent = AccentRole.BLUE,
+        baseColors = base(
+            "#0b0e14", "#070a0f", "#05070b",
+            "#131721", "#1c212c", "#2a303c",
+            "#565b66", "#6c7380", "#8a919c",
+            "#7f858f", "#a0a3a8", "#bfbdb6",
+        ),
+        accentColors = accents(
+            "#ffb8c6", "#ff9daa", "#f08fb0", "#d2a6ff",
+            "#f07178", "#d95765", "#ff8f40", "#ffb454",
+            "#aad94c", "#73d0c8", "#5ccfe6", "#59c2ff",
+            "#39bae6", "#c2a6ff",
         ),
     )
 
@@ -292,14 +494,38 @@ object ThemeCatalog {
         FRAPPE,
         LATTE,
         NORD,
+        NORD_LIGHT,
         GRUVBOX_DARK,
         GRUVBOX_LIGHT,
-        DRACULA,
+        MATERIAL_DARK,
+        MATERIAL_LIGHT,
+        GITHUB_DARK,
+        GITHUB_LIGHT,
         TOKYO_NIGHT,
+        TOKYO_NIGHT_DAY,
         ONE_DARK,
+        ONE_LIGHT,
         ROSE_PINE,
+        ROSE_PINE_DAWN,
+        AYU_DARK,
+        DRACULA,
         SOLARIZED_DARK,
         SOLARIZED_LIGHT,
+    )
+
+    /** Theme families in Settings display order; each family's variants are dark→light. */
+    val families: List<ThemeFamily> = listOf(
+        ThemeFamily("catppuccin", "Catppuccin", listOf(MOCHA, MACCHIATO, FRAPPE, LATTE)),
+        ThemeFamily("nord", "Nord", listOf(NORD, NORD_LIGHT)),
+        ThemeFamily("gruvbox", "Gruvbox", listOf(GRUVBOX_DARK, GRUVBOX_LIGHT)),
+        ThemeFamily("material", "Material", listOf(MATERIAL_DARK, MATERIAL_LIGHT)),
+        ThemeFamily("github", "GitHub", listOf(GITHUB_DARK, GITHUB_LIGHT)),
+        ThemeFamily("tokyo-night", "Tokyo Night", listOf(TOKYO_NIGHT, TOKYO_NIGHT_DAY)),
+        ThemeFamily("one", "One", listOf(ONE_DARK, ONE_LIGHT)),
+        ThemeFamily("rose-pine", "Rosé Pine", listOf(ROSE_PINE, ROSE_PINE_DAWN)),
+        ThemeFamily("ayu", "Ayu", listOf(AYU_DARK)),
+        ThemeFamily("dracula", "Dracula", listOf(DRACULA)),
+        ThemeFamily("solarized", "Solarized", listOf(SOLARIZED_DARK, SOLARIZED_LIGHT)),
     )
 
     /** Default look: Catppuccin Mocha with a lavender accent. */

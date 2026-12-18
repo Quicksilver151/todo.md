@@ -15,16 +15,19 @@ class ThemeCatalogTest {
     private val hexRegex = Regex("^#[0-9a-f]{6}$")
 
     @Test
-    fun catalogHasAllThirteenThemes() {
-        assertEquals(13, ThemeCatalog.all.size)
+    fun catalogHasAllTwentyTwoThemes() {
+        assertEquals(22, ThemeCatalog.all.size)
         val expectedIds = listOf(
             "catppuccin-mocha", "catppuccin-macchiato", "catppuccin-frappe", "catppuccin-latte",
-            "nord", "gruvbox-dark", "gruvbox-light", "dracula", "tokyo-night", "one-dark",
-            "rose-pine", "solarized-dark", "solarized-light",
+            "nord", "nord-light", "gruvbox-dark", "gruvbox-light",
+            "material-dark", "material-light", "github-dark", "github-light",
+            "tokyo-night", "tokyo-night-day", "one-dark", "one-light",
+            "rose-pine", "rose-pine-dawn", "ayu-dark", "dracula",
+            "solarized-dark", "solarized-light",
         )
         assertEquals(expectedIds, ThemeCatalog.all.map { it.id })
-        assertEquals(13, ThemeCatalog.all.map { it.id }.toSet().size)
-        assertEquals(13, ThemeCatalog.all.map { it.displayName }.toSet().size)
+        assertEquals(22, ThemeCatalog.all.map { it.id }.toSet().size)
+        assertEquals(22, ThemeCatalog.all.map { it.displayName }.toSet().size)
         for (theme in ThemeCatalog.all) {
             assertTrue(theme.id.matches(Regex("^[a-z0-9-]+$")))
             assertTrue(theme.displayName.isNotBlank())
@@ -127,7 +130,14 @@ class ThemeCatalogTest {
     @Test
     fun lightFlagAndDefaultAccents() {
         val light = ThemeCatalog.all.filter { it.isLight }.map { it.id }.toSet()
-        assertEquals(setOf("catppuccin-latte", "gruvbox-light", "solarized-light"), light)
+        assertEquals(
+            setOf(
+                "catppuccin-latte", "nord-light", "gruvbox-light", "material-light",
+                "github-light", "tokyo-night-day", "one-light", "rose-pine-dawn",
+                "solarized-light",
+            ),
+            light,
+        )
 
         val expectedDefaults = mapOf(
             "catppuccin-mocha" to AccentRole.LAVENDER,
@@ -135,12 +145,21 @@ class ThemeCatalogTest {
             "catppuccin-frappe" to AccentRole.LAVENDER,
             "catppuccin-latte" to AccentRole.LAVENDER,
             "nord" to AccentRole.SKY,
+            "nord-light" to AccentRole.SKY,
             "gruvbox-dark" to AccentRole.PEACH,
             "gruvbox-light" to AccentRole.TEAL,
+            "material-dark" to AccentRole.BLUE,
+            "material-light" to AccentRole.BLUE,
+            "github-dark" to AccentRole.BLUE,
+            "github-light" to AccentRole.BLUE,
             "dracula" to AccentRole.MAUVE,
             "tokyo-night" to AccentRole.BLUE,
+            "tokyo-night-day" to AccentRole.BLUE,
             "one-dark" to AccentRole.BLUE,
+            "one-light" to AccentRole.BLUE,
             "rose-pine" to AccentRole.MAUVE,
+            "rose-pine-dawn" to AccentRole.MAUVE,
+            "ayu-dark" to AccentRole.BLUE,
             "solarized-dark" to AccentRole.BLUE,
             "solarized-light" to AccentRole.BLUE,
         )
@@ -185,5 +204,42 @@ class ThemeCatalogTest {
         val b = hex.substring(5, 7).toInt(16) / 255.0
         fun channel(c: Double): Double = if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
         return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+
+    @Test
+    fun familiesCoverEveryThemeOnceInDarkToLightVariantOrder() {
+        val families = ThemeCatalog.families
+        assertEquals(11, families.size)
+        assertEquals(11, families.map { it.id }.toSet().size)
+        assertEquals(11, families.map { it.displayName }.toSet().size)
+        val flattened = families.flatMap { it.themes }
+        assertEquals(ThemeCatalog.all.size, flattened.size)
+        assertEquals(ThemeCatalog.all.toSet(), flattened.toSet())
+        // Catppuccin has all four variants in one row from darkest to lightest.
+        val catppuccin = families.first { it.id == "catppuccin" }
+        assertEquals(
+            listOf("catppuccin-mocha", "catppuccin-macchiato", "catppuccin-frappe", "catppuccin-latte"),
+            catppuccin.themes.map { it.id },
+        )
+        assertEquals(
+            listOf("Mocha", "Macchiato", "Frappé", "Latte"),
+            catppuccin.themes.map { catppuccin.shortName(it) },
+        )
+        // Within every family all dark variants precede all light variants (darkest left).
+        for (family in families) {
+            val seenLight = family.themes.any { it.isLight }
+            if (seenLight) {
+                val firstLight = family.themes.indexOfFirst { it.isLight }
+                assertTrue(
+                    "${family.id} has a dark theme after a light theme",
+                    family.themes.drop(firstLight).all { it.isLight },
+                )
+            }
+        }
+        assertEquals("Dark", families.first { it.id == "nord" }.shortName(ThemeCatalog.NORD))
+        assertEquals("Light", families.first { it.id == "nord" }.shortName(ThemeCatalog.NORD_LIGHT))
+        assertEquals("Dark", families.first { it.id == "ayu" }.shortName(ThemeCatalog.AYU_DARK))
+        assertEquals("Day", families.first { it.id == "tokyo-night" }.shortName(ThemeCatalog.TOKYO_NIGHT_DAY))
+        assertEquals("Dawn", families.first { it.id == "rose-pine" }.shortName(ThemeCatalog.ROSE_PINE_DAWN))
     }
 }
