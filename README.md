@@ -60,8 +60,11 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   peach H2, …) — no H1–H6 badges or level text.
 - `# > heading` marks a collapsed section: everything until the next heading of the same or
   higher level is hidden. Toggling collapse changes only that heading line.
-- Nested lists with indent guides, ordered lists, bullets, continuation lines, muted prose,
-  and monospace code fences.
+- Nested/indented unordered and ordered lists at multiple levels with indent guides,
+  continuation lines, muted prose, inline bold/italic/strike/code and links, monospace code
+  blocks (with lightweight built-in syntax highlighting for common languages when it fits
+  the app-size budget), blockquotes, thematic breaks, GFM pipe tables, and GitHub alerts
+  plus all Obsidian callout types (themed callout cards, with `+`/`-` fold markers).
 - Task checkboxes in all 22 states from `markview.nvim` (` `, `x`/`X`, `/`, `>`, `<`, `-`,
   `?`, `!`, `*`, `"`, `l`, `b`, `i`, `S`, `I`, `p`, `c`, `f`, `k`, `w`, `u`, `d`) with
   vector icons converted from the reference app's Material Icons font glyphs: rounded-square
@@ -75,6 +78,30 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 - Tasks and headings inside fenced code blocks or HTML comments are ignored and never
   modified.
 
+### Full Markdown & view modes
+
+- Two view modes via its own dedicated top-bar view-mode button (persisted): **Todo view**
+  (default) shows only headings and task items; **All view** shows all Markdown content
+  grouped by smart chunk detection into **todo chunks** and **non-todo content chunks**,
+  rendering full + extended Markdown (nested lists, links, inline code, tables, blockquotes,
+  GitHub/Obsidian callouts, code blocks with optional syntax highlighting).
+- Chunking exists for **isolation**: each chunk can be edited/reordered based on what is
+  inside it without rewriting or touching the rest of the Markdown file — todo edits and
+  card moves only change exact chunk source lines, while surrounding Markdown content stays
+  byte-for-byte intact.
+- Chunks are rendered as **cards** in All view. Headings are special: every heading always
+  belongs to a todo chunk/card (grouping with immediately following tasks across blank
+  lines, or staying its own card before intervening prose/content); consecutive non-todo
+  blocks coalesce into one content card. Content cards expand/collapse as view-only UI
+  state and never rewrite the file.
+- In All view edit mode you can **reorder whole cards** (todo and content cards) byte-safely
+  via card handles, and **reorder headings/tasks inside todo cards**. Ordinary Markdown
+  content lines inside content cards are read-only in v1 — you can't reorder, inline-edit
+  or swipe-delete individual prose/code/table/quote/list lines.
+- Todo view remains the focused todo list; the home-screen widget is complete and stays
+  todo-only (it shows only todo items/headings/categories and ignores all full-Markdown
+  content chunks/cards/callouts/code).
+
 ### Editing
 
 - **View mode:** tap anywhere on a task row to toggle empty ↔ checked (rounded-square
@@ -87,8 +114,9 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   them; tiles show only their single symbol character (`/`, `?`, `!`, …) with no
   descriptions; tap a heading to expand/collapse it; hold heading/bullet rows for their
   context menu.
-- **Edit mode:** adds a `≡` drag handle on every row, swipe-left to delete, checkbox tap to
-  toggle, in-place text editing (tap task/bullet text or a heading title — no popup dialog;
+- **Edit mode:** adds a `≡` drag handle on heading/task rows (and card handles in All view;
+  content-card Markdown lines are read-only), swipe-left to delete headings/tasks, checkbox
+  tap to toggle, in-place text editing (tap task text or a heading title — no popup dialog;
   the list resizes above the on-screen keyboard, and closing it or starting any other
   touch/gesture/move/collapse/menu action finishes editing and removes the cursor/keyboard),
   hold a heading for the vertical H1–H6
