@@ -747,9 +747,23 @@ states, inline code/links, dialogs, FABs, status/navigation bars, and the widget
 | Family | Variants |
 |---|---|
 | Catppuccin | **Mocha (default)**, Macchiato, Frappé, Latte |
-| Nord | Nord |
+| Nord | Nord, Nord Light |
 | Gruvbox | Gruvbox Dark, Gruvbox Light |
-| Popular extras | Dracula, Tokyo Night, One Dark, Rosé Pine, Solarized Dark, Solarized Light |
+| Material | Material Dark, Material Light |
+| GitHub | GitHub Dark, GitHub Light |
+| Tokyo Night | Tokyo Night, Tokyo Night Day |
+| One | One Dark, One Light |
+| Rosé Pine | Rosé Pine, Rosé Pine Dawn |
+| Ayu | Ayu Dark |
+| Solarized | Solarized Dark, Solarized Light |
+| Extras | Dracula |
+
+Light themes include Catppuccin Latte, Nord Light, Gruvbox Light, Material Light, GitHub
+Light, Tokyo Night Day, One Light, Rosé Pine Dawn and Solarized Light; dark themes include
+Catppuccin Mocha/Macchiato/Frappé, Nord, Gruvbox Dark, Material Dark, GitHub Dark, Tokyo
+Night, One Dark, Rosé Pine, Ayu Dark, Dracula and Solarized Dark. All palettes define every
+base and accent role with valid lowercase hex; text/base contrast must pass the same
+readability test in every theme.
 
 Each palette defines values for all roles above (for palettes with fewer accents, related
 roles reuse the nearest hue while keeping the same role keys).
@@ -764,11 +778,36 @@ selection highlights, settings controls, widget refresh icon, and focus/ripple c
 chosen accent). Defaults: **Catppuccin Mocha + lavender accent**. Each theme has its own
 default accent role used when the user has never picked one.
 
-**Settings screen layout:** top bar with back arrow + "Settings"; section "Theme" (list of
-theme cards, each showing a mini preview: base strip, pink heading sample, green check,
-text sample, name, selected indicator); section "Accent color" (swatch grid + reset);
-section "App icon" (preview grid of launcher icon variants, see 7.7); section "About" (app
-name `todo.md`, version, note that files sync externally). Changes are saved on tap.
+**Settings screen layout:** top bar with back arrow + "Settings". **Section "Accent
+color" comes first, above the theme list** (swatch grid of the active theme's 14 accent
+roles + "Reset to theme default"). Below it, section "Theme" lists each theme family with a
+**standalone family-name label placed in the empty vertical space
+between the card rows above and below it** (no large outer container card holding the
+variants; Catppuccin, Nord, Gruvbox, Material, GitHub, Tokyo Night, One, Rosé Pine, Ayu,
+Dracula, Solarized). Under each label is a horizontal row of **individual full-size theme
+cards, one card per variant**, each taking an equal column slot across the full row and
+ordered darkest → lightest left to right (e.g. Catppuccin row has 4 full cards across —
+Mocha → Macchiato → Frappé → Latte; two-variant family row has 2 full cards across — Dark
+on the left, Light/Day/Dawn on the right; single variants are one full card). **No card containers, backgrounds or borders wrap the theme variants:** each variant is a
+bare, larger **rectangular preview thumbnail stretched across to fill its full column slot
+width** (match-parent width; fixed height by variant count: 64dp four-across Catppuccin,
+80dp three, 104dp two, 128dp single), with its short variant label staying underneath. The
+thumbnail artwork adapts to the wide aspect ratio with height-driven sizing: `Aa` text
+top-left, unchecked checkbox top-right, 3x2 accent color grid bottom-left (centered in the
+left area), checked checkbox bottom-right; the selected variant is marked by an accent
+outline matching the full rectangular thumbnail bounds/path plus accent label and selected
+content description; family label highlights in the accent when one of its variants is
+active. **Theme preview
+thumbnail layout:** rounded `base` tile; top row has the text sample `Aa` on the left and
+an **empty/unchecked rounded-square checkbox** on the right; bottom-left has a **3-column ×
+2-row grid of six rounded accent-color squares** (the six major accent roles: red, peach,
+yellow, green, blue, mauve); bottom-right has a **checked rounded-square checkbox** (green
+fill with check mark cutout). No single pink heading rectangle or lone checkmark; all
+sizes/positions scale proportionally with the thumbnail size (including the 4-variant
+Catppuccin row). Tapping a variant applies it immediately and persists the
+theme id. Below Theme comes section "App icon" (icon-only 2-column preview grid of launcher
+icon variants, see 7.7); then section "About" (app name `todo.md`, version, note that files
+sync externally). Changes are saved on tap.
 
 ### 7.7 App icon variants & switching
 
@@ -788,9 +827,18 @@ source is saved at `art/icons/todo-md-default.svg` (108×108 viewBox: mantle `#1
 | `question` | Question | Mocha tile with the peach Material `help_outline` glyph (markview `?`, `#fab387`) |
 | `in-progress` | In progress | Mocha tile with the teal Material `timelapse` glyph (markview `/`, `#94e2d5`) |
 | `important` | Important | Mocha tile with the orange/peach (`PEACH`) Material `priority_high` glyph (markview `!`, `#fab387`) |
+| `default-light` | todo.md Light | Light Catppuccin Latte mantle/base tile with Latte lavender `#7287fd` M stems + green `#40a02b` check |
+| `check-light` | Check Light | Light Latte tile with Latte green `#40a02b` Material `check_box` glyph |
+| `star-light` | Star Light | Light Latte tile with Latte yellow `#df8e1d` Material `star` glyph |
+| `question-light` | Question Light | Light Latte tile with Latte peach `#fe640b` Material `help_outline` glyph |
+| `in-progress-light` | In progress Light | Light Latte tile with Latte teal `#179299` Material `timelapse` glyph |
+| `important-light` | Important Light | Light Latte tile with Latte peach `#fe640b` Material `priority_high` glyph |
 
 Alternate launcher glyphs come from the same reference-app Material Icons font outlines as
-the state icons (see §4.4); default artwork stays unchanged.
+the state icons (see §4.4); default artwork stays unchanged. Every base variant has a
+matching `-light` Catppuccin Latte tile variant (same glyph/geometry, light tile + Latte
+accent), each with its own source SVG in `art/icons/`, adaptive icon mipmap, manifest alias
+(`Icon<Name>Light`), and catalog entry.
 
 Adding a variant later means one SVG in `art/icons/`, one adaptive-icon resource set, and
 one catalog/alias entry; the Settings picker is generated from the catalog.
@@ -802,9 +850,18 @@ vector foreground drawable + solid background color role, declared as
 26). Vectors only — no PNG mipmaps; each variant costs only ~1–2 KB of XML.
 
 **Launcher switching (Android):** `MainActivity` has no launcher intent-filter. Instead the
-manifest declares one exported `<activity-alias>` per variant, targeting `.MainActivity`,
-each with its own `android:icon`, `android:roundIcon`, `android:label`, and a
-`MAIN`/`LAUNCHER` intent-filter. Only the selected alias is enabled; the `default` alias is
+manifest declares one exported `<activity-alias>` per variant, each with its own
+`android:icon`, `android:roundIcon`, `android:label`, and a `MAIN`/`LAUNCHER`
+intent-filter. **All aliases target a no-display trampoline `LauncherActivity`** (transparent
+`Theme.NoDisplay`, its own `taskAffinity`, `excludeFromRecents`, `noHistory`) rather than
+`MainActivity` directly. The trampoline forwards with
+`startActivity(Intent(this, MainActivity::class.java).addFlags(FLAG_ACTIVITY_NEW_TASK))`
+and immediately `finish()`es. `MainActivity` is `singleTop` with default affinity and is
+never disabled, so it is always the root of the app task; switching aliases in the
+foreground (enable new alias, disable old with `DONT_KILL_APP`) updates the launcher entry
+without stopping/finishing the current task or auto-exiting the app (the trampoline task is
+excluded from recents). A bare `MAIN`/`LAUNCHER` intent delivered to an already-running
+`MainActivity` is ignored. Only the selected alias is enabled; the `default` alias is
 enabled out of the box and every other alias carries `android:enabled="false"`.
 
 - **Persistence:** `SharedPreferences` key `app_icon_id`, default `"default"`; unknown or
@@ -817,10 +874,26 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 - **Expected UX:** the launcher controls when the new icon appears (may take a moment);
   Settings shows a short note. Changing the icon never touches document data, other prefs,
   or the widget.
-- **Settings UI:** an "App icon" section with a preview grid/list of every variant (icon
-  preview + name, current one ringed/checked; default labeled `todo.md`); tapping applies
-  immediately and persists. Pure catalog/fallback/reconcile-decision logic is unit-tested;
-  actual `PackageManager` calls and launcher refresh behavior are covered by device QA.
+- **Settings UI:** an "App icon" section with a **4-column icon-only preview grid**:
+  the left two columns hold all dark (Mocha) icon variants and the right two columns hold
+  all light (Latte) icon variants, both row-major in catalog order (so each row mixes two
+  dark + two light icons, all dark on the left and all light on the right). Each cell shows
+  **the icon by itself** — no visible card container/background/border — **no text
+  labels/subtitles (not even a Default label) and no checkmark overlay**, at a compact
+  size fitting the narrow column (~58dp icon in a uniform 64dp-high cell). **Only the
+  selected icon is outlined**, with an accent rounded-rectangle stroke drawn by a custom
+  icon view on the **exact same rounded-rectangle path, bounds and corner radius (25/108 of
+  size) as the app-icon tile artwork** (so the outline tightly matches both dark and light
+  icons; transparent fill). The custom view draws the tile background color + foreground
+  glyph drawable itself (not the system adaptive-icon mask), guaranteeing the tile and
+  outline geometry are identical, and draws the foreground glyph scaled up 1.5× around the
+  tile center to preserve the launcher adaptive-icon foreground proportions so glyphs fill
+  the tile like the original app icons rather than looking tiny inside blank color space. Accessible content
+  description carries the full variant name (`todo.md`, `Check`, `Check Light`, …) plus
+  selected state; the default variant's display name is `todo.md`. Tapping applies
+  immediately and persists.
+  Pure catalog/fallback/reconcile-decision logic is unit-tested; actual `PackageManager`
+  calls and launcher refresh behavior are covered by device QA.
 
 ---
 

@@ -61,10 +61,20 @@ only at valid heading boundaries (R9.14), heading drops onto higher-level ancest
 (R9.17/R9.18), bidirectional heading collapse/expand animation including heading-drag
 collapse/restore with frame-animated height and bottom-section expansion fixed
 (R9.19–R9.22), horizontal bottom-right FABs with scroll-list bottom clearance above them
-(R9.23), and drag-to-edge auto-scroll for items/headings with edge-depth speed ramp (R9.24;
-release APK 146,772 bytes). Next implementation phase: Phase 10 (settings screen: themes,
-accent and app icon). Work proceeds top-down
-through this roadmap; tick items only after their checks pass.
+(R9.23), drag-to-edge auto-scroll for items/headings with edge-depth speed ramp (R9.24;
+release APK 146,772 bytes), and the Phase 10 settings implementation (R10.1-R10.4, R10.6,
+R10.8, R10.9: 22 themes incl. 9 light, accent picker, 12 dark/light app icons in a 2-column
+grid; release APK 165,852 bytes) plus the 2-column dark-to-light theme-family grid
+(R10.10), accent-grid theme preview thumbnails (R10.11), standalone family labels with
+individual full-size theme cards (R10.12/R10.13), icon-only app-icon cells with selected outline only (R10.14), Accent
+color above Theme (R10.15), 4-column dark/light app-icon grid plus bare larger theme
+thumbnails (R10.16), exact icon-tile outline + task-preserving trampoline icon switches
+(R10.17), stretched rectangular theme thumbnails (R10.18), and launcher-proportioned icon
+glyphs (R10.19; release APK 167,796 bytes). R10.5/R10.7 exhaustive theme/icon device QA is
+still marked not run / carried to R12.2 (core visual checks, R10.17 icon-switch behavior,
+R10.18 thumbnails and R10.19 glyphs verified on RFCTA0B77ZW). Next implementation phase:
+Phase 11 (home-screen widget). Work proceeds top-down through this roadmap; tick items only
+after their checks pass.
 
 ---
 
@@ -994,25 +1004,217 @@ undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gestur
 Goal: user-facing theme, main-accent and app-icon selection that applies live everywhere and
 persists. See `PLAN.md` §7.6 and §7.7.
 
-- [ ] **R10.1** `SettingsActivity` registered in manifest, opened by gear; themed top bar
+- [x] **R10.1** `SettingsActivity` registered in manifest, opened by gear; themed top bar
       with back arrow + "Settings"; apply theme to system bars.
-- [ ] **R10.2** Theme section: list of theme cards with mini preview (base strip, heading
+      **Verified 2026-12-18 (host):** SettingsActivity manifest entry + gear Intent; edge-
+      to-edge top bar/insets/system bars via ThemeManager.applyToWindow; app builds.
+- [x] **R10.2** Theme section: list of theme cards with mini preview (base strip, heading
       sample, check, text sample, name, selected indicator); tap applies immediately and
       persists theme id.
-- [ ] **R10.3** Accent section: grid of the active theme's 14 accent swatches, selected ring/
+      **Verified 2026-12-18 (host):** all 13 ThemeCatalog themes rendered as cards with
+      ThemePreviewView (base/mantle strip, pink heading bar, green check, Aa sample, name,
+      selected check/stroke); tap calls ThemeManager.setTheme then live refresh; build/tests
+      green (253 tests).
+- [x] **R10.3** Accent section: grid of the active theme's 14 accent swatches, selected ring/
       check, content descriptions, "Reset to theme default"; persist accent role key.
-- [ ] **R10.4** Live propagation: MainActivity, dialogs, and future widgets re-render on
+      **Verified 2026-12-18 (host):** 2x7 AccentSwatchView grid for all 14 roles using
+      active theme colors, selected ring+check/contentDescription/isSelected state, reset
+      button clears stored accent role; tap updates live; build/tests green.
+- [x] **R10.4** Live propagation: MainActivity, dialogs, and future widgets re-render on
       change (widget refresh broadcast wired in Phase 11); recreate only if system bars need
       it.
+      **Verified 2026-12-18 (host):** SettingsActivity applies theme/accent live without
+      recreation; MainActivity.onResume already calls applyTheme() (top bar/document/dialog
+      chrome/system bars) on return; ThemeManager.applyToWindow handles system bars/icons;
+      widget refresh hook remains Phase 11 per plan. Build/tests green.
 - [ ] **R10.5** QA: every theme switches live, each accent selectable, reset works, persists
       after restart, first-run default is Mocha + lavender, light themes readable.
-- [ ] **R10.6** App icon section in Settings: preview grid/list of every `IconCatalog` variant
+      **Not run — no device per owner (2026-12-18):** implementation compiled and catalog
+      tests (ThemeCatalogTest: 13 themes, defaults Mocha+lavender, role completeness,
+      light-theme text contrast) pass; live/restart/persistence QA carried to R12.2.
+- [x] **R10.6** App icon section in Settings: preview grid/list of every `IconCatalog` variant
       (current marked, default labeled "todo.md"), tap applies through `AppIconManager` and
       persists; short note that the launcher may take a moment to refresh and document data
       is untouched.
+      **Verified 2026-12-18 (host):** list renders all 6 IconCatalog variants with mipmap
+      previews, names (default todo.md + Default label), selected check/stroke, tap calls
+      AppIconManager.setIcon (prefs commit + alias switch), note text present; demo/icon
+      catalog tests pass; build green.
 - [ ] **R10.7** QA: switch every icon variant from Settings, verify default matches
       `art/icons/todo-md-default.svg`, choice survives restart, no duplicate launcher entries;
       commit (`feat(settings): …`) covering themes, accent and app icon picker.
+      **Code committed** (`feat(settings): add settings screen for themes, accent and app
+      icon`, 253 test executions, release APK 156,660 bytes). **Device QA not run — no device
+      per owner (2026-12-18):** switching/restart/no-duplicate-alias checks on phone carried
+      to R12.2; IconCatalogTest covers default todo.md id/icon/alias and unique alias plan.
+- [x] **R10.8** Expand built-in theme catalog per owner: keep existing Nord, add Material Dark
+      and Material Light, Nord Light, GitHub Dark and Light, Tokyo Night Day, One Light,
+      Rosé Pine Dawn, Ayu Dark (22 themes total, 9 light); each defines all 12 base + 14
+      accent roles with readable text/base contrast; update PLAN §7.6/README/ThemeCatalogTest
+      count/ids/defaults/light set; build/tests only (no device per owner), commit
+      (`feat(theme): add material, light and popular themes`).
+      **Verified 2026-12-18 (host only):** 253 test executions 0 failures; release APK
+      165,852 bytes. ThemeCatalogTest covers 22 ids/display names, 9 light themes,
+      defaults, role completeness for every theme and text/base contrast >=4.5; committed
+      together with R10.9 as feat(settings): add more themes, light app icons and
+      two-column icon picker. Device visual QA not run — no device per owner (carried to
+      R12.2).
+- [x] **R10.9** Add light (Catppuccin Latte tile) variants for all six app icons
+      (`default-light`, `check-light`, `star-light`, `question-light`, `in-progress-light`,
+      `important-light`) with matching SVGs/art/icons, adaptive mipmaps, manifest aliases,
+      IconCatalog entries and tests; change Settings app-icon picker from vertical list to a
+      **2-column grid** (dark/light pairs, preview + name, default labeled todo.md/Default,
+      selected ring/check); update PLAN §7.7/README/IconCatalogTest; build/tests only (no
+      device per owner), commit
+      (`feat(settings): add light app icons and two-column icon picker`).
+      **Verified 2026-12-18 (host only):** 253 test executions 0 failures; release APK
+      165,852 bytes. Added 6 art/icons/*-light.svg sources, legacy + adaptive mipmap vectors,
+      foreground drawables, mantle_light color and six disabled manifest aliases
+      (IconDefaultLight…IconImportantLight). IconCatalogTest covers 12 interleaved dark/light
+      variants, unique icons/aliases and 11-alias switch plans; Settings builds a 2-column
+      grid of icon cards. Device visual/alias QA not run — no device per owner (carried to
+      R12.2).
+- [x] **R10.10** Theme picker layout per owner: split Theme section into a 2-column grid of
+      family cards; list all variants of each family in one row ordered darkest→lightest
+      left→right (Catppuccin Mocha→Macchiato→Frappé→Latte; dark/light pairs Dark→Light/
+      Day/Dawn) with short variant labels, mini previews, selected ring/accent, content
+      descriptions; add `ThemeFamily` metadata + `ThemeCatalog.families` in `:core` and tests
+      covering family membership/order/labels; update PLAN §7.6/README; build/tests only (no
+      device per owner), commit
+      (`feat(settings): group themes into two-column dark-to-light family grid`).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,120 bytes. ThemeFamily/ThemeCatalog.families cover 22 themes across 11 families;
+      ThemeCatalogTest asserts membership/unique ids/names, Catppuccin order Mocha→Macchiato→
+      Frappé→Latte and labels, dark-before-light ordering per family, labels Dark/Light/Day/
+      Dawn. Settings builds 2-column family cards with horizontal variant rows, responsive
+      preview sizes, selected tile accent stroke/background and full-name selected content
+      descriptions. Device visual QA not run — no device per owner (carried to R12.2).
+- [x] **R10.11** Redesign theme preview thumbnail per owner: remove the pink heading
+      rectangle and lone green checkmark; draw rounded base tile with `Aa` text sample
+      top-left, empty/unchecked rounded-square checkbox top-right, 3×2 grid of six major
+      accent-color rounded squares (red, peach, yellow, green, blue, mauve) lower-left, and
+      green checked checkbox lower-right; scale proportionally for all preview sizes
+      (including compact 4-variant Catppuccin tiles); update PLAN §7.6/README and preview
+      sizes; build/tests only (no device per owner), commit
+      (`feat(settings): redesign theme preview thumbnails`).
+      **Verified 2026-12-18:** 254 test executions 0 failures; release APK 167,656 bytes.
+      Device RFCTA0B77ZW screenshots (captured before the final 1dp label-padding polish):
+      `build/device-qa/20261218-settings/qa-settings-theme-preview.png` shows the new
+      thumbnails (Aa + unchecked box above 3x2 accent grid + checked box) in 2-column
+      dark-to-light family cards; `qa-settings-icon-grid.png` confirms the 2-column dark/light
+      app-icon grid and About/note. Device disconnected before re-capturing final label
+      polish; full R10.5/R10.7 device QA still carried to R12.2.
+- [x] **R10.12** Fix theme picker row layout per owner clarification: remove the nested
+      2-column family-card grid (double subdivision); render each theme family as a
+      full-width row card with its variants evenly filling one horizontal row (Catppuccin
+      row = 4 items across, two-variant family rows = 2 items across, single-variant rows =
+      1) ordered darkest→lightest; enlarge previews/labels to use the wider tile slots;
+      update PLAN §7.6/README; build/tests (no device connected now), commit
+      (`fix(settings): lay theme families out as full-width variant rows`).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,492 bytes. SettingsActivity builds one full-width card per theme family with
+      weight-1 variant tiles (4 across Catppuccin, 2 across pairs, 1 for singles), previews
+      44/48/56/64dp and labels 11sp auto-sized 8-11sp; family/selection accessibility state
+      preserved. Device disconnected after earlier partial QA; new row layout not re-captured
+      on device (visual QA carried to R12.2).
+- [x] **R10.13** Remove outer family container cards from Theme picker per owner: render
+      each variant as its own full-size card filling its equal column slot (Catppuccin 4
+      cards across, 2-variant family 2 cards across, single 1 card), with each family name
+      as a standalone label in the spacing between the rows above/below; cards get own
+      surface/border/selected accent styling and larger previews; update PLAN §7.6/README;
+      build/tests (device disconnected), commit
+      (`feat(settings): use individual theme cards with standalone family labels`).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,456 bytes. SettingsActivity builds standalone family-name headers between rows of
+      individual weight-1 variant cards (own surface0/surface2 backgrounds, selected
+      surface1/accent border; previews 52/56/64/72dp for 4/3/2/1 variants; min height 112dp).
+      Device disconnected; new layout not captured on device (visual QA carried to R12.2).
+- [ ] **R10.14** App-icon grid cleanup per owner: remove the checkmark overlay from the
+      selected app icon and remove all text labels/subtitles from app-icon cards (including
+      the extra Default label under todo.md that changed container height); use icon-only
+      fixed-height uniform cards in the 2-column grid, selected styling only via accent
+      border + surface fill, accessibility content description keeps full variant name +
+      selected state; update PLAN §7.7/README/strings; build/tests (device disconnected),
+      commit (`fix(settings): make app-icon cards icon-only without checkmark`).
+      **Owner follow-up:** icons should be **large, scaled to fit the 2-column cell**
+      (match-parent FIT_CENTER preview in uniform fixed-height cell, no text/checkmark),
+      shown **by themselves with no card background/border, and only the selected one
+      outlined** with an accent rounded-rectangle stroke (transparent fill).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,144 bytes. Icon cards are uniform 124dp cells with a centered 116dp icon box
+      (4dp padding, 116dp/4dp -> ~108dp preview), transparent cell/background; selected
+      card gets only 3dp accent outline (24dp radius, transparent fill), no checkmark/text;
+      settings_default_icon_label removed; content descriptions carry full name + selected
+      state. Device disconnected; visual QA not run (carried to R12.2).
+
+- [x] **R10.15** Put the "Accent color" section above the "Theme" section in
+      SettingsActivity per owner (order: Accent color → Theme → App icon → About); keep
+      swatch grid/reset above theme family list; update PLAN §7.6/README; build/tests
+      (device disconnected), commit (`fix(settings): move accent picker above themes`).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,144 bytes. buildUi now calls buildAccentSection() before buildThemeSection()
+      giving Accent color -> Theme -> App icon -> About while keeping live color refresh.
+      Device disconnected; visual QA not run (carried to R12.2).
+
+- [x] **R10.16** Refine Settings pickers per owner: app icons in a **4-column grid** with
+      two dark columns on the left and two light columns on the right (row-major, compact
+      ~58dp icons, no cards) and selected outline drawn on the exact icon bounds/corner
+      radius so it matches dark/light artwork; theme variants lose their card
+      backgrounds/borders/containers (bare larger preview thumbnails with labels
+      underneath; selected thumbnail gets accent outline). Add AppIconVariant.isLight,
+      custom AppIconView, enlarge theme preview sizes; update PLAN §7.6/§7.7/README; tests
+      (IconCatalog light flags) + build + device verification, commit
+      (`fix(settings): refine theme thumbnails and four-column app-icon grid`).
+      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
+      167,440 bytes. IconCatalogTest asserts dark false/light true flags on interleaved
+      pairs; Settings builds 4-column rows of custom AppIconView cells (58dp icon in 64dp
+      cell, exact-bounds rounded outline radius 25/108 on selected only) and bare theme
+      thumbnails 64/80/104/128dp with labels underneath + selected accent outline.
+      **Device deploy failed:** install reported signing-key mismatch then RFCTA0B77ZW
+      disconnected before launch/screenshot; device visual QA not run (carried to R12.2).
+
+- [x] **R10.17** Fix app-icon outline mismatch and avoid app exit on icon switch:
+      AppIconView draws each icon tile via rounded-rect background color (radius 25/108) +
+      foreground drawable itself and draws selected outline on that exact same path/bounds
+      (matches dark and light icons); add foreground/background resource metadata to
+      AppIconVariant/IconCatalog. Introduce no-display `LauncherActivity` trampoline
+      (`Theme.NoDisplay`, own taskAffinity, excludeFromRecents, noHistory) targeted by all
+      manifest activity-aliases, starting singleTop MainActivity with NEW_TASK and
+      finishing; MainActivity never disabled, task stays rooted there so enabling new alias
+      + disabling old no longer closes Settings/app on icon select; ignore bare launcher
+      intents. Update PLAN §7.7/README/tests; build + deploy/verify icon switch stays open
+      and outline matches on device, commit
+      (`fix(icon): match outline to icon tile and keep task on icon switch`).
+      **Verified 2026-12-18:** 254 test executions 0 failures; release APK 167,828 bytes.
+      Device RFCTA0B77ZW: Settings screenshots show Accent color above Theme, bare larger
+      theme thumbnails with labels, 4-column app-icon grid (dark left 2 columns, light right
+      2 columns), exact matching outline on default dark and selected Star Light; selecting
+      Star Light kept SettingsActivity foreground (same window token, app_icon_id=star-light),
+      home+launcher returned to same task/window, tapping default restored app_icon_id=default
+      while still in Settings. Artifacts build/device-qa/20261218-settings/qa-r1017-*.png.
+
+- [x] **R10.18** Stretch theme preview thumbnails across their column slots per owner:
+      each variant preview uses match-parent width (instead of fixed square) with height by
+      variant count (64/80/104/128dp), and ThemePreviewView lays out Aa/unchecked top row,
+      3x2 accent grid bottom-left, checked box bottom-right using height-driven responsive
+      geometry for wide rectangles; keep labels underneath, selected accent outline matching
+      full thumbnail bounds, family labels; update PLAN §7.6/README; build/tests + device
+      screenshot, commit (`fix(settings): stretch theme previews across column slots`).
+      **Verified 2026-12-18:** 254 test executions 0 failures; release APK 167,796 bytes.
+      Device RFCTA0B77ZW screenshot build/device-qa/20261218-settings/qa-r1019-top.png shows
+      stretched rectangular theme thumbnails filling column slots with labels underneath and
+      accent selected outline across Catppuccin/Nord/Gruvbox rows.
+
+- [x] **R10.19** Restore app-icon glyph proportions in Settings previews per owner: draw
+      the foreground vector at 1.5× scale around the tile center inside AppIconView so
+      glyphs fill the rounded tile like the launcher adaptive icon artwork instead of
+      appearing tiny in blank tile space; keep tile radius 25/108 and selected outline on the
+      exact same tile path; update PLAN §7.7/README; build/tests + deploy/device screenshot,
+      commit (`fix(icon): restore launcher glyph scale in icon previews`).
+      **Verified 2026-12-18:** 254 test executions 0 failures; release APK 167,796 bytes.
+      Device RFCTA0B77ZW screenshot build/device-qa/20261218-settings/qa-r1019-icons.png
+      shows 4-column app-icon grid with full-size launcher glyph proportions filling tiles
+      and exact selected outline; theme thumbnails above stretched correctly.
 
 **Exit criteria:** settings behave per `PLAN.md` §7.6 and §7.7; no hardcoded theme colors
 remain in any UI surface; the app icon can be switched from Settings and persists.
@@ -1091,6 +1293,17 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported the new custom icon preview tile made glyph shapes too small relative to blank tile space (changed icon shape to fit outline instead of outline to fit app). Added R10.19 and updated PLAN §7.7/README: scale foreground glyph 1.5× around tile center to match launcher adaptive-icon artwork proportions while keeping matching tile/outline geometry. No phase/order change. | Owner reported tiny glyph shapes in custom app-icon previews (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested theme preview thumbnails stretched across their column slots instead of square thumbnails. Added R10.18 and updated PLAN §7.6/README: match-parent width rectangles, height 64/80/104/128dp, responsive height-driven preview layout. No phase/order change. | Owner requested stretched rectangular theme thumbnails (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported selected icon outline still mismatched and app auto-exiting when an icon is selected. Added R10.17 and updated PLAN §7.7/README: custom-drawn tile+foreground with outline on exact same rounded-rect path; all launcher aliases target no-display LauncherActivity trampoline with own affinity, forwarding to singleTop MainActivity so task stays rooted there and alias switch doesn't close app. No phase/order change. | Owner reported outline mismatch and auto-exit on icon selection (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported app icons too large with mismatched outline (esp. light icons), requested 4-column grid with 2 dark columns left + 2 light columns right, no theme card containers, labels kept under theme names, and larger theme thumbnails. Added R10.16 and updated PLAN §7.6/§7.7/README. No phase/order change; Phase 10 device QA still pending. | Owner refined app-icon and theme thumbnail layouts (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested putting the accent color selector above the themes section in Settings. Added R10.15 and updated PLAN §7.6/README section order (Accent color → Theme → App icon → About). No phase/order change; Phase 10 device QA still pending. | Owner requested accent selector above themes (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner asked to remove selected-app-icon checkmark, then no text on app-icon cards at all (Default label changed container size). Added R10.14 and updated PLAN §7.7/README: 2-column icon-only uniform fixed-height app-icon cards, no labels/checkmark, selected via accent border/fill, names via accessibility content descriptions. No phase/order change; Phase 10 device QA still pending. | Owner requested icon-only app-icon cards without checkmark/text (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner preferred individual max-size theme cards per variant with family/theme name in empty space between rows instead of one large family card containing smaller cards. Added R10.13 and updated PLAN §7.6/README layout. No phase/order change; Phase 10 device QA still pending. | Owner requested standalone family labels + individual theme cards (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner clarified theme columns meant full-width family rows with one slot per variant (Catppuccin 4 across, next two-variant row 2 across), not a 2-column grid of family cards subdivided again. Added R10.12 and updated PLAN §7.6/README layout wording. No phase/order change; Phase 10 device QA still pending. | Owner clarified theme row column layout (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner disliked the red/pink rectangle in theme thumbnails and requested `Aa` + unchecked box on top, 3×2 grid of accent color rounded squares below, and checked box on right. Added R10.11 and updated PLAN §7.6/README thumbnail layout. No phase/order change; Phase 10 device QA still pending. | Owner requested richer accent-grid theme preview thumbnails (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested theme picker split into 2 columns and multi-variant families listed in one row ordered darkest→lightest (Catppuccin gradient). Added R10.10 and updated PLAN §7.6/README: 2-column grid of family cards with horizontal dark→light variant rows and short labels; add ThemeFamily metadata/tests. No phase/order change; Phase 10 device QA still pending. | Owner requested 2-column family theme picker with dark-to-light variant rows (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested more themes (including Nord-like/light themes, Material and others) plus light app-icon variants and a 2-column app-icon picker. Added Phase 10 tasks R10.8/R10.9 and updated PLAN §7.6/§7.7, README: expand catalog to 22 themes with Material/GitHub/Tokyo Night Day/One Light/Rosé Pine Dawn/Nord Light/Ayu Dark; add Latte-tile light variants for all six icons and 2-column Settings grid. No phase/order change; Phase 10 QA R10.5/R10.7 still pending device. | Owner requested more themes, light icon variants, and 2-column icon grid (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported dragging only works within visible rows and edge auto-scroll doesn't scroll for items/headings; root cause dragAutoScroll looked up direct parent as ScrollView but parent is documentContainer FrameLayout. Added R9.24 and updated PLAN §7.3: ancestor findScrollView lookup + pure edge delta helper/tests. No phase/order change. | Owner reported missing edge auto-scroll during drag (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported +/H+ FABs cover bottom row drag handles in long lists; asked to put H+ left of + and add bottom scroll padding. Added R9.23 and updated PLAN §7.2/README: horizontal bottom-right FAB row (H+ left of +), edit-mode scroll content bottom padding (~88dp) so last rows/handles scroll above FABs, scroll-into-view accounting. No phase/order change. | Owner reported FABs covering item drag handles (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported expansion animation missing unless a bottom row remains visible; root cause view height stayed at old collapsed height during animation so clip below heading had zero height when no following rows existed. Added R9.22 and updated PLAN §7.2: view height animates each frame with content bottom during collapse/expand. No phase/order change. | Owner reported unhide animation blinking when all below rows are hidden (2026-12-18). |

@@ -133,16 +133,29 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 ### Themes and settings
 
-- Settings screen (gear icon) with live preview and instant application.
-- Built-in themes: Catppuccin Mocha (default), Macchiato, Frappé, Latte; Nord; Gruvbox Dark
-  and Light; Dracula; Tokyo Night; One Dark; Rosé Pine; Solarized Dark and Light.
-- Main accent color picker: 14 swatches from the active theme's accent palette, plus reset to
-  the theme default. The accent drives the title, top-bar icons, H+ button, dialog buttons,
-  highlights, and widget refresh icon.
-- App icon picker: six built-in launcher icon variants — the default old-app `todo.md`
-  mark (lavender M with green check on a dark tile) plus check, star, question,
-  in-progress and important tiles built from the same reference Material glyphs. Switch
-  from Settings; the choice persists and leaves document data untouched.
+- Settings screen (gear icon) with live preview and instant application. Themes are shown
+  as individual large rectangular thumbnails (no card containers) stretched to fill their
+  column slot under standalone family-name labels between rows, each family's thumbnails
+  filling one dark→light row with variant labels underneath (Catppuccin row has 4: Mocha →
+  Macchiato → Frappé → Latte; two-variant families have 2 across); selected thumbnail gets
+  an accent outline. Each theme thumbnail previews `Aa` + an unchecked box over a 3×2 grid
+  of accent color squares + a checked box, laid out across the wider space.
+- Built-in themes: Catppuccin Mocha (default), Macchiato, Frappé, Latte; Nord and Nord
+  Light; Gruvbox Dark and Light; Material Dark and Light; GitHub Dark and Light; Tokyo
+  Night and Tokyo Night Day; One Dark and One Light; Rosé Pine and Rosé Pine Dawn; Ayu
+  Dark; Dracula; Solarized Dark and Light (9 light themes included).
+- Main accent color picker sits **above the themes section**: 14 swatches from the active
+  theme's accent palette, plus reset to the theme default. The accent drives the title,
+  top-bar icons, H+ button, dialog buttons, highlights, and widget refresh icon.
+- App icon picker: twelve built-in launcher icon variants by themselves in a 4-column grid
+  (two dark columns on the left, two light columns on the right) with compact icon previews
+  using the original launcher glyph proportions and the selected icon tightly outlined on
+  the same bounds/shape —
+  the default old-app `todo.md` mark (lavender M with green check on a dark tile) plus
+  check, star, question, in-progress and important tiles built from the same reference
+  Material glyphs, each with both dark Mocha and light Latte tile variants. Switch from
+  Settings while the app stays open (launcher aliases go through a no-display trampoline so
+  the task isn't closed); the choice persists and leaves document data untouched.
 - Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape.
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
