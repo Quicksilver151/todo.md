@@ -64,6 +64,75 @@ object MarkdownParser {
                 continue
             }
 
+            // 3b. Blockquote / callout (consecutive `>` lines).
+            val quoteStart = parseQuotePrefix(text)
+            if (quoteStart >= 0) {
+                flushProse()
+                stack.clear()
+                val quoteLines = ArrayList<String>()
+                var j = i
+                while (j < lineCount) {
+                    val pref = parseQuotePrefix(lines[j].text)
+                    if (pref >= 0) {
+                        quoteLines.add(lines[j].text.substring(pref))
+                        j++
+                    } else {
+                        break
+                    }
+                }
+                rawTop.add(buildRawQuote(i, j - 1, quoteLines))
+                i = j
+                continue
+            }
+
+            // 3c. GFM pipe table (header + delimiter row).
+            val table = parseTable(lines, i)
+            if (table != null) {
+                flushProse()
+                stack.clear()
+                rawTop.add(table)
+                i = table.endLine + 1
+                continue
+            }
+
+            // 3c2. Indented code block (after a blank line/start, outside list items).
+            if (stack.isEmpty() && leadingWhitespaceColumns(text) >= 4 &&
+                (i == 0 || isBlankLine(lines[i - 1].text))
+            ) {
+                flushProse()
+                var j = i
+                var lastNonBlank = i
+                while (j < lineCount) {
+                    val lt = lines[j].text
+                    if (isBlankLine(lt)) { j++; continue }
+                    if (leadingWhitespaceColumns(lt) >= 4) { lastNonBlank = j; j++; continue }
+                    break
+                }
+                val codeLines = ArrayList<String>()
+                for (k in i..lastNonBlank) {
+                    val raw = lines[k].text
+                    var p = 0
+                    var cols = 0
+                    while (p < raw.length && cols < 4 && (raw[p] == ' ' || raw[p] == '	')) {
+                        cols += if (raw[p] == '	') 4 - (cols % 4) else 1
+                        p++
+                    }
+                    codeLines.add(raw.substring(p))
+                }
+                rawTop.add(RawIndentedCode(i, lastNonBlank, codeLines.toList()))
+                i = lastNonBlank + 1
+                continue
+            }
+
+            // 3d. Thematic break.
+            if (isThematicBreak(text)) {
+                flushProse()
+                stack.clear()
+                rawTop.add(RawRule(i))
+                i++
+                continue
+            }
+
             // 4. Blank line: ends a prose paragraph, tolerated inside lists.
             if (isBlankLine(text)) {
                 flushProse()
@@ -208,6 +277,25 @@ object MarkdownParser {
                     raw.closed,
                 )
                 is RawComment -> Comment(nextId++, raw.startLine, raw.endLine)
+                is RawQuote -> BlockQuote(
+                    nextId++,
+                    raw.startLine,
+                    raw.endLine,
+                    raw.lines,
+                    raw.calloutType,
+                    raw.calloutTitle,
+                    raw.foldMarker,
+                )
+                is RawTable -> Table(
+                    nextId++,
+                    raw.startLine,
+                    raw.endLine,
+                    raw.header,
+                    raw.alignments,
+                    raw.rows,
+                )
+                is RawRule -> ThematicBreak(nextId++, raw.line)
+                is RawIndentedCode -> IndentedCode(nextId++, raw.startLine, raw.endLine, raw.lines)
             }
         }
 
@@ -433,6 +521,116 @@ object MarkdownParser {
         )
     }
 
+    private fun parseQuotePrefix(text: String): Int {
+        var p = 0
+        while (p < text.length && p < 4 && text[p] == ' ') p++
+        if (p > 3 || p >= text.length || text[p] != '>') return -1
+        p++
+        if (p < text.length && (text[p] == ' ' || text[p] == '\t')) p++
+        return p
+    }
+
+    private fun buildRawQuote(startLine: Int, endLine: Int, lines: List<String>): RawQuote {
+        val first = lines.firstOrNull()?.trim()?.takeIf { it.startsWith("[!") }
+        var type: String? = null
+        var title: String? = null
+        var fold: Char? = null
+        if (first != null) {
+            val close = first.indexOf(']')
+            if (close > 2) {
+                val rawType = first.substring(2, close).trim()
+                if (rawType.matches(Regex("[A-Za-z0-9_-]+"))) {
+                    type = rawType.lowercase()
+                    var rest = first.substring(close + 1).trim()
+                    if (rest.startsWith("+") || rest.startsWith("-")) {
+                        fold = rest[0]
+                        rest = rest.substring(1).trim()
+                    }
+                    title = rest.ifEmpty {
+                        type.replaceFirstChar { it.uppercase() }
+                    }
+                }
+            }
+        }
+        return RawQuote(startLine, endLine, lines.toList(), type, title, fold)
+    }
+
+    private fun isThematicBreak(text: String): Boolean {
+        var p = 0
+        while (p < text.length && p < 4 && text[p] == ' ') p++
+        if (p > 3) return false
+        val rest = text.substring(p)
+        if (rest.length < 3) return false
+        val ch = rest.firstOrNull { it != ' ' && it != '\t' } ?: return false
+        if (ch != '-' && ch != '*' && ch != '_') return false
+        var count = 0
+        for (c in rest) {
+            when {
+                c == ch -> count++
+                c == ' ' || c == '\t' -> Unit
+                else -> return false
+            }
+        }
+        return count >= 3
+    }
+
+    private fun parseTable(lines: List<RawLine>, start: Int): RawTable? {
+        if (start + 1 >= lines.size) return null
+        val headerLine = lines[start].text
+        val delimLine = lines[start + 1].text
+        if (!headerLine.contains('|') || !delimLine.contains('-')) return null
+        val aligns = parseDelimiterRow(delimLine) ?: return null
+        val header = splitTableRow(headerLine)
+        if (header.isEmpty() || header.size != aligns.size) return null
+        val rows = ArrayList<List<String>>()
+        var j = start + 2
+        while (j < lines.size) {
+            val t = lines[j].text
+            if (t.isBlank() || !t.contains('|')) break
+            rows.add(splitTableRow(t))
+            j++
+        }
+        return RawTable(start, j - 1, header, aligns, rows)
+    }
+
+    private fun parseDelimiterRow(text: String): List<String>? {
+        val trimmed = text.trim().trim('|').trim()
+        if (trimmed.isEmpty()) return null
+        val cells = trimmed.split('|').map { it.trim() }
+        val out = ArrayList<String>(cells.size)
+        for (cell in cells) {
+            if (!cell.matches(Regex("^:?-{1,}:?$"))) return null
+            out.add(
+                when {
+                    cell.startsWith(":") && cell.endsWith(":") -> "center"
+                    cell.endsWith(":") -> "right"
+                    cell.startsWith(":") -> "left"
+                    else -> "none"
+                },
+            )
+        }
+        return out
+    }
+
+    private fun splitTableRow(text: String): List<String> {
+        var s = text.trim()
+        if (s.startsWith("|")) s = s.substring(1)
+        if (s.endsWith("|")) s = s.dropLast(1)
+        val cells = ArrayList<String>()
+        val cur = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length && s[i + 1] == '|') {
+                cur.append('|'); i += 2; continue
+            }
+            if (c == '|') { cells.add(cur.toString().trim()); cur.setLength(0) } else cur.append(c)
+            i++
+        }
+        cells.add(cur.toString().trim())
+        return cells
+    }
+
     private fun columnAt(text: String, index: Int): Int {
         var col = 0
         for (i in 0 until index) col += if (text[i] == '\t') 4 else 1
@@ -470,6 +668,31 @@ object MarkdownParser {
     ) : RawBlock
 
     private class RawComment(val startLine: Int, val endLine: Int) : RawBlock
+
+    private class RawQuote(
+        val startLine: Int,
+        val endLine: Int,
+        val lines: List<String>,
+        val calloutType: String?,
+        val calloutTitle: String?,
+        val foldMarker: Char?,
+    ) : RawBlock
+
+    private class RawTable(
+        val startLine: Int,
+        val endLine: Int,
+        val header: List<String>,
+        val alignments: List<String>,
+        val rows: List<List<String>>,
+    ) : RawBlock
+
+    private class RawRule(val line: Int) : RawBlock
+
+    private class RawIndentedCode(
+        val startLine: Int,
+        val endLine: Int,
+        val lines: List<String>,
+    ) : RawBlock
 
     private class RawHeading(
         val line: Int,

@@ -22,6 +22,16 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_EDIT_MODE, false)
         set(value) { prefs.edit().putBoolean(KEY_EDIT_MODE, value).apply() }
 
+    /** App view mode: "todo" (default, headings/tasks only) or "all" (chunk cards). */
+    var viewMode: String?
+        get() = prefs.getString(KEY_VIEW_MODE, null)
+        set(value) { prefs.edit().putString(KEY_VIEW_MODE, value).apply() }
+
+    /** Global app UI rectangle corner roundness in dp (0 = square, 0..24). */
+    var cornerRadiusDp: Int
+        get() = prefs.getInt(KEY_CORNER_RADIUS_DP, 0).coerceIn(0, 24)
+        set(value) { prefs.edit().putInt(KEY_CORNER_RADIUS_DP, value.coerceIn(0, 24)).apply() }
+
     /** Serialized [RecentFilesState] (encoded by [RecentFilesLogic.encode]). */
     var recentFilesEncoded: String?
         get() = prefs.getString(KEY_RECENT_FILES, null)
@@ -121,6 +131,8 @@ class AppPreferences(context: Context) {
         const val KEY_THEME_ID = "theme_id"
         const val KEY_ACCENT_ROLE = "accent_role"
         const val KEY_EDIT_MODE = "edit_mode"
+        const val KEY_VIEW_MODE = "view_mode"
+        const val KEY_CORNER_RADIUS_DP = "corner_radius_dp"
         const val KEY_RECENT_FILES = "recent_files"
         const val KEY_WIDGET_BACKGROUND = "widget_background"
         const val KEY_WIDGET_BACKGROUND_OPACITY = "widget_background_opacity"

@@ -12,10 +12,12 @@ import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -40,6 +42,7 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
 import dev.todomd.core.Block
@@ -53,6 +56,7 @@ import dev.todomd.core.PendingEdit
 import dev.todomd.core.SourceFile
 import dev.todomd.core.Task
 import dev.todomd.core.TaskStates
+import dev.todomd.core.ViewMode
 
 /**
  * Single Activity shell (PLAN.md §7.1): themed top bar with a clickable file-switcher title
@@ -61,6 +65,8 @@ import dev.todomd.core.TaskStates
  * The document view/editor arrives in later phases.
  */
 class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
+    private enum class AppMode { TODO_VIEW, TODO_EDIT, CARD }
+
     private lateinit var prefs: AppPreferences
     private lateinit var themeManager: ThemeManager
     private lateinit var recentFiles: RecentFilesStore
@@ -89,8 +95,12 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private lateinit var undoPill: TextView
 
     private var currentDocument: ParsedDocument? = null
+    private var pendingOpenUri: Uri? = null
     private var editMode = false
+    private var viewMode: ViewMode = ViewMode.TODO
+    private var appMode: AppMode = AppMode.TODO_VIEW
     private var fileSwitcherPopup: PopupWindow? = null
+    private var modePopup: PopupWindow? = null
     private var stateDialog: Dialog? = null
     private var currentSectionIndex: Int? = null
     private var undoRecord: UndoRecord? = null
@@ -109,7 +119,15 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         themeManager = ThemeManager(prefs, applicationContext)
         recentFiles = RecentFilesStore(this)
         AppIconManager(this).reconcile()
-        editMode = prefs.editMode
+        appMode = when {
+            prefs.viewMode == "all" -> AppMode.CARD
+            prefs.editMode -> AppMode.TODO_EDIT
+            else -> AppMode.TODO_VIEW
+        }
+        editMode = appMode == AppMode.TODO_EDIT
+        viewMode = if (appMode == AppMode.CARD) ViewMode.ALL else ViewMode.TODO
+        prefs.viewMode = if (viewMode == ViewMode.ALL) "all" else "todo"
+        prefs.editMode = editMode
         documentStore = DocumentStore(this, this)
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -119,7 +137,171 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         applyTheme()
         root.requestApplyInsets()
         updateModeButton()
-        restoreCurrentDocument()
+        if (savedInstanceState == null && handleIncomingViewIntent(intent)) {
+            // Opened via "Open with" from another app.
+        } else {
+            restoreCurrentDocument()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingViewIntent(intent)
+    }
+
+    /** Handle ACTION_VIEW from "Open with" for Markdown file URIs. */
+    private fun handleIncomingViewIntent(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_VIEW) return false
+        val uri = intent.data ?: return false
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "content" && scheme != "file") return false
+        if (uri.toString().isBlank()) return false
+        return openIncomingUri(uri, candidateViewUris(intent, uri), intent.flags)
+    }
+
+    private fun openIncomingUri(uri: Uri, candidates: List<Uri>, flags: Int): Boolean {
+        if (inlineEditor != null) cancelInlineEdit()
+        val readable = candidates.firstOrNull { canReadUri(it) }
+        val resolvedPath = resolveFilePath(uri)
+            ?: readable?.let { resolveFilePath(it) }
+        // With All files access, prefer the real file path (persists across restarts/edits).
+        if (allFilesAccessGranted() && resolvedPath != null) {
+            val file = File(resolvedPath)
+            if (file.canRead()) {
+                return loadResolvedDocument(Uri.fromFile(file), resolvedPath, flags)
+            }
+        }
+        if (readable != null) {
+            val path = resolvedPath ?: DocumentPath.forUri(readable.toString())
+            return loadResolvedDocument(readable, path, flags)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !allFilesAccessGranted()) {
+            pendingOpenUri = uri
+            requestAllFilesAccess()
+            return true
+        }
+        return loadResolvedDocument(
+            uri,
+            resolvedPath ?: DocumentPath.forUri(uri.toString()),
+            flags,
+        )
+    }
+
+    private fun loadResolvedDocument(chosen: Uri, resolvedPath: String, flags: Int): Boolean {
+        if (chosen.scheme.equals("content", ignoreCase = true) &&
+            (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
+        ) {
+            persistPermission(chosen)
+        }
+        hideBanner()
+        val path = resolvedPath.takeIf { it.startsWith("/") }
+        val name = queryDisplayName(chosen)
+            ?: displayNameFromPath(path)
+            ?: displayNameFromUri(chosen)
+        val state = recentFiles.open(chosen.toString(), name, path ?: resolvedPath)
+        val current = state.current()
+        setTitleText(current?.displayName ?: name)
+        loadDocument(chosen)
+        return true
+    }
+
+    /** Resolve a real filesystem path for display/recent entries from a content URI. */
+    private fun resolveFilePath(uri: Uri): String? {
+        if (uri.scheme.equals("file", ignoreCase = true)) return uri.path
+        when (uri.authority) {
+            "media" -> return queryMediaPath(uri)
+            "com.android.providers.media.documents" -> {
+                val id = uri.lastPathSegment ?: return null
+                val mediaId = id.substringAfter("document:", "").substringAfter(':', "")
+                if (mediaId.isNotBlank()) {
+                    return queryMediaPath(
+                        Uri.parse("content://media/external/file/$mediaId"),
+                    )
+                }
+            }
+        }
+        val docPath = DocumentPath.forUri(uri.toString())
+        return docPath.takeIf { it.startsWith("/") }
+    }
+
+    private fun queryMediaPath(uri: Uri): String? {
+        fun query(projection: Array<String>): String? = try {
+            contentResolver.query(uri, projection, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) return@use null
+                val dataIdx = c.getColumnIndex("_data")
+                if (dataIdx >= 0 && !c.isNull(dataIdx)) {
+                    val data = c.getString(dataIdx)
+                    if (!data.isNullOrBlank() && data.startsWith("/")) return@use data
+                }
+                val relIdx = c.getColumnIndex("relative_path")
+                val nameIdx = c.getColumnIndex("_display_name")
+                if (relIdx >= 0 && nameIdx >= 0 && !c.isNull(relIdx) && !c.isNull(nameIdx)) {
+                    val rel = c.getString(relIdx).orEmpty().trimStart('/')
+                    val name = c.getString(nameIdx).orEmpty()
+                    if (name.isNotBlank()) {
+                        return@use "/storage/emulated/0/$rel$name"
+                    }
+                }
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+        return query(arrayOf("_data", "relative_path", "_display_name"))
+            ?: query(arrayOf("relative_path", "_display_name"))
+    }
+
+    private fun displayNameFromPath(path: String?): String? =
+        path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+
+    private fun candidateViewUris(intent: Intent, data: Uri): List<Uri> {
+        val out = ArrayList<Uri>()
+        fun add(uri: Uri?) {
+            if (uri != null && out.none { it == uri }) out.add(uri)
+        }
+        add(data)
+        // File managers sometimes attach the readable grant to ClipData/EXTRA_STREAM
+        // while intent.data holds an ungranted MediaStore URI.
+        intent.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) add(clip.getItemAt(i).uri)
+        }
+        @Suppress("DEPRECATION")
+        val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        add(stream)
+        for (candidate in out.toList()) {
+            val segments = candidate.pathSegments
+            if (candidate.authority == "media" && segments.size >= 3 &&
+                segments[0] == "external" && segments[1] == "file"
+            ) {
+                val id = segments[2]
+                add(
+                    Uri.parse(
+                        "content://com.android.providers.media.documents/document/document%3A$id",
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
+    private fun canReadUri(uri: Uri): Boolean = try {
+        contentResolver.openInputStream(uri)?.use { true } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun displayNameFromUri(uri: Uri): String {
+        val raw = uri.lastPathSegment
+            ?: return getString(R.string.select_file)
+        val decoded = try {
+            Uri.decode(raw)
+        } catch (_: Exception) {
+            raw
+        }
+        return decoded.substringAfterLast('/').substringAfterLast(':').ifBlank {
+            getString(R.string.select_file)
+        }
     }
 
     /** Draw behind the system bars on every supported API; insets pad the top bar/content. */
@@ -195,7 +377,43 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     override fun onResume() {
         super.onResume()
         if (::themeManager.isInitialized) applyTheme()
+        resumePendingOpen()
         if (::documentStore.isInitialized) documentStore.startPolling()
+    }
+
+    private fun allFilesAccessGranted(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+
+    private fun resumePendingOpen() {
+        val pending = pendingOpenUri ?: return
+        pendingOpenUri = null
+        if (allFilesAccessGranted()) {
+            val intent = Intent(Intent.ACTION_VIEW).setData(pending)
+            if (!openIncomingUri(pending, candidateViewUris(intent, pending), 0)) {
+                showBanner(getString(R.string.storage_permission_needed))
+            }
+        } else {
+            showBanner(getString(R.string.storage_permission_needed))
+        }
+    }
+
+    private fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        Toast.makeText(this, R.string.storage_permission_needed, Toast.LENGTH_LONG).show()
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (_: Exception) {
+                showBanner(getString(R.string.storage_permission_needed))
+            }
+        }
     }
 
     override fun onPause() {
@@ -203,6 +421,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         super.onPause()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
+        modePopup?.dismiss()
+        modePopup = null
         stateDialog?.dismiss()
         stateDialog = null
         hideUndoPill()
@@ -214,6 +434,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         cancelInlineEdit()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
+        modePopup?.dismiss()
+        modePopup = null
         stateDialog?.dismiss()
         stateDialog = null
         mainHandler.removeCallbacksAndMessages(null)
@@ -233,6 +455,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
             setPadding(dp(16), 0, dp(4), 0)
+            elevation = dp(6).toFloat()
         }
         titleView = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
@@ -247,7 +470,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             isClickable = true
             setOnClickListener { onTitleClick() }
         }
-        modeButton = makeTopBarButton(R.drawable.ic_eye, R.string.cd_mode_view) { toggleMode() }
+        modeButton = makeTopBarButton(R.drawable.ic_view_todo, R.string.cd_mode_todo_view) { cycleMode() }
+        modeButton.setOnLongClickListener {
+            showModePicker()
+            true
+        }
         folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
         settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
             if (inlineEditor != null) commitInlineEdit()
@@ -472,6 +699,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         documentPlaceholder.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
         documentScroll.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
         documentView.setTheme(theme, themeManager.accentRole())
+        documentView.setCornerRadius(UiRoundness.radiusPx(this))
         applyEditChromeTheme(theme, accent)
         updateModeUi()
         themeManager.applyToWindow(this)
@@ -504,7 +732,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         )
         val mask = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = UiRoundness.radiusPx(this@MainActivity)
             setColor(android.graphics.Color.WHITE)
         }
         return RippleDrawable(rippleColor, null, mask)
@@ -513,7 +741,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun roundedRect(color: Int, radiusDp: Float): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(radiusDp.toInt()).toFloat()
+            cornerRadius = UiRoundness.radiusPx(this@MainActivity)
             setColor(color)
         }
 
@@ -524,11 +752,30 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun updateModeUi() {
         if (!::modeButton.isInitialized) return
         val accent = themeManager.mainAccentArgb()
-        modeButton.setImageResource(if (editMode) R.drawable.ic_pencil else R.drawable.ic_eye)
-        modeButton.contentDescription = getString(if (editMode) R.string.cd_mode_edit else R.string.cd_mode_view)
+        val iconRes: Int
+        val descRes: Int
+        when (appMode) {
+            AppMode.TODO_VIEW -> {
+                iconRes = R.drawable.ic_view_todo
+                descRes = R.string.cd_mode_todo_view
+            }
+            AppMode.TODO_EDIT -> {
+                iconRes = R.drawable.ic_pencil
+                descRes = R.string.cd_mode_todo_edit
+            }
+            AppMode.CARD -> {
+                iconRes = R.drawable.ic_view_all
+                descRes = R.string.cd_mode_card_view
+            }
+        }
+        modeButton.setImageResource(iconRes)
+        modeButton.contentDescription = getString(descRes)
         modeButton.setColorFilter(accent)
-        if (::documentView.isInitialized) documentView.setEditMode(editMode)
-        val showChrome = editMode && currentDocument != null
+        if (::documentView.isInitialized) {
+            documentView.setViewMode(viewMode)
+            documentView.setEditMode(editMode)
+        }
+        val showChrome = appMode == AppMode.TODO_EDIT && currentDocument != null
         if (::fabTask.isInitialized) {
             fabTask.visibility = if (showChrome) View.VISIBLE else View.GONE
             fabHeading.visibility = if (showChrome) View.VISIBLE else View.GONE
@@ -536,16 +783,111 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (::documentView.isInitialized) {
             documentView.setContentBottomPadding(if (showChrome) scrollFabPaddingPx else 0)
         }
-        if (!editMode) hideUndoPill()
+        if (appMode != AppMode.TODO_EDIT) hideUndoPill()
     }
 
-    private fun toggleMode() {
+    private fun applyMode(mode: AppMode) {
         if (inlineEditor != null) commitInlineEdit()
-        editMode = !editMode
+        val anchor = if (::documentView.isInitialized && currentDocument != null) {
+            documentView.captureScrollAnchor(documentScroll.scrollY)
+        } else {
+            null
+        }
+        appMode = mode
+        editMode = mode == AppMode.TODO_EDIT
+        viewMode = if (mode == AppMode.CARD) ViewMode.ALL else ViewMode.TODO
+        prefs.viewMode = if (viewMode == ViewMode.ALL) "all" else "todo"
         prefs.editMode = editMode
         stateDialog?.dismiss()
         stateDialog = null
+        updateModeUi()
         applyTheme()
+        if (anchor != null) {
+            documentView.post { documentView.restoreScrollAnchor(anchor, documentScroll) }
+        }
+    }
+
+    private fun cycleMode() {
+        val next = when (appMode) {
+            AppMode.TODO_VIEW -> AppMode.TODO_EDIT
+            AppMode.TODO_EDIT -> AppMode.CARD
+            AppMode.CARD -> AppMode.TODO_VIEW
+        }
+        applyMode(next)
+    }
+
+    private fun showModePicker() {
+        if (inlineEditor != null) commitInlineEdit()
+        val existing = modePopup
+        if (existing != null && existing.isShowing) {
+            existing.dismiss()
+            return
+        }
+        val appTheme = themeManager.theme()
+        val accent = themeManager.mainAccentArgb()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        data class ModeOption(val mode: AppMode, val iconRes: Int, val labelRes: Int)
+        val options = listOf(
+            ModeOption(AppMode.TODO_VIEW, R.drawable.ic_view_todo, R.string.mode_todo_view),
+            ModeOption(AppMode.TODO_EDIT, R.drawable.ic_pencil, R.string.mode_todo_edit),
+            ModeOption(AppMode.CARD, R.drawable.ic_view_all, R.string.mode_card_view),
+        )
+        var popupRef: PopupWindow? = null
+        for (option in options) {
+            val selected = option.mode == appMode
+            val btn = ImageButton(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                    topMargin = dp(2)
+                    bottomMargin = dp(2)
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setImageResource(option.iconRes)
+                setColorFilter(if (selected) accent else appTheme.baseArgb(BaseRole.TEXT))
+                contentDescription = getString(option.labelRes)
+                isSelected = selected
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = UiRoundness.radiusPx(this@MainActivity)
+                    setColor(appTheme.baseArgb(BaseRole.MANTLE))
+                    setStroke(dp(if (selected) 2 else 1), if (selected) accent else appTheme.baseArgb(BaseRole.SURFACE0))
+                }
+                setOnClickListener {
+                    popupRef?.dismiss()
+                    applyMode(option.mode)
+                }
+            }
+            panel.addView(btn)
+        }
+        val popup = PopupWindow(
+            panel,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        ).apply {
+            isOutsideTouchable = true
+            elevation = 0f
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        }
+        popupRef = popup
+        modePopup?.dismiss()
+        modePopup = popup
+        popup.setOnDismissListener {
+            if (modePopup === popup) modePopup = null
+        }
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val loc = IntArray(2)
+        modeButton.getLocationInWindow(loc)
+        val popupWidth = panel.measuredWidth
+        val x = loc[0] + (modeButton.width - popupWidth) / 2
+        val y = loc[1] + modeButton.height + dp(3)
+        popup.showAtLocation(root, Gravity.TOP or Gravity.START, x, y)
     }
 
     private fun setTitleText(name: String?) {
@@ -669,6 +1011,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     override fun onTaskClick(task: Task) {
+        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
         val document = currentDocument ?: return
         updateSectionForBlock(document, task.id)
@@ -685,18 +1028,21 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     override fun onItemTextClick(item: ListItem) {
+        if (viewMode == ViewMode.ALL) return
         val document = currentDocument ?: return
         updateSectionForBlock(document, item.id)
         startInlineEdit(item.id)
     }
 
     override fun onHeadingTitleClick(heading: Heading) {
+        if (viewMode == ViewMode.ALL) return
         val document = currentDocument ?: return
         updateSectionForBlock(document, heading.id)
         startInlineEdit(heading.id)
     }
 
     override fun onHeadingClick(heading: Heading) {
+        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
         val document = currentDocument ?: return
         updateSectionForBlock(document, heading.id)
@@ -710,7 +1056,6 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         when (row) {
             is TaskRow -> showStatePicker(row.task, document)
             is HeadingRow -> showHeadingLevelPicker(row.heading)
-            is BulletRow -> showBulletMenu(row.bullet)
             else -> Unit
         }
     }
@@ -721,19 +1066,18 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         updateSectionForRow(document, row)
         when (row) {
             is TaskRow -> showTaskMenu(row.task)
-            is BulletRow -> showBulletMenu(row.bullet)
             is HeadingRow -> showHeadingMenu(row.heading)
             else -> Unit
         }
     }
 
     override fun onRowSwipeDelete(row: DocumentRow) {
+        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
         val document = currentDocument ?: return
         updateSectionForRow(document, row)
         when (row) {
             is TaskRow -> applyPending(EditEngine.pendingDeleteBlock(document, row.task.id))
-            is BulletRow -> applyPending(EditEngine.pendingDeleteBlock(document, row.bullet.id))
             is HeadingRow -> {
                 val count = sectionTaskCount(document, row.heading.id)
                 if (count > 0) {
@@ -766,6 +1110,26 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             }
         } else {
             applyPending(EditEngine.pendingReorder(document, blockId, position))
+        }
+    }
+
+    override fun onChunkReorderDrop(sourceChunkIndex: Int, targetChunkIndex: Int, after: Boolean) {
+        if (inlineEditor != null) commitInlineEdit()
+        val document = currentDocument ?: return
+        applyPending(EditEngine.pendingMoveChunk(document, sourceChunkIndex, targetChunkIndex, after))
+    }
+
+    override fun onLinkClick(url: String) {
+        if (inlineEditor != null) commitInlineEdit()
+        val trimmed = url.trim()
+        val lower = trimmed.lowercase()
+        if (!lower.startsWith("http://") && !lower.startsWith("https://") && !lower.startsWith("mailto:")) {
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)))
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.link_open_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -955,8 +1319,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                val radius = dp(16).toFloat()
-                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                cornerRadius = UiRoundness.radiusPx(this@MainActivity)
                 setColor(appTheme.baseArgb(BaseRole.MANTLE))
             }
             setPadding(padH, padTop, padH, preliminaryBottomPad)
@@ -964,7 +1327,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(2).toFloat()
+                cornerRadius = UiRoundness.radiusPx(this@MainActivity)
                 setColor(appTheme.baseArgb(BaseRole.SURFACE2))
             }
         }
@@ -989,9 +1352,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 contentDescription = getString(R.string.heading_option_format, level)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(12).toFloat()
-                    setColor(if (selected) surface1 else surface0)
-                    if (selected) setStroke(dp(2), accent)
+                    cornerRadius = UiRoundness.radiusPx(this@MainActivity)
+                    setColor(appTheme.baseArgb(BaseRole.MANTLE))
+                    setStroke(dp(if (selected) 2 else 1), if (selected) accent else appTheme.baseArgb(BaseRole.SURFACE0))
                 }
                 setPadding(dp(12), dp(8), dp(12), dp(8))
             }
@@ -1187,9 +1550,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     private fun startInlineEdit(blockId: Int) {
+        if (viewMode == ViewMode.ALL) return
         val doc = currentDocument ?: return
         val block = doc.block(blockId) ?: return
-        if (block !is Heading && block !is Task && block !is Bullet) return
+        if (block !is Heading && block !is Task) return
         if (inlineEditor != null) commitInlineEdit()
         updateSectionForBlock(doc, blockId)
         val geometry = documentView.inlineEditGeometry(blockId)
@@ -1276,7 +1640,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (safe == blockText(block)) return
         when (block) {
             is Heading -> applyPending(EditEngine.pendingEditHeading(doc, block.id, title = safe))
-            is Task, is Bullet -> applyPending(EditEngine.pendingSetItemText(doc, block.id, safe))
+            is Task -> applyPending(EditEngine.pendingSetItemText(doc, block.id, safe))
             else -> Unit
         }
     }
@@ -1343,7 +1707,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                val radius = dp(StatePickerStyles.SHEET_RADIUS_DP).toFloat()
+                val radius = UiRoundness.radiusPx(this@MainActivity)
                 cornerRadii = floatArrayOf(
                     radius, radius,
                     radius, radius,
@@ -1357,7 +1721,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(StatePickerStyles.HANDLE_RADIUS_DP).toFloat()
+                cornerRadius = UiRoundness.radiusPx(this@MainActivity)
                 setColor(appTheme.baseArgb(StatePickerStyles.handleRole()))
             }
         }
@@ -1396,7 +1760,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(StatePickerStyles.TILE_RADIUS_DP).toFloat()
+                    cornerRadius = UiRoundness.radiusPx(this@MainActivity)
                     setColor(appTheme.baseArgb(StatePickerStyles.tileBackgroundRole(selected)))
                     if (selected) {
                         setStroke(dp(StatePickerStyles.SELECTED_STROKE_DP), accent)
@@ -1678,13 +2042,13 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             clipToPadding = false
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
-        val popupWidth = minOf(resources.displayMetrics.widthPixels - dp(32), dp(420)).coerceAtLeast(dp(240))
+        val popupWidth = resources.displayMetrics.widthPixels
         val popupBackground = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(16).toFloat()
-            setColor(appTheme.baseArgb(BaseRole.SURFACE0))
-            setStroke(dp(1), appTheme.baseArgb(BaseRole.SURFACE1))
+            cornerRadius = UiRoundness.radiusPx(this@MainActivity)
+            setColor(appTheme.baseArgb(BaseRole.MANTLE))
         }
+        listView.setBackgroundColor(appTheme.baseArgb(BaseRole.MANTLE))
         val popup = PopupWindow(listView, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             isOutsideTouchable = true
             elevation = dp(8).toFloat()
@@ -1710,8 +2074,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         popup.setOnDismissListener {
             if (fileSwitcherPopup === popup) fileSwitcherPopup = null
         }
-        // Expand from the top-left, just below the ribbon, with a 16dp screen margin.
-        popup.showAtLocation(root, Gravity.TOP or Gravity.START, dp(16), topBar.bottom + dp(4))
+        // Expand as a full-width rectangle directly down from the ribbon, same color.
+        popup.showAtLocation(root, Gravity.TOP or Gravity.START, 0, topBar.bottom)
     }
 
     private fun selectRecent(entry: RecentFile) {

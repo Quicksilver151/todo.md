@@ -72,6 +72,26 @@ object InlineParser {
                     i += 2
                 }
 
+                c == '<' -> {
+                    val end = src.indexOf('>', i + 1)
+                    if (end > i + 1) {
+                        val candidate = src.substring(i + 1, end).trim()
+                        val lower = candidate.lowercase()
+                        if (lower.startsWith("http://") || lower.startsWith("https://") ||
+                            lower.startsWith("mailto:")
+                        ) {
+                            append(candidate, styles + InlineStyle.LINK, candidate, out, spans)
+                            i = end + 1
+                        } else {
+                            append("<", styles, url, out, spans)
+                            i++
+                        }
+                    } else {
+                        append("<", styles, url, out, spans)
+                        i++
+                    }
+                }
+
                 c == '`' -> {
                     val n = runLength(src, i, to, '`')
                     val close = findBacktickClose(src, i + n, to, n)

@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -153,11 +154,17 @@ class WidgetBackgroundEditor(
             text = activity.getString(R.string.settings_widget_use_theme_color)
             textSize = 13f
             setTextColor(accent)
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
             minimumHeight = dp(40f)
-            setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+            setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
             isClickable = true
             isFocusable = true
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = UiRoundness.radiusPx(activity)
+                setColor(theme.baseArgb(BaseRole.MANTLE))
+                setStroke(dp(1f), theme.baseArgb(BaseRole.SURFACE0))
+            }
             setOnClickListener { setThemeColor() }
         }
         statusRow.addView(
@@ -509,7 +516,7 @@ class WidgetBackgroundEditor(
             if (right <= left) return
             val top = (height - trackHeight) / 2f
             val bottom = top + trackHeight
-            val radius = trackHeight / 2f
+            val radius = minOf(trackHeight / 2f, UiRoundness.radiusPx(activity))
             rect.set(left, top, right, bottom)
             if (checkerBehind) {
                 clipPath.reset()
@@ -615,7 +622,7 @@ class WidgetBackgroundEditor(
             if (size <= 0f) return
             val left = (width - size) / 2f
             val top = (height - size) / 2f
-            val radius = size * 0.30f
+            val radius = minOf(size * 0.30f, UiRoundness.radiusPx(activity))
             rect.set(left, top, left + size, top + size)
             fillPaint.color = theme.accentArgb(role)
             canvas.drawRoundRect(rect, radius, radius, fillPaint)
@@ -662,7 +669,7 @@ class WidgetBackgroundEditor(
             val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
             val outerInset = dp(2f).toFloat()
-            val outerRadius = dp(12f).toFloat()
+            val outerRadius = UiRoundness.radiusPx(activity)
             rect.set(outerInset, outerInset, w - outerInset, h - outerInset)
             clipPath.reset()
             clipPath.addRoundRect(rect, outerRadius, outerRadius, Path.Direction.CW)
@@ -690,7 +697,7 @@ class WidgetBackgroundEditor(
             }
             // Widget card fill, rounded 16dp, with chosen color and alpha.
             val cardInset = dp(8f).toFloat()
-            val cardRadius = dp(16f).toFloat()
+            val cardRadius = UiRoundness.radiusPx(activity)
             cardRect.set(cardInset, cardInset, w - cardInset, h - cardInset)
             if (alphaPercent > 0) {
                 val alpha = ((alphaPercent * 255) + 50) / 100

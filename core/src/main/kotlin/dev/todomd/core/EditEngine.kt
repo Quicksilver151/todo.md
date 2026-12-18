@@ -283,7 +283,7 @@ object EditEngine {
                 start = block.startLine
                 end = headingSectionEndLine(doc, block, doc.source.lines)
             }
-            is Prose, is CodeFence, is Comment ->
+            is Prose, is CodeFence, is IndentedCode, is Comment, is BlockQuote, is Table, is ThematicBreak ->
                 return failure(EditFailure.PROTECTED_BLOCK, "This block cannot be deleted")
         }
         val lines = doc.source.lines
@@ -619,6 +619,102 @@ object EditEngine {
         if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
         val touched = (minOf(item.startLine, targetBlock.startLine)..maxOf(item.endLine, targetBlock.endLine)).toList()
         return successFromLines(doc.source, newLines, touchedLines = touched)
+    }
+
+    /**
+     * Move a whole todo or content chunk (PLAN.md §4.6) before/after another chunk,
+     * byte-preserving every line inside the moved range and leaving all other chunks intact.
+     */
+    fun moveChunk(
+        doc: ParsedDocument,
+        chunkId: Int,
+        targetChunkId: Int,
+        after: Boolean,
+    ): EditResult {
+        if (chunkId == targetChunkId) return failure(EditFailure.NO_CHANGE, "Already in position")
+        val chunks = MarkdownChunks.build(doc)
+        val source = chunks.firstOrNull { it.index == chunkId }
+            ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Chunk $chunkId not found")
+        val target = chunks.firstOrNull { it.index == targetChunkId }
+            ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Target chunk $targetChunkId not found")
+        val lines = doc.source.lines
+        // Blank separator lines after a chunk belong to its movable range so a move and its
+        // inverse restore exact bytes and other chunks stay untouched.
+        fun rangeEnd(index: Int): Int {
+            val nextStart = chunks.getOrNull(index + 1)?.startLine ?: lines.size
+            return (nextStart - 1).coerceAtMost(lines.lastIndex).coerceAtLeast(chunks[index].endLine)
+        }
+        val sStart = source.startLine
+        val sEnd = rangeEnd(source.index)
+        val tStart = target.startLine
+        val tEnd = rangeEnd(target.index)
+        if (target.startLine in sStart..sEnd) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop a chunk onto itself")
+        }
+        // No-op when already immediately before/after the target chunk.
+        if (!after && sEnd + 1 == tStart) return failure(EditFailure.NO_CHANGE, "Already in position")
+        if (after && sStart == tEnd + 1) return failure(EditFailure.NO_CHANGE, "Already in position")
+        if (!after && source.index + 1 < chunks.size && chunks[source.index + 1].index == target.index) {
+            return failure(EditFailure.NO_CHANGE, "Already in position")
+        }
+        if (after && target.index + 1 < chunks.size && chunks[target.index + 1].index == source.index) {
+            return failure(EditFailure.NO_CHANGE, "Already in position")
+        }
+        val moved = lines.subList(sStart, sEnd + 1).toList()
+        val remaining = ArrayList<RawLine>(lines.size - moved.size)
+        remaining.addAll(lines.subList(0, sStart))
+        remaining.addAll(lines.subList(sEnd + 1, lines.size))
+        var insertion = if (after) tEnd + 1 else tStart
+        if (insertion > sEnd) insertion -= moved.size
+        insertion = insertion.coerceIn(0, remaining.size)
+        val originalEndedWithNewline = lines.lastOrNull()?.eol?.isNotEmpty() == true
+        val newLines = spliceMovedLines(remaining, insertion, moved, originalEndedWithNewline, doc.source.dominantEol)
+        if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
+        val touched = (minOf(sStart, tStart)..maxOf(sEnd, tEnd)).toList()
+        return successFromLines(doc.source, newLines, touchedLines = touched)
+    }
+
+    /**
+     * Chunk move represented by anchors of each chunk's first block, resolved on fresh parse
+     * for stale-safe conflict handling.
+     */
+    fun pendingMoveChunk(
+        doc: ParsedDocument,
+        chunkId: Int,
+        targetChunkId: Int,
+        after: Boolean,
+    ): PendingEdit {
+        val chunks = MarkdownChunks.build(doc)
+        val source = chunks.firstOrNull { it.index == chunkId }
+        val target = chunks.firstOrNull { it.index == targetChunkId }
+        if (source == null || target == null) {
+            return PendingEdit(doc, "Reorder chunk", listOf(null, null), emptyList()) { _, _ ->
+                failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
+            }
+        }
+        val srcAnchor = doc.anchorOf(source.blocks.first().id)
+        val dstAnchor = doc.anchorOf(target.blocks.first().id)
+        return PendingEdit(
+            doc,
+            "Reorder chunk",
+            listOf(srcAnchor, dstAnchor),
+            emptyList(),
+        ) { d, _ ->
+            val srcBlock = srcAnchor?.let { d.findByAnchor(it) }
+            val dstBlock = dstAnchor?.let { d.findByAnchor(it) }
+            if (srcBlock == null || dstBlock == null) {
+                failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
+            } else {
+                val freshChunks = MarkdownChunks.build(d)
+                val freshSrc = freshChunks.firstOrNull { c -> c.blocks.any { it.id == srcBlock.id } }
+                val freshDst = freshChunks.firstOrNull { c -> c.blocks.any { it.id == dstBlock.id } }
+                if (freshSrc == null || freshDst == null) {
+                    failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
+                } else {
+                    moveChunk(d, freshSrc.index, freshDst.index, after)
+                }
+            }
+        }
     }
 
     // ----- pending (conflict-safe) wrappers ---------------------------------------------

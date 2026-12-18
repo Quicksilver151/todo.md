@@ -1,6 +1,6 @@
 package dev.todomd.core
 
-enum class BlockKind { HEADING, TASK, BULLET, PROSE, CODE_FENCE, COMMENT }
+enum class BlockKind { HEADING, TASK, BULLET, PROSE, CODE_FENCE, COMMENT, BLOCK_QUOTE, TABLE, THEMATIC_BREAK, INDENTED_CODE }
 
 /**
  * Conflict-resolution identity of a block: same kind, same heading path, same original raw
@@ -19,6 +19,10 @@ internal fun blockKindOf(block: Block): BlockKind = when (block) {
     is Prose -> BlockKind.PROSE
     is CodeFence -> BlockKind.CODE_FENCE
     is Comment -> BlockKind.COMMENT
+    is BlockQuote -> BlockKind.BLOCK_QUOTE
+    is Table -> BlockKind.TABLE
+    is ThematicBreak -> BlockKind.THEMATIC_BREAK
+    is IndentedCode -> BlockKind.INDENTED_CODE
 }
 
 internal fun ParsedDocument.computeAnchors(): Map<Int, BlockAnchor> {

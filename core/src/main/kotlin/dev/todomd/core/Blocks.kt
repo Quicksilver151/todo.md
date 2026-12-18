@@ -125,6 +125,51 @@ data class Comment(
     override val depth: Int get() = 0
 }
 
+/** A blockquote or GitHub/Obsidian callout; lines are stored with the leading `>` removed. */
+data class BlockQuote(
+    override val id: Int,
+    override val startLine: Int,
+    override val endLine: Int,
+    val lines: List<String>,
+    val calloutType: String? = null,
+    val calloutTitle: String? = null,
+    val foldMarker: Char? = null,
+) : Block {
+    override val depth: Int get() = 0
+    val isCallout: Boolean get() = calloutType != null
+}
+
+/** A GFM pipe table; cells are raw trimmed text (inline Markdown is parsed at render time). */
+data class Table(
+    override val id: Int,
+    override val startLine: Int,
+    override val endLine: Int,
+    val header: List<String>,
+    val alignments: List<String>,
+    val rows: List<List<String>>,
+) : Block {
+    override val depth: Int get() = 0
+}
+
+/** A 4-space/tab indented code block (lines are stored verbatim after the 4-column indent). */
+data class IndentedCode(
+    override val id: Int,
+    override val startLine: Int,
+    override val endLine: Int,
+    val lines: List<String>,
+) : Block {
+    override val depth: Int get() = 0
+}
+
+/** A thematic break (`---`, `***`, `___`). */
+data class ThematicBreak(
+    override val id: Int,
+    override val startLine: Int,
+) : Block {
+    override val endLine: Int get() = startLine
+    override val depth: Int get() = 0
+}
+
 /**
  * A heading plus everything until the next heading of any level. The preamble before the
  * first heading is always section 0 (the root section, `headingId == null`).

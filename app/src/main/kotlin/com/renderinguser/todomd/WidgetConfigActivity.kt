@@ -391,8 +391,8 @@ class WidgetConfigActivity : Activity() {
             row.name.setTextColor(if (selected) accent else theme.baseArgb(BaseRole.TEXT))
             row.subtitle.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
             row.root.background = roundedBackground(
-                theme.baseArgb(BaseRole.SURFACE0),
-                if (selected) accent else theme.baseArgb(BaseRole.SURFACE2),
+                theme.baseArgb(BaseRole.MANTLE),
+                if (selected) accent else theme.baseArgb(BaseRole.SURFACE0),
                 dp(if (selected) 2f else 1f),
             )
             row.root.isSelected = selected
@@ -489,8 +489,8 @@ class WidgetConfigActivity : Activity() {
             if (selectedThemeId != null) accent else theme.baseArgb(BaseRole.SUBTEXT0),
         )
         themeRow.background = roundedBackground(
+            theme.baseArgb(BaseRole.MANTLE),
             theme.baseArgb(BaseRole.SURFACE0),
-            theme.baseArgb(BaseRole.SURFACE2),
             dp(1f),
         )
         themeRow.isSelected = selectedThemeId != null
@@ -512,7 +512,7 @@ class WidgetConfigActivity : Activity() {
     private fun roundedBackground(fill: Int, stroke: Int, strokePx: Int): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14f).toFloat()
+            cornerRadius = UiRoundness.radiusPx(this@WidgetConfigActivity)
             setColor(fill)
             setStroke(strokePx.coerceAtLeast(1), stroke)
         }
@@ -531,8 +531,8 @@ class WidgetConfigActivity : Activity() {
                 if (primary) themeManager.mainAccentArgb() else theme.baseArgb(BaseRole.TEXT),
             )
             background = roundedBackground(
+                theme.baseArgb(BaseRole.MANTLE),
                 theme.baseArgb(BaseRole.SURFACE0),
-                theme.baseArgb(BaseRole.SURFACE2),
                 dp(1f),
             )
             setOnClickListener { onClick() }

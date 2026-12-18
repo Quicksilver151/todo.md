@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -21,6 +22,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
@@ -54,6 +56,10 @@ class SettingsActivity : Activity() {
     private lateinit var resetAccentView: TextView
     private lateinit var widgetBackgroundButton: TextView
     private lateinit var widgetBackgroundSummary: TextView
+    private lateinit var roundnessSeek: SeekBar
+    private lateinit var roundnessValue: TextView
+    private var cornerRadiusPx: Float = 0f
+    private var syncingRoundness = false
 
     private class ThemeVariantCard(
         val theme: Theme,
@@ -158,6 +164,7 @@ class SettingsActivity : Activity() {
         setContentView(root)
 
         buildAccentSection()
+        buildCornerRoundnessSection()
         buildThemeSection()
         buildIconSection()
         buildWidgetSection()
@@ -321,6 +328,42 @@ class SettingsActivity : Activity() {
         )
     }
 
+    private fun buildCornerRoundnessSection() {
+        addSectionHeader(R.string.settings_corner_roundness_section)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), dp(2f), dp(4f), dp(2f))
+        }
+        roundnessValue = TextView(this).apply {
+            textSize = 14f
+            gravity = Gravity.END
+            minWidth = dp(52f)
+            setPadding(dp(8f), 0, 0, 0)
+        }
+        roundnessSeek = SeekBar(this).apply {
+            max = UiRoundness.MAX_DP
+            progress = prefs.cornerRadiusDp
+            contentDescription = getString(R.string.settings_corner_roundness_section)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (syncingRoundness) return
+                    prefs.cornerRadiusDp = progress
+                    cornerRadiusPx = dp(progress.toFloat()).toFloat()
+                    roundnessValue.text = getString(R.string.settings_corner_roundness_value, progress)
+                    if (!fromUser) return
+                    refreshSettingsTheme()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        row.addView(roundnessSeek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(roundnessValue, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addBodyText(getString(R.string.settings_corner_roundness_note))
+    }
+
     private fun buildIconSection() {
         addSectionHeader(R.string.settings_app_icon_section)
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -464,6 +507,7 @@ class SettingsActivity : Activity() {
 
     private fun refreshSettingsTheme() {
         val theme = themeManager.theme()
+        cornerRadiusPx = UiRoundness.radiusPx(this)
         val accentRole = themeManager.accentRole()
         val mainAccent = theme.accentArgb(accentRole)
         val base = theme.baseArgb(BaseRole.BASE)
@@ -472,6 +516,7 @@ class SettingsActivity : Activity() {
         val surface0 = theme.baseArgb(BaseRole.SURFACE0)
         val surface1 = theme.baseArgb(BaseRole.SURFACE1)
         val surface2 = theme.baseArgb(BaseRole.SURFACE2)
+        val buttonFill = theme.baseArgb(BaseRole.MANTLE)
 
         root.setBackgroundColor(base)
         scrollView.setBackgroundColor(base)
@@ -500,6 +545,17 @@ class SettingsActivity : Activity() {
             }
         }
 
+        if (::roundnessSeek.isInitialized) {
+            syncingRoundness = true
+            val r = prefs.cornerRadiusDp
+            if (roundnessSeek.progress != r) roundnessSeek.progress = r
+            syncingRoundness = false
+            roundnessSeek.progressTintList = ColorStateList.valueOf(mainAccent)
+            roundnessSeek.thumbTintList = ColorStateList.valueOf(mainAccent)
+            roundnessSeek.progressBackgroundTintList = ColorStateList.valueOf(surface1)
+            roundnessValue.text = getString(R.string.settings_corner_roundness_value, r)
+            roundnessValue.setTextColor(subtext)
+        }
         for (swatch in swatches) {
             val selected = swatch.role == accentRole
             swatch.fillColor = theme.accentArgb(swatch.role)
@@ -513,7 +569,7 @@ class SettingsActivity : Activity() {
             )
             swatch.invalidate()
         }
-        resetAccentView.background = cardBackground(surface0, surface2, dp(1f))
+        resetAccentView.background = cardBackground(buttonFill, surface0, dp(1f))
         resetAccentView.setTextColor(mainAccent)
 
         val currentIconId = iconManager.storedId()
@@ -541,7 +597,7 @@ class SettingsActivity : Activity() {
             currentBackground.transparencyPercent,
         )
         widgetBackgroundSummary.setTextColor(subtext)
-        widgetBackgroundButton.background = cardBackground(surface0, surface2, dp(1f))
+        widgetBackgroundButton.background = cardBackground(buttonFill, surface0, dp(1f))
         widgetBackgroundButton.setTextColor(mainAccent)
         widgetBackgroundButton.contentDescription = getString(
             R.string.settings_widget_background_button,
@@ -553,7 +609,7 @@ class SettingsActivity : Activity() {
     private fun cardBackground(fill: Int, stroke: Int, strokePx: Int): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14f).toFloat()
+            cornerRadius = UiRoundness.radiusPx(this@SettingsActivity)
             setColor(fill)
             setStroke(strokePx.coerceAtLeast(1), stroke)
         }
@@ -630,7 +686,7 @@ class SettingsActivity : Activity() {
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()
             val h = height.toFloat()
-            val corner = h * 0.18f
+            val corner = minOf(h * 0.18f, cornerRadiusPx)
             fillPaint.color = theme.baseArgb(BaseRole.BASE)
             canvas.drawRoundRect(0f, 0f, w, h, corner, corner, fillPaint)
 
@@ -640,7 +696,7 @@ class SettingsActivity : Activity() {
             val gapY = h * 0.06f
             val gapX = h * 0.08f
             val boxX = w - padX - box
-            val boxRadius = box * 0.22f
+            val boxRadius = minOf(box * 0.22f, cornerRadiusPx)
             val topY = padY
 
             // Top row: text sample "Aa" + empty/unchecked checkbox.
@@ -677,7 +733,7 @@ class SettingsActivity : Activity() {
             val gridH = cell * 2f + cellGap
             val gridX = padX + (gridAreaW - gridW) / 2f
             val gridY = gridTop + (gridAreaH - gridH) / 2f
-            val cellRadius = maxOf(0.8f, cell * 0.22f)
+            val cellRadius = minOf(maxOf(0.8f, cell * 0.22f), cornerRadiusPx)
             for ((index, role) in PREVIEW_ACCENT_ROLES.withIndex()) {
                 val col = index % 3
                 val row = index / 3
@@ -747,7 +803,7 @@ class SettingsActivity : Activity() {
             if (size <= 0f) return
             val left = (width - size) / 2f
             val top = (height - size) / 2f
-            val radius = size * 25f / 108f
+            val radius = minOf(size * 25f / 108f, cornerRadiusPx)
             // Draw the rounded-square tile + foreground ourselves so the tile geometry is
             // exact and matches the selected outline radius for both dark and light icons.
             tilePaint.color = background

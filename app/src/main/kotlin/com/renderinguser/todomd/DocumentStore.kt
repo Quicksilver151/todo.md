@@ -12,7 +12,10 @@ import dev.todomd.core.MarkdownParser
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.PendingEdit
 import dev.todomd.core.SourceFile
+import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -142,8 +145,7 @@ class DocumentStore(context: Context, private val listener: Listener) {
                 is EditResult.Success -> {
                     try {
                         val bytes = result.after.toBytes()
-                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-                            ?: throw IOException("Could not open document for writing")
+                        writeBytes(uri, bytes)
                         snapshotDoc = result.document
                         lastBytes = bytes
                         cachedMeta = readMetadata(uri)
@@ -190,8 +192,7 @@ class DocumentStore(context: Context, private val listener: Listener) {
                     return@execute
                 }
                 val bytes = previous.toBytes()
-                contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-                    ?: throw IOException("Could not open document for writing")
+                writeBytes(uri, bytes)
                 val restoredDoc = MarkdownParser.parse(previous)
                 if (activeUri != uri) return@execute
                 snapshotDoc = restoredDoc
@@ -264,20 +265,42 @@ class DocumentStore(context: Context, private val listener: Listener) {
     }
 
     private fun readBytes(uri: Uri): ByteArray {
+        if (uri.scheme.equals("file", ignoreCase = true) && uri.path != null) {
+            return FileInputStream(File(uri.path!!)).use { it.readBytes() }
+        }
         return contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw FileNotFoundException("Could not open document")
     }
 
+    private fun writeBytes(uri: Uri, bytes: ByteArray) {
+        if (uri.scheme.equals("file", ignoreCase = true) && uri.path != null) {
+            FileOutputStream(File(uri.path!!), false).use { it.write(bytes) }
+            return
+        }
+        contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+            ?: throw IOException("Could not open document for writing")
+    }
+
     private fun readMetadata(uri: Uri): DocumentMetadata {
+        if (uri.scheme.equals("file", ignoreCase = true) && uri.path != null) {
+            val f = File(uri.path!!)
+            return DocumentMetadata(f.lastModified(), f.length())
+        }
         return try {
-            val projection = arrayOf(
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-                DocumentsContract.Document.COLUMN_SIZE,
-            )
+            val modifiedColumn: String
+            val sizeColumn: String
+            if (uri.authority == "media") {
+                modifiedColumn = "date_modified"
+                sizeColumn = "_size"
+            } else {
+                modifiedColumn = DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                sizeColumn = DocumentsContract.Document.COLUMN_SIZE
+            }
+            val projection = arrayOf(modifiedColumn, sizeColumn)
             contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
                 if (!cursor.moveToFirst()) return DocumentMetadata(null, null)
-                val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                val sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                val modifiedIndex = cursor.getColumnIndex(modifiedColumn)
+                val sizeIndex = cursor.getColumnIndex(sizeColumn)
                 val modified = if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) cursor.getLong(modifiedIndex) else null
                 val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null
                 DocumentMetadata(modified, size)
