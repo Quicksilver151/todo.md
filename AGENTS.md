@@ -27,6 +27,14 @@ to plan sections when useful.
   commits only. Do not add remotes or change remote URLs.
 - **Never rewrite history.** No force-push, rebase of existing commits, or amending commits
   that already exist, unless the owner explicitly asks.
+- **Never squash unless the owner asks.** Do not proactively squash, reword, or rewrite
+  existing commits. **Only when the owner explicitly asks to squash in the current
+  message**, squash the current task's **local/unpushed** commits into **2–5 relevantly
+  categorized commits** (for example `theme`, `icon`/launcher, `settings`/UI, and `docs`).
+  Squash only commits not yet pushed and belonging to the current unpushed work; never
+  rewrite pushed or shared history or touch unrelated earlier commits. Verify the final tree
+  hash matches before/after the squash exactly, leave the working tree clean, and never push
+  as part of squashing.
 - **Planning gate:** implementation does not start until the owner explicitly says so. While
   the gate is closed, only docs, planning, and devShell/tooling work is allowed — do not
   scaffold Gradle/Android app code. When the gate opens, follow `ROADMAP.md` top to bottom.
@@ -112,6 +120,10 @@ Rules:
   applicable.
 - One logical change per commit. Keep docs/plan/roadmap commits separate from code commits
   when practical. Do not mix unrelated refactors.
+- **Do not squash by default.** Only if the owner explicitly asks in the current message,
+  squash the task's local unpushed commits into 2–5 relevantly categorized commits per
+  section 2, verify the final tree hash is unchanged, and note the squashed commit list in
+  the report.
 - Commits are dated the actual current time unless the owner explicitly requests another
   date.
 - Commit only when the relevant checks pass (`ROADMAP.md` exit criteria + section 5).
