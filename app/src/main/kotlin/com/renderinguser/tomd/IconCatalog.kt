@@ -4,10 +4,17 @@ package com.renderinguser.tomd
 data class AppIconVariant(
     val id: String,
     val displayName: String,
+    /** Adaptive/legacy launcher icon resource referenced by the manifest aliases. */
     val iconRes: Int,
+    /** Foreground vector drawable used by Settings previews to draw the tile ourselves. */
+    val foregroundRes: Int,
+    /** Solid tile background color resource (Mocha mantle / Latte mantle_light). */
+    val backgroundRes: Int,
     /** Fully qualified class name of the `<activity-alias>` entry for this variant. */
     val aliasClassName: String,
     val isDefault: Boolean = false,
+    /** True for the light Catppuccin Latte tile variants. */
+    val isLight: Boolean = false,
 )
 
 /**
@@ -34,38 +41,104 @@ object IconCatalog {
             id = DEFAULT_ID,
             displayName = "todo.md",
             iconRes = R.mipmap.ic_launcher_default,
+            foregroundRes = R.drawable.ic_launcher_fg_default,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconDefault",
             isDefault = true,
+        ),
+        AppIconVariant(
+            id = "default-light",
+            displayName = "todo.md Light",
+            iconRes = R.mipmap.ic_launcher_default_light,
+            foregroundRes = R.drawable.ic_launcher_fg_default_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconDefaultLight",
+            isLight = true,
         ),
         AppIconVariant(
             id = "check",
             displayName = "Check",
             iconRes = R.mipmap.ic_launcher_check,
+            foregroundRes = R.drawable.ic_launcher_fg_check,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconCheck",
+        ),
+        AppIconVariant(
+            id = "check-light",
+            displayName = "Check Light",
+            iconRes = R.mipmap.ic_launcher_check_light,
+            foregroundRes = R.drawable.ic_launcher_fg_check_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconCheckLight",
+            isLight = true,
         ),
         AppIconVariant(
             id = "star",
             displayName = "Star",
             iconRes = R.mipmap.ic_launcher_star,
+            foregroundRes = R.drawable.ic_launcher_fg_star,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconStar",
+        ),
+        AppIconVariant(
+            id = "star-light",
+            displayName = "Star Light",
+            iconRes = R.mipmap.ic_launcher_star_light,
+            foregroundRes = R.drawable.ic_launcher_fg_star_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconStarLight",
+            isLight = true,
         ),
         AppIconVariant(
             id = "question",
             displayName = "Question",
             iconRes = R.mipmap.ic_launcher_question,
+            foregroundRes = R.drawable.ic_launcher_fg_question,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconQuestion",
+        ),
+        AppIconVariant(
+            id = "question-light",
+            displayName = "Question Light",
+            iconRes = R.mipmap.ic_launcher_question_light,
+            foregroundRes = R.drawable.ic_launcher_fg_question_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconQuestionLight",
+            isLight = true,
         ),
         AppIconVariant(
             id = "in-progress",
             displayName = "In progress",
             iconRes = R.mipmap.ic_launcher_in_progress,
+            foregroundRes = R.drawable.ic_launcher_fg_in_progress,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconInProgress",
+        ),
+        AppIconVariant(
+            id = "in-progress-light",
+            displayName = "In progress Light",
+            iconRes = R.mipmap.ic_launcher_in_progress_light,
+            foregroundRes = R.drawable.ic_launcher_fg_in_progress_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconInProgressLight",
+            isLight = true,
         ),
         AppIconVariant(
             id = "important",
             displayName = "Important",
             iconRes = R.mipmap.ic_launcher_important,
+            foregroundRes = R.drawable.ic_launcher_fg_important,
+            backgroundRes = R.color.mantle,
             aliasClassName = "com.renderinguser.tomd.IconImportant",
+        ),
+        AppIconVariant(
+            id = "important-light",
+            displayName = "Important Light",
+            iconRes = R.mipmap.ic_launcher_important_light,
+            foregroundRes = R.drawable.ic_launcher_fg_important_light,
+            backgroundRes = R.color.mantle_light,
+            aliasClassName = "com.renderinguser.tomd.IconImportantLight",
+            isLight = true,
         ),
     )
 

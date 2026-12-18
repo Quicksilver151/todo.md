@@ -7,20 +7,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconCatalogTest {
-    private val expectedIds = listOf("default", "check", "star", "question", "in-progress", "important")
+    private val expectedIds = listOf(
+        "default", "default-light", "check", "check-light", "star", "star-light",
+        "question", "question-light", "in-progress", "in-progress-light",
+        "important", "important-light",
+    )
 
     @Test
-    fun catalogHasSixUniqueVariantsWithExpectedIdsAndNames() {
-        assertEquals(6, IconCatalog.variants.size)
+    fun catalogHasTwelveUniqueDarkAndLightVariantsWithExpectedIdsAndNames() {
+        assertEquals(12, IconCatalog.variants.size)
         assertEquals(expectedIds, IconCatalog.variants.map { it.id })
         assertEquals(expectedIds.toSet().size, IconCatalog.variants.size)
         val expectedNames = mapOf(
             "default" to "todo.md",
+            "default-light" to "todo.md Light",
             "check" to "Check",
+            "check-light" to "Check Light",
             "star" to "Star",
+            "star-light" to "Star Light",
             "question" to "Question",
+            "question-light" to "Question Light",
             "in-progress" to "In progress",
+            "in-progress-light" to "In progress Light",
             "important" to "Important",
+            "important-light" to "Important Light",
         )
         for (variant in IconCatalog.variants) {
             assertEquals(expectedNames[variant.id], variant.displayName)
@@ -28,8 +38,23 @@ class IconCatalogTest {
             assertTrue("${variant.id} iconRes", variant.iconRes != 0)
         }
         // Unique icons and aliases.
-        assertEquals(6, IconCatalog.variants.map { it.iconRes }.toSet().size)
-        assertEquals(6, IconCatalog.variants.map { it.aliasClassName }.toSet().size)
+        assertEquals(12, IconCatalog.variants.map { it.iconRes }.toSet().size)
+        assertEquals(12, IconCatalog.variants.map { it.aliasClassName }.toSet().size)
+        // Six dark/light pairs (interleaved, dark first in each pair).
+        for (i in 0 until 12 step 2) {
+            val dark = IconCatalog.variants[i]
+            val light = IconCatalog.variants[i + 1]
+            assertFalse(dark.id.endsWith("-light"))
+            assertEquals(dark.id + "-light", light.id)
+            assertEquals(dark.displayName + " Light", light.displayName)
+            assertFalse(dark.isLight)
+            assertTrue(light.isLight)
+            assertTrue(dark.foregroundRes != 0)
+            assertTrue(light.foregroundRes != 0)
+            assertTrue(dark.foregroundRes != light.foregroundRes)
+            assertEquals(R.color.mantle, dark.backgroundRes)
+            assertEquals(R.color.mantle_light, light.backgroundRes)
+        }
     }
 
     @Test
@@ -50,11 +75,17 @@ class IconCatalogTest {
     fun idToAliasAndIconMapping() {
         val expected = mapOf(
             "default" to Pair("com.renderinguser.tomd.IconDefault", R.mipmap.ic_launcher_default),
+            "default-light" to Pair("com.renderinguser.tomd.IconDefaultLight", R.mipmap.ic_launcher_default_light),
             "check" to Pair("com.renderinguser.tomd.IconCheck", R.mipmap.ic_launcher_check),
+            "check-light" to Pair("com.renderinguser.tomd.IconCheckLight", R.mipmap.ic_launcher_check_light),
             "star" to Pair("com.renderinguser.tomd.IconStar", R.mipmap.ic_launcher_star),
+            "star-light" to Pair("com.renderinguser.tomd.IconStarLight", R.mipmap.ic_launcher_star_light),
             "question" to Pair("com.renderinguser.tomd.IconQuestion", R.mipmap.ic_launcher_question),
+            "question-light" to Pair("com.renderinguser.tomd.IconQuestionLight", R.mipmap.ic_launcher_question_light),
             "in-progress" to Pair("com.renderinguser.tomd.IconInProgress", R.mipmap.ic_launcher_in_progress),
+            "in-progress-light" to Pair("com.renderinguser.tomd.IconInProgressLight", R.mipmap.ic_launcher_in_progress_light),
             "important" to Pair("com.renderinguser.tomd.IconImportant", R.mipmap.ic_launcher_important),
+            "important-light" to Pair("com.renderinguser.tomd.IconImportantLight", R.mipmap.ic_launcher_important_light),
         )
         for ((id, pair) in expected) {
             val variant = IconCatalog.byId(id)!!
@@ -93,7 +124,7 @@ class IconCatalogTest {
         assertEquals("default", plan.targetVariantId)
         assertEquals("com.renderinguser.tomd.IconDefault", plan.aliasToEnable)
         assertFalse(plan.needsChange)
-        assertEquals(5, plan.aliasesToDisable.size)
+        assertEquals(11, plan.aliasesToDisable.size)
         assertFalse("com.renderinguser.tomd.IconDefault" in plan.aliasesToDisable)
         assertTrue("com.renderinguser.tomd.IconCheck" in plan.aliasesToDisable)
         assertTrue("com.renderinguser.tomd.IconImportant" in plan.aliasesToDisable)
@@ -135,7 +166,7 @@ class IconCatalogTest {
         assertTrue(missing.needsChange)
         assertEquals("default", missing.targetVariantId)
         assertEquals("com.renderinguser.tomd.IconDefault", missing.aliasToEnable)
-        assertEquals(5, missing.aliasesToDisable.size)
+        assertEquals(11, missing.aliasesToDisable.size)
 
         // Non-default stored id with only the default alias enabled -> real switch.
         val fromDefault = IconCatalog.switchPlan("in-progress", setOf("com.renderinguser.tomd.IconDefault"))
@@ -157,7 +188,7 @@ class IconCatalogTest {
                 assertTrue(plan.needsChange)
             }
             assertEquals(variant.aliasClassName, plan.aliasToEnable)
-            assertEquals(5, plan.aliasesToDisable.size)
+            assertEquals(11, plan.aliasesToDisable.size)
             assertEquals("com.renderinguser.tomd.IconDefault", IconCatalog.default.aliasClassName)
         }
     }

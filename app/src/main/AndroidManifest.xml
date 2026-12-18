@@ -11,7 +11,22 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true" />
+            android:exported="true"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <!-- No-display launcher trampoline: aliases target this so MainActivity stays
+             the root of the app task and disabling an old alias never closes the task. -->
+        <activity
+            android:name=".LauncherActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity="com.renderinguser.tomd.launcher"
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- One launcher entry per icon variant; AppIconManager enables exactly one. -->
         <activity-alias
@@ -21,7 +36,7 @@
             android:icon="@mipmap/ic_launcher_default"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_default"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -35,7 +50,7 @@
             android:icon="@mipmap/ic_launcher_check"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_check"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -49,7 +64,7 @@
             android:icon="@mipmap/ic_launcher_star"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_star"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -63,7 +78,7 @@
             android:icon="@mipmap/ic_launcher_question"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_question"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -77,7 +92,7 @@
             android:icon="@mipmap/ic_launcher_in_progress"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_in_progress"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -91,7 +106,91 @@
             android:icon="@mipmap/ic_launcher_important"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_important"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDefaultLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_default_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_default_light"
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconCheckLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_check_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_check_light"
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconStarLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_star_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_star_light"
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconQuestionLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_question_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_question_light"
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconInProgressLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_in_progress_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_in_progress_light"
+            android:targetActivity=".LauncherActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconImportantLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_important_light"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_important_light"
+            android:targetActivity=".LauncherActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

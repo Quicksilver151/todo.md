@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="todo.md — In progress">
+  <title>todo.md — In progress</title>
+  <!-- In progress icon variant: Catppuccin Latte mantle tile with reference-app Material glyph; glyph scaled to 65%. -->
+  <rect width="108" height="108" rx="25" fill="#e6e9ef"/>
+  <g transform="translate(34.5 34.5) scale(1.625)">
+    <path fill="#179299" d="M16.22 7.78C15.05 6.61 13.55 6 12 6V12L7.78 16.22C10.08 18.56 13.92 18.56 16.27 16.22C18.61 13.92 18.61 10.08 16.22 7.78ZM12 2.02C6.47 2.02 2.02 6.47 2.02 12C2.02 17.53 6.47 21.98 12 21.98C17.53 21.98 21.98 17.53 21.98 12C21.98 6.47 17.53 2.02 12 2.02ZM12 20.02C7.59 20.02 3.98 16.41 3.98 12C3.98 7.59 7.59 3.98 12 3.98C16.41 3.98 20.02 7.59 20.02 12C20.02 16.41 16.41 20.02 12 20.02Z"/>
+  </g>
+</svg>

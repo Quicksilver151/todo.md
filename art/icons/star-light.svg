@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="todo.md — Star">
+  <title>todo.md — Star</title>
+  <!-- Star icon variant: Catppuccin Latte mantle tile with reference-app Material glyph; glyph scaled to 65%. -->
+  <rect width="108" height="108" rx="25" fill="#e6e9ef"/>
+  <g transform="translate(34.5 34.5) scale(1.625)">
+    <path fill="#df8e1d" d="M12 17.25 18.19 21 16.55 13.97 21.98 9.23 14.81 8.62 12 2.02 9.19 8.62 2.02 9.23 7.45 13.97 5.81 21 12 17.25Z"/>
+  </g>
+</svg>

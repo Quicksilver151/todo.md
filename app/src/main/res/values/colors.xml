@@ -27,5 +27,6 @@
     <color name="surface0">#313244</color>
     <color name="base">#1e1e2e</color>
     <color name="mantle">#181825</color>
+    <color name="mantle_light">#e6e9ef</color>
     <color name="crust">#11111b</color>
 </resources>
