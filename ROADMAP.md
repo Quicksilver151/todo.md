@@ -1932,9 +1932,12 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       RFCTA0B77ZW: granted All files access via appops, cold VIEW content://media/external/
       file/930221 loads weekend file with real file:// current entry and no permission
       errors; 291 tests, debug/release builds pass, release APK 223,698 bytes.
-- [ ] **R15.21** Add `scripts/dev-stop.sh` dev helper per owner to stop lingering host
+- [x] **R15.21** Add `scripts/dev-stop.sh` dev helper per owner to stop lingering host
       Gradle/Kotlin compile daemons, with `--help`, Nix devShell re-exec, and remaining-process
       check; update PLAN §3/§10/README; shellcheck/syntax + smoke run.
+      **Verified 2026-12-19:** `bash -n scripts/dev-stop.sh` passed; `--help` works; smoke
+      run stopped the Gradle daemon and Kotlin compile daemon and reported "Development
+      daemons stopped" with no GradleDaemon/KotlinCompileDaemon remaining.
 
 **Exit criteria:** full Markdown files parse losslessly into smart todo/content chunks and
 render in both view modes per `PLAN.md` §4.6/§7; All-view cards reorder byte-safely and
