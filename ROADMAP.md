@@ -28,7 +28,9 @@ editor GUI; plus R13.18–R13.23 per-widget themes/backgrounds, heading-text-onl
 2×1 minimum size and widget picker preview) and Phase 14 app-id correction implemented and
 host/build verified (plus focused device QA on RFCTA0B77ZW); remaining device interaction
 checks R13.6/R13.12/R13.20 pending; R13.23 per-widget background/theme isolation fix
-implemented and verified host/build + owner device confirmation.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+implemented and verified host/build + owner device confirmation. Phase 15 (full Markdown
+reading with smart todo/content chunks, All-view cards, card/item reordering) is specified
+in PLAN/README and roadmapped below (R15.1 done; implementation not started).** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1668,12 +1670,105 @@ device install/smoke pending (R14.2 — no device per owner).
 
 ---
 
+## Phase 15 — Full Markdown reading, smart chunks & cards (owner request)
+
+Goal: read full Markdown files (not just task lists) with two view modes. Todo view shows
+only headings/tasks; All view shows every Markdown content chunk grouped by smart detection
+and rendered as cards. Todo chunks and non-todo content chunks are separately detected;
+headings are a special always-todo-relevant case. **Chunking provides isolation:** each
+chunk can be modified/reordered based on its content without rewriting, reformatting, or
+disturbing the majority of the rest of the Markdown file (edits/moves touch only that
+chunk's exact source lines and leave other chunks byte-for-byte intact). In All view, whole
+cards can be reordered and headings/tasks inside todo cards can be reordered; ordinary
+Markdown content lines inside content cards are not individually reorderable/editable.
+**Full-Markdown view scope (owner clarification):** full + extended Markdown including
+nested/indented unordered and ordered lists, links, inline code, code blocks with
+lightweight built-in syntax highlighting (if within APK budget), GFM tables, blockquotes,
+GitHub alerts and all Obsidian callout types/aliases; the view-mode toggle is its own
+dedicated ribbon button; the widget is complete and remains todo-only (no widget feature
+work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and README.
+
+- [x] **R15.1** Record owner direction in PLAN/README/ROADMAP: smart todo/content chunk
+      detection with chunk-isolation purpose (each chunk editable/reorderable per its
+      content without rewriting or disturbing other Markdown content; other chunks remain
+      byte-for-byte intact), headings always todo-relevant with special grouping rules;
+      blank lines coalesce; task continuations and context list parents stay with tasks; Todo view
+      (default, headings/tasks only, content hidden) vs All view (all chunks as cards,
+      content cards collapsible view-only), whole-card reorder, within-card item reorder
+      only headings/tasks, content-card Markdown lines read-only in v1, widget is complete
+      and stays Todo view, dedicated ribbon view-mode button, full+extended Markdown
+      support (nested/indented ordered+unordered lists, links, inline code, GFM tables,
+      blockquotes, GitHub alerts, all Obsidian callouts/aliases with fold markers, fenced
+      code syntax highlighting via lightweight built-in tokenizer if budget allows), no
+      third-party parser. **Verified 2026-12-18 (docs only):** PLAN §1/§4.6/§5/§7/§8/§9/
+      §10/§13 and README updated; no code written per owner.
+- [ ] **R15.2** Extend `:core` Markdown parser for full-content reading: GFM pipe tables,
+      blockquotes including GitHub alerts and all Obsidian callout types/aliases (+/- fold
+      markers), thematic breaks, indented/fenced code blocks with language info,
+      nested/indented unordered and ordered lists with mixed markers/continuations, inline
+      code/links/autolinks/spans while keeping ATX headings/tasks/fences/comments/prose
+      lossless; unsupported syntax falls back to visible prose; round-trip corpus tests and
+      parser shape tests (Plan §4.2/§4.6/§10).
+- [ ] **R15.3** Implement pure smart chunk projection in `:core`: `TodoChunk` and
+      `ContentChunk` with heading special rules, blank-line coalescing, mixed nested list
+      context handling, task continuation attachment, `# >` collapse interaction, stable
+      view anchors; Todo-view/All-view filtering; `moveChunk` surgical whole-chunk move plus
+      existing item move rules; **chunk-isolation assertions that edits/moves touch only the
+      target chunk's exact source lines and leave every other chunk (especially ordinary
+      Markdown content) byte-for-byte unchanged**; unit tests for owner example, messy files,
+      tables/code/quotes/comments, nested lists, CRLF/BOM/unicode, move round-trips/no-ops,
+      protected content lines (Plan §4.6/§5/§10).
+- [ ] **R15.4** UI view modes and full Markdown rendering in `MainActivity`/`DocumentView`:
+      **its own dedicated ribbon button** for view-mode toggle (Todo default ↔ All,
+      persisted `view_mode` prefs; separate from eye/pencil), flat Todo-view row projection,
+      All-view card layout/theme styling (cards for todo + content chunks, content card
+      header/collapse-expand view-only state, card spacing/insets), full+extended Markdown
+      row rendering (multi-level nested/indented ordered+unordered lists, inline code/links
+      with external framework Intent for http/https/mailto, prose, tables, blockquotes,
+      GitHub alerts, Obsidian callouts with fold markers, code blocks, rules), and a
+      lightweight pure-Kotlin built-in syntax highlighter for common fenced-code languages
+      (plain monospace for unknown; no third-party dependency; measure APK/performance and
+      fall back to plain code if the 500 KB budget is threatened); visible-row-only layout,
+      existing scroll/gesture safety, accessibility descriptions; tests.
+- [ ] **R15.5** All-view reorganising edit mode: card drag handle + whole-card drop
+      targets/indicator/auto-scroll/Undo "Moved · Undo" and byte-preserving `moveChunk`
+      writes that keep all other chunks/ordinary Markdown byte-for-byte untouched; within-
+      todo-card item drag handles only for headings/tasks (subtree/continuation moving,
+      heading cascade semantics); content-card lines have no item handle/inline edit/swipe
+      delete/menu and are protected; task toggles/heading collapse/inline heading-task
+      edits/FABs remain surgical; no-op drops write nothing; Undo restores exact bytes;
+      tests and device gesture checks.
+- [ ] **R15.6** Regression/widget compatibility: **widget is complete and remains
+      todo-only** — no new widget features/cards/full-Markdown rendering; guard existing
+      todo-only behavior (ignores content chunks, per-widget themes/backgrounds/files) and
+      regression-test it; existing parser/editor/widget tests updated for new blocks while
+      preserving 22 states/collapse/app id/theme behavior; no new dependencies.
+- [ ] **R15.7** Host/build + performance + device QA for Phase 15: `./gradlew test
+      assembleDebug assembleRelease`, `lintDebug`, release APK ≤ 500 KB, parse/chunk
+      projection benchmarks (typical <5 ms, 1 MB <100 ms); device QA with a full Markdown
+      fixture (Todo vs All view, dedicated ribbon view button, cards, content hide/unhide,
+      tables/quotes/code, GitHub/Obsidian callouts including fold markers, nested lists,
+      links, syntax highlighting/fallback, card reorder, heading/task item reorder, content
+      lines read-only/protected, file diff exact bytes, heading collapse, themes light/dark,
+      rotation/scroll, widget complete/todo-only unaffected); record artifacts honestly;
+      update README/PLAN/roadmap verification notes and tick only verified items.
+
+**Exit criteria:** full Markdown files parse losslessly into smart todo/content chunks and
+render in both view modes per `PLAN.md` §4.6/§7; All-view cards reorder byte-safely and
+headings/tasks reorder inside todo cards while regular Markdown content lines stay
+read-only; widget remains Todo view; all host tests/builds/lint/APK budget pass; device QA
+artifacts recorded or honestly marked not run.
+
+---
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Roadmap sync:** owner clarified Phase 15: widget is complete and needs no features beyond todo items/headings (todo-only regression only); full-Markdown toggle is its own dedicated ribbon button; full view supports full+extended Markdown including nested/indented ordered+unordered lists, links, inline code, GitHub alerts and all Obsidian callouts, fenced code syntax highlighting via a lightweight built-in tokenizer if budget allows. Updated PLAN §4.3/§4.6/§7.1/§8/§9/§10/§12/§13, README and R15.1/R15.2/R15.4/R15.6/R15.7; no phase/order change. | Owner full-Markdown scope and widget-complete clarification (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested full Markdown file reading in two view modes with smart detection of todo-relevant vs non-todo content chunks, **with chunk isolation so each chunk can be modified/reordered per its content without affecting/rewriting the majority of the Markdown content**; All view renders chunks as cards, cards are reorderable as whole chunks, and items inside cards are reorderable only for headings/tasks (regular Markdown lines not individually reordered). Added Phase 15 R15.1–R15.7 (R15.1 docs spec ticked; implementation not started), extended PLAN §1/§4.6/§5/§7/§8/§9/§10/§13 and README; no existing phase/order changes. | Owner full Markdown chunk/card view direction and isolation rationale (2026-12-18). |
 | 2026-12-18 | **Roadmap sync:** recorded R13.23 verified (per-widget background overrides resolved per widget; hook-screen effective-theme preview/live rebuild; theme selection adopts theme background when following global default; 280 tests/build/lint; device prefs show independent backgrounds for widgets 51/52/53 and owner confirmed themes good/isolated). Updated gate/exit summary; R13.20 remaining checks stay pending. | R13.23 owner device confirmation (2026-12-18). |
 | 2026-12-18 | **Roadmap sync:** owner reported per-widget themes not working / all widgets sharing one background color and requested ignoring the translucent light-theme contrast note. Added R13.23 (per-widget background override prefs + per-widget provider resolution + hook-screen effective-theme preview live update), expanded R13.20 device verification, updated PLAN §8/README; no phase/order change except new follow-up item. | Owner widget per-widget theme/background report (2026-12-18). |
 | 2026-12-18 | **Roadmap sync:** recorded host/build verification for R13.18/R13.19/R13.21/R13.22 (per-widget themes, heading-text-only collapse with empty-space open-app, 2x1 metadata/device minSpan, widget preview layout/image) and noted ListView click crash fix; R13.20 focused device interaction checks remain pending. No phase/order change. | Widget follow-up verification note (2026-12-18). |
