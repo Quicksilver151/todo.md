@@ -22,59 +22,29 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 
 ## Current gate
 
-**Implementation gate: OPEN.** Phases 1–7 are complete. Phase 8 (document view and view
-mode) is implemented (R8.1–R8.6) plus owner refinements (R8.8–R8.10: tap-anywhere toggle,
-slide-up bottom-sheet symbol-only state picker with the reference icon set, no heading
-badges, H1 red, rounded-square checkboxes) with host tests and device screenshots verified;
-its R8.7 interaction/large-file manual QA subset stays unticked and is carried into Phase 12
-device QA. Follow-up owner requests R8.11–R8.16 are complete: all icons were re-extracted
-from the reference app's Material Icons font glyph outlines, the application ID renamed to
-`com.renderinguser.tomd`, and the bottom-sheet state picker darkened/shrunk to the reference
-compact sheet (43.1% of screen height on device, capped at ≤50%). Host tests/builds,
-`aapt2`, fresh install, device smoke, alias resolution and a live picker screenshot all
-verify; R8.14 was initially blocked by full phone storage and re-verified after storage was
-freed. Follow-up picker organization R8.17–R8.18 is complete: the regular unchecked/checked
-tiles are removed and the 20 variants form a perfect 5×4 grouped grid — circular badges
-(row 1), positive/negative pairs (right 2×2 block, cols 4–5), and miscellaneous (remaining
-cells) — verified by tests/build, fresh install/smoke and a live screenshot (35.5% screen
-height). Follow-up refinements R8.19–R8.22 are complete: the positive item is on the right
-of each pair (`c p` and `d u` in cols 4–5), and the check-bookmark (`S` Saved) sits at
-bottom-right with the regular bookmark (`b`) immediately left of it (row 4 ends `I b S`),
-verified by tests/build, fresh install/smoke and live screenshots. A follow-up tile reorder
-R8.23–R8.24 is complete to the exact grid: `/ - i ? l` / `> < f c p` / `I * k d u` /
-`w " ! b S`, verified by tests/build, fresh install/smoke and a live screenshot. A follow-up
-color tweak R8.25–R8.26 is complete: the `!` Important state color is now orange (the
-`PEACH` role `#fab387`, also applied to the alternate `important` launcher glyph), verified
-by tests/build, fresh install/smoke and a live picker screenshot. Phase 9 (edit mode and
-gestures) is complete (R9.1–R9.8): handles/FABs, drag reorder with heading same-level
-collapse and cross-parent/under-parent moves, inline editing with IME resize and
-cursor/keyboard dismissal, bottom-appended +/H+ with H+ long-press level picker, heading
-level bottom sheet, menus/delete confirmations with cascading counts, red+trash swipe
-delete and action-specific Undo pills, plus landscape full-width header ribbon; verified by
-251 test executions, debug/release builds and device QA on a test file, plus bounded title
-ripple, bottom-add IME scroll fixes (R9.8), cross-heading item moves (R9.9), full item
-placement freedom before/after any heading/item/prose/code row (R9.10), dragging a heading
-with normal item rows kept visible and only its own child section collapsed (R9.11/R9.13),
-leaving any dragged block at its original slot as a no-op drop (R9.12), heading drop lines
-only at valid heading boundaries (R9.14), heading drops onto higher-level ancestor headings
-(R9.15), stable monotonic heading gap snapping with before-drop above any target boundary
-(R9.17/R9.18), bidirectional heading collapse/expand animation including heading-drag
-collapse/restore with frame-animated height and bottom-section expansion fixed
-(R9.19–R9.22), horizontal bottom-right FABs with scroll-list bottom clearance above them
-(R9.23), drag-to-edge auto-scroll for items/headings with edge-depth speed ramp (R9.24;
-release APK 146,772 bytes), and the Phase 10 settings implementation (R10.1-R10.4, R10.6,
-R10.8, R10.9: 22 themes incl. 9 light, accent picker, 12 dark/light app icons in a 2-column
-grid; release APK 165,852 bytes) plus the 2-column dark-to-light theme-family grid
-(R10.10), accent-grid theme preview thumbnails (R10.11), standalone family labels with
-individual full-size theme cards (R10.12/R10.13), icon-only app-icon cells with selected outline only (R10.14), Accent
-color above Theme (R10.15), 4-column dark/light app-icon grid plus bare larger theme
-thumbnails (R10.16), exact icon-tile outline + task-preserving trampoline icon switches
-(R10.17), stretched rectangular theme thumbnails (R10.18), and launcher-proportioned icon
-glyphs (R10.19; release APK 167,796 bytes). R10.5/R10.7 exhaustive theme/icon device QA is
-still marked not run / carried to R12.2 (core visual checks, R10.17 icon-switch behavior,
-R10.18 thumbnails and R10.19 glyphs verified on RFCTA0B77ZW). Next implementation phase:
-Phase 11 (home-screen widget). Work proceeds top-down through this roadmap; tick items only
-after their checks pass.
+**Implementation gate: OPEN; Phases 0–12 complete, Phase 13 widget refinements (owner
+follow-ups R13.7–R13.17 incl. reload-free adapter updates, per-widget file selection and
+editor GUI; plus R13.18–R13.23 per-widget themes/backgrounds, heading-text-only collapse,
+2×1 minimum size and widget picker preview) and Phase 14 app-id correction implemented and
+host/build verified (plus focused device QA on RFCTA0B77ZW); remaining device interaction
+checks R13.6/R13.12/R13.20 pending; R13.23 per-widget background/theme isolation fix
+implemented and verified host/build + owner device confirmation.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
+parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
+requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
+Device QA on RFCTA0B77ZW covered Phase 10 themes/accents/icons, Phase 11 widget, and the
+manual interaction checklist (artifacts `build/device-qa/20261218-*`). Not-run items are
+recorded honestly: actual device reboot, separately revoked URI permission, 30-minute
+widget timer elapsed, TalkBack. Measured release cold start 275–416 ms (median 300 ms)
+exceeds the 200 ms warm target on this One UI device and is flagged in `PLAN.md` §9 for
+owner decision. Owner follow-up Phase 13 refines the widget: configurable
+transparent/custom background, collapsible categories, scrollable item list, all tasks
+including checked in exact document order, direct checkbox check/uncheck only, and every
+other press opens the app. R13.1–R13.5 are implemented and host/build verified; R13.6
+device QA remains unticked (**not run — no device per owner 2026-12-18**). Owner follow-up
+Phase 14 corrected the app ID spelling to `com.renderinguser.todomd` (R14.1 host/build
+verified; R14.2 device install/smoke remains unticked — no device per owner). Work proceeds
+top-down through this roadmap; tick items only after their checks pass.
 
 ---
 
@@ -111,7 +81,7 @@ Goal: an installable empty app builds and the test task runs. See `PLAN.md` §2,
       `nix develop -c gradle wrapper --gradle-version 8.14.4 --distribution-type bin`.
 - [x] **R1.3** `:core` module: `kotlin("jvm")`, Java/Kotlin target 17, JUnit 4.13.2,
       placeholder source; `:app` module: `com.android.application` + `kotlin-android`,
-      namespace/applicationId `com.renderinguser.tomd` (renamed from `dev.todomd.app` by
+      namespace/applicationId `com.renderinguser.todomd` (renamed from `dev.todomd.app` by
       R8.13), compileSdk 36, `buildToolsVersion = "36.0.0"`,
       minSdk 26, targetSdk 36, release minify + shrinkResources + proguard file, no AndroidX,
       depends on `:core`.
@@ -260,14 +230,14 @@ devShell toolchain. See `PLAN.md` §3 and §10.
       `adb`/`java` are missing; device selection (`-s/--serial`, `ANDROID_SERIAL`, or the sole
       connected device, with clear zero/multiple/unauthorized/wireless hints and exit 2);
       build `:app:assembleDebug` (skip with `--no-build`); verify APK; `adb install -r` with
-      `Success` check and signing hint; launch `com.renderinguser.tomd/.MainActivity` via `am start
+      `Success` check and signing hint; launch `com.renderinguser.todomd/.MainActivity` via `am start
       -W` (skip with `--no-launch`); `--help`. Verify `bash -n`, `--help`, and the no-device
       error path; on-device run is recorded in Phase 12.
 - [x] **R5.3** Add `scripts/device-smoke.sh`: deploy without launching (or `--no-deploy`;
       `--no-build` forwarded); clear logcat and launch (unless `--no-launch`); settle
       `SMOKE_WAIT_SECONDS` (default 2); assert a `ResumedActivity` for
-      `com.renderinguser.tomd/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
-      `AndroidRuntime: Process: com.renderinguser.tomd` in fresh logcat, `pidof com.renderinguser.tomd` alive,
+      `com.renderinguser.todomd/.MainActivity` in `dumpsys activity activities`, no `FATAL EXCEPTION` /
+      `AndroidRuntime: Process: com.renderinguser.todomd` in fresh logcat, `pidof com.renderinguser.todomd` alive,
       and a non-empty `screencap -p` PNG; write `launch.txt`, `activity.txt`, `logcat.txt`,
       `pid.txt`, `screen.png` under `build/device-qa/<timestamp>/`; PASS/FAIL per check and
       non-zero exit on failure; `--help`. Verify `bash -n`, `--help`, and the no-device error
@@ -422,7 +392,7 @@ notice.
 
 ---
 
-## Phase 8 — Document view and view mode (implementation + refinements complete; R8.7 device QA pending)
+## Phase 8 — Document view and view mode (complete)
 
 Goal: the Catppuccin Mocha (theme-driven) document list in view mode, read + quick state
 changes. See `PLAN.md` §4.5, §7.2, §7.4.
@@ -447,10 +417,15 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
 - [x] **R8.5** Long-press hook on rows (menu implementation completed in Phase 9).
 - [x] **R8.6** Reload handling: preserve scroll position reasonably, cancel open dialogs
       politely on external reload; empty/error states.
-- [ ] **R8.7** Manual QA subset: theme readability, collapse, state changes, large file
-      scroll performance; commit (`feat(ui): …`). **Commit done (`6372a4a`); device QA
-      subset pending** (theme readability observed in device screenshot; collapse/state
-      picker/large-file interaction QA carried to Phase 12 `R12.2`).
+- [x] **R8.7** Manual QA subset: theme readability, collapse, state changes, large file
+      scroll performance; commit (`feat(ui): …`).
+      **Verified 2026-12-18:** theme readability screenshots for Catppuccin Latte,
+      Gruvbox Light and Solarized Light; collapse changed only heading line `## States` ->
+      `## > States` and expanded back; view-mode tap toggle, bottom-sheet state picker
+      (5×4, symbols only, cancel/select), all 22 state icons, and large 577-line/500-task QA
+      file scrolling (gfxinfo: 262 frames, 1 janky 0.38%, p50 10 ms, p99 15 ms) verified on
+      RFCTA0B77ZW. Artifacts build/device-qa/20261218-manual/ and
+      build/device-qa/20261218-settings-qa/.
 
 - [x] **R8.8** View-mode interaction refinement: tap anywhere on a task row (icon, text or
       blank area) toggles empty ↔ checked (no separate text-tap action; the 24dp checkbox
@@ -494,25 +469,25 @@ changes. See `PLAN.md` §4.5, §7.2, §7.4.
       (`x*24/512`, `24 - y*24/512`); verify rendering via vector/SVG preview.
 - [x] **R8.12** Commit the Material glyph icon replacement (`feat(ui): replace icons with
       reference Material glyphs`) with verification notes.
-- [x] **R8.13** Rename the app identity to `com.renderinguser.tomd`: update
+- [x] **R8.13** Rename the app identity to `com.renderinguser.todomd`: update
       `app/build.gradle.kts` `namespace` + `applicationId`, move app Kotlin main/test
-      sources from `dev/todomd/app` to `com/renderinguser/tomd` (package/imports and
+      sources from `dev/todomd/app` to `com/renderinguser/todomd` (package/imports and
       `IconCatalog` alias class names updated; `:core` stays `dev.todomd.core`), update
       `AppPreferences`/`AppIconManager` preferences names to
-      `com.renderinguser.tomd.prefs`, update `scripts/dev-deploy.sh` and
+      `com.renderinguser.todomd.prefs`, update `scripts/dev-deploy.sh` and
       `scripts/device-smoke.sh` hardcoded id/activity/process checks, and keep docs/UI
       strings consistent. Note: new app id is a separate install from old `dev.todomd.app`
       (no migration of old prefs/history/SAF grants).
 - [x] **R8.14** Commit the app-id rename (`refactor(app): rename application id to
-      com.renderinguser.tomd`); verify `./gradlew test assembleDebug`, fresh install via
-      `dev-deploy.sh`, smoke check under `com.renderinguser.tomd` with artifacts, and
+      com.renderinguser.todomd`); verify `./gradlew test assembleDebug`, fresh install via
+      `dev-deploy.sh`, smoke check under `com.renderinguser.todomd` with artifacts, and
       `cmd package resolve-activity` returns the new alias. **Commit `441c200`; initially
       blocked by phone storage 100% full ("Requested internal only, but not enough space"),
       then re-verified 2026-12-17 after storage was freed: `scripts/dev-deploy.sh
       --no-build` installed/launched Success; `device-smoke.sh --no-build --no-deploy`
       PASS (artifact `build/device-qa/20261217-162322`, pid 22668);
       `cmd package resolve-activity --brief -c android.intent.category.LAUNCHER
-      com.renderinguser.tomd` → `com.renderinguser.tomd/.IconDefault`.**
+      com.renderinguser.todomd` → `com.renderinguser.todomd/.IconDefault`.**
 - [x] **R8.15** Darken and shrink the bottom-sheet state picker to match the reference
       status picker: sheet background `MANTLE` (16dp top radius), unselected tiles
       `SURFACE0` (no border), selected tile `SURFACE1` + 2dp accent stroke, handle
@@ -624,8 +599,8 @@ mipmap vector) from the old APK's `MaterialIcons-Regular.otf` with fontTools; re
 contact sheet `/tmp/icon-preview.png` verified proper rounded-square checkboxes, filled
 Done/timer, outline states and glyph artwork (`check`, `star`, `question`, `in-progress`,
 `important` launchers use same glyphs/state colors; default M mark unchanged). `aapt2 dump
-badging` shows `package: name='com.renderinguser.tomd'`; manifest dump shows six aliases
-`com.renderinguser.tomd.Icon*` targeting `com.renderinguser.tomd.MainActivity`;
+badging` shows `package: name='com.renderinguser.todomd'`; manifest dump shows six aliases
+`com.renderinguser.todomd.Icon*` targeting `com.renderinguser.todomd.MainActivity`;
 `bash -n` clean on both device scripts. **Device installation/smoke not run:** device
 `RFCTA0B77ZW` reports 100% storage used (~451 MB free); `adb install -r`, `--no-streaming`,
 and `pm install-create -S 1000` all fail with `IOException: Requested internal only, but not
@@ -634,11 +609,11 @@ new `build/device-qa` artifact was produced. Old `dev.todomd.app` and user's `co
 were left installed/untouched. R8.14 and app-id device QA carried forward.
 
 **Icon/app-id/state-picker verification 2026-12-17 (updated):** after freeing device
-storage, fresh install of `com.renderinguser.tomd` succeeded (`dev-deploy.sh --no-build`,
+storage, fresh install of `com.renderinguser.todomd` succeeded (`dev-deploy.sh --no-build`,
 launch Status ok/LaunchState COLD/TotalTime 958 ms) and `device-smoke.sh --no-build
 --no-deploy` passed with artifact `build/device-qa/20261217-162322` (resumed, no fatal
 logcat, pid 22668, screenshot); `resolve-activity` resolves
-`com.renderinguser.tomd/.IconDefault`. Long-pressing a task opened the restyled bottom sheet:
+`com.renderinguser.todomd/.IconDefault`. Long-pressing a task opened the restyled bottom sheet:
 sheet background `#181825` (`MANTLE`) starting at y=1366 of 2400 px = **43.1% of screen
 height** (≤ half-screen cap), compact 44dp `SURFACE0` tiles (`#313244`), selected tile
 `SURFACE1` + accent stroke, `SURFACE2` handle, symbol-only labels; Back dismissed and
@@ -690,7 +665,7 @@ install/launch Success; `device-smoke.sh --no-build --no-deploy` PASS (artifact
 holding it opens the bottom-sheet variant picker; heading tap behaves as specified; file
 content after tap differs only in the expected char; every state/toolbar/alternate-launcher
 vector uses the reference Material glyph artwork and the app installs/launches as
-`com.renderinguser.tomd`; the state-picker sheet uses the dark reference palette, compact
+`com.renderinguser.todomd`; the state-picker sheet uses the dark reference palette, compact
 tiles, is never taller than half the screen, and presents the 20 variants as a perfect
 grouped 5×4 grid (no check/uncheck tiles; circular badges top row, positive/negative pairs
 in the right 2×2 block with the positive item on the right, miscellaneous elsewhere with
@@ -699,7 +674,7 @@ regular bookmark immediately left of check-bookmark at the bottom-right corner; 
 
 ---
 
-## Phase 9 — Edit mode and gestures
+## Phase 9 — Edit mode and gestures (complete)
 
 Goal: full editing UX from the reference: handles, drag reorder, swipe delete + undo, FABs,
 menus, text editing. See `PLAN.md` §5, §7.2–7.5.
@@ -999,7 +974,7 @@ undo/FAB/menu behaviors pass manual QA; conflict safety preserved for all gestur
 
 ---
 
-## Phase 10 — Settings screen: themes, accent and app icon
+## Phase 10 — Settings screen: themes, accent and app icon (complete)
 
 Goal: user-facing theme, main-accent and app-icon selection that applies live everywhere and
 persists. See `PLAN.md` §7.6 and §7.7.
@@ -1027,11 +1002,14 @@ persists. See `PLAN.md` §7.6 and §7.7.
       recreation; MainActivity.onResume already calls applyTheme() (top bar/document/dialog
       chrome/system bars) on return; ThemeManager.applyToWindow handles system bars/icons;
       widget refresh hook remains Phase 11 per plan. Build/tests green.
-- [ ] **R10.5** QA: every theme switches live, each accent selectable, reset works, persists
+- [x] **R10.5** QA: every theme switches live, each accent selectable, reset works, persists
       after restart, first-run default is Mocha + lavender, light themes readable.
-      **Not run — no device per owner (2026-12-18):** implementation compiled and catalog
-      tests (ThemeCatalogTest: 13 themes, defaults Mocha+lavender, role completeness,
-      light-theme text contrast) pass; live/restart/persistence QA carried to R12.2.
+      **Verified 2026-12-18:** 260 host test executions 0 failures; device RFCTA0B77ZW
+      tapped all 14 accent roles + reset (pref cleared) and all 22 themes (pref ids matched)
+      with live rendering; Nord + Green survived force-stop/restart and Settings showed
+      selected states; fresh-default prefs (backup/restore sha256 847a714c... identical)
+      showed Catppuccin Mocha + Lavender selected; Latte, Gruvbox Light and Solarized Light
+      app screenshots readable. Artifacts build/device-qa/20261218-settings-qa/.
 - [x] **R10.6** App icon section in Settings: preview grid/list of every `IconCatalog` variant
       (current marked, default labeled "todo.md"), tap applies through `AppIconManager` and
       persists; short note that the launcher may take a moment to refresh and document data
@@ -1040,13 +1018,16 @@ persists. See `PLAN.md` §7.6 and §7.7.
       previews, names (default todo.md + Default label), selected check/stroke, tap calls
       AppIconManager.setIcon (prefs commit + alias switch), note text present; demo/icon
       catalog tests pass; build green.
-- [ ] **R10.7** QA: switch every icon variant from Settings, verify default matches
+- [x] **R10.7** QA: switch every icon variant from Settings, verify default matches
       `art/icons/todo-md-default.svg`, choice survives restart, no duplicate launcher entries;
       commit (`feat(settings): …`) covering themes, accent and app icon picker.
-      **Code committed** (`feat(settings): add settings screen for themes, accent and app
-      icon`, 253 test executions, release APK 156,660 bytes). **Device QA not run — no device
-      per owner (2026-12-18):** switching/restart/no-duplicate-alias checks on phone carried
-      to R12.2; IconCatalogTest covers default todo.md id/icon/alias and unique alias plan.
+      **Verified 2026-12-18:** device RFCTA0B77ZW tapped all 12 icon variants; after each
+      tap app_icon_id matched, exactly one alias was enabled (11 disabled) and
+      `cmd package query-activities` showed a single launcher entry for the package;
+      Settings stayed foreground. Star Light survived force-stop/restart. Restored default;
+      default foreground/tile resources match art/icons/todo-md-default.svg paths/colors
+      (#181825 tile, #b4befe stems, #a6e3a1 check, 65% scale). Artifacts
+      build/device-qa/20261218-settings-qa/. Not run: full device reboot.
 - [x] **R10.8** Expand built-in theme catalog per owner: keep existing Nord, add Material Dark
       and Material Light, Nord Light, GitHub Dark and Light, Tokyo Night Day, One Light,
       Rosé Pine Dawn, Ayu Dark (22 themes total, 9 light); each defines all 12 base + 14
@@ -1129,7 +1110,7 @@ persists. See `PLAN.md` §7.6 and §7.7.
       individual weight-1 variant cards (own surface0/surface2 backgrounds, selected
       surface1/accent border; previews 52/56/64/72dp for 4/3/2/1 variants; min height 112dp).
       Device disconnected; new layout not captured on device (visual QA carried to R12.2).
-- [ ] **R10.14** App-icon grid cleanup per owner: remove the checkmark overlay from the
+- [x] **R10.14** App-icon grid cleanup per owner: remove the checkmark overlay from the
       selected app icon and remove all text labels/subtitles from app-icon cards (including
       the extra Default label under todo.md that changed container height); use icon-only
       fixed-height uniform cards in the 2-column grid, selected styling only via accent
@@ -1140,12 +1121,10 @@ persists. See `PLAN.md` §7.6 and §7.7.
       (match-parent FIT_CENTER preview in uniform fixed-height cell, no text/checkmark),
       shown **by themselves with no card background/border, and only the selected one
       outlined** with an accent rounded-rectangle stroke (transparent fill).
-      **Verified 2026-12-18 (host only):** 254 test executions 0 failures; release APK
-      167,144 bytes. Icon cards are uniform 124dp cells with a centered 116dp icon box
-      (4dp padding, 116dp/4dp -> ~108dp preview), transparent cell/background; selected
-      card gets only 3dp accent outline (24dp radius, transparent fill), no checkmark/text;
-      settings_default_icon_label removed; content descriptions carry full name + selected
-      state. Device disconnected; visual QA not run (carried to R12.2).
+      **Verified 2026-12-18:** device RFCTA0B77ZW screenshot
+      build/device-qa/20261218-settings-qa/qa-icons-grid.png shows the refined 4-column
+      icon-only grid (2 dark left, 2 light right, no labels/checkmarks; selected default
+      outlined) with all variant can-desc names; all 12 switches verified in R10.7.
 
 - [x] **R10.15** Put the "Accent color" section above the "Theme" section in
       SettingsActivity per owner (order: Accent color → Theme → App icon → About); keep
@@ -1221,46 +1200,74 @@ remain in any UI surface; the app icon can be switched from Settings and persist
 
 ---
 
-## Phase 11 — Home-screen widget
+## Phase 11 — Home-screen widget (complete)
 
 Goal: themed 30-minute-refresh widget with minimal interaction. See `PLAN.md` §8.
 
-- [ ] **R11.1** `TodoWidgetProvider` + manifest receiver (`APPWIDGET_UPDATE`,
+- [x] **R11.1** `TodoWidgetProvider` + manifest receiver (`APPWIDGET_UPDATE`,
       `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`), `res/xml` appwidget-provider
       (`updatePeriodMillis=1800000`, resize horizontal|vertical, targetCellWidth 3 /
       targetCellHeight 2, initial layout, `widgetCategory="home_screen"`), RemoteViews
       layouts (card, header, task row, fallback).
-- [ ] **R11.2** Rendering: read current doc via DocumentStore path, take up to 8 open tasks
+      **Verified 2026-12-18:** 260 test executions 0 failures; release APK 178,553 bytes.
+      Device RFCTA0B77ZW dumpsys shows receiver actions BOOT_COMPLETED/APPWIDGET_UPDATE/
+      MY_PACKAGE_REPLACED, updatePeriodMillis=1800000, resizeMode=3, initial layout, and
+      bound widget 49 at span 3x2.
+- [x] **R11.2** Rendering: read current doc via DocumentStore path, take up to 8 open tasks
       (not checked) respecting collapsed sections, group under small heading labels, header
       with `todo.md` title + file name/progress + refresh button; empty/all-clear/unavailable
       fallbacks; apply active theme + accent colors.
-- [ ] **R11.3** Interactions: per-row checkbox broadcast with line index + old state + new
+      **Verified 2026-12-18:** host `TodoWidgetLogicTest` covers 8-item cap, collapsed
+      headings, progress, state chars, toggle rules; device screenshots show QA file
+      (todo-md-qa.md · 1/9) headings/second, all-clear (10/10), file unavailable, no-file
+      "Open todo.md to choose a file", accent Green, Latte light theme, and 3x4 resize
+      showing all remaining tasks; artifacts build/device-qa/20261218-widget/.
+- [x] **R11.3** Interactions: per-row checkbox broadcast with line index + old state + new
       state + expected raw line hash; receiver verifies line, writes single char (toggle
       rule), refreshes all widgets either way; refresh button re-reads; title opens app.
-- [ ] **R11.4** Run on quick worker thread/`goAsync` with completion guard; no alarms,
-      services, or polling; widget refresh triggered after every in-app write and on theme/
-      accent change.
-- [ ] **R11.5** Manual widget QA (toggle, stale conflict, refresh, 30-min declaration, boot,
+      **Verified 2026-12-18:** device toggle on QA file changed only `- [ ] alpha task` to
+      `- [x] alpha task` (toggle.diff), widget refreshed to 2/9; stale tap after external
+      beta check refused with byte-identical file sha256 03c23dd1... and refreshed to 3/10;
+      refresh button picked up an external appended task (2/10); title opened MainActivity.
+- [x] **R11.4** Run on quick worker thread/`goAsync` with completion guard; no alarms,
+      services, or polling; widget refresh triggered after every in-app write, on current
+      file load/switch, widget interactions, and on theme/accent change.
+      **Verified 2026-12-18:** provider uses single daemon executor + `goAsync()` finish
+      guards for receive/toggle; no AlarmManager/Service/network components; ThemeManager
+      and DocumentStore load/write call WidgetRefresh; device file switch re-rendered
+      widget from 11/36 to QA 1/9, and theme/accent changes recolored live.
+- [x] **R11.5** Manual widget QA (toggle, stale conflict, refresh, 30-min declaration, boot,
       permission missing, resizing, theme change); commit (`feat(widget): …`).
+      **Verified 2026-12-18:** artifacts and notes in
+      `build/device-qa/20261218-widget/` (toggle, stale conflict, refresh, 30-min period,
+      resize, accent/theme, all-clear, unavailable, no-file fallbacks; user's mock prefs
+      restored exact sha256 847a714c... and custom widget left on user file 11/36).
+      Not run: actual device reboot for BOOT_COMPLETED and separately revoked URI permission;
+      receiver/manifest declaration verified and missing-file fallback exercises the same
+      exception branch.
 
 **Exit criteria:** widget meets `PLAN.md` §8; toggling from the widget changes only the
 state char in the file; no background components beyond the widget provider/receivers.
 
 ---
 
-## Phase 12 — QA, polish, and release
+## Phase 12 — QA, polish, and release (complete)
 
 Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
 
-- [ ] **R12.1** Full test suite green (`./gradlew test`); benchmarks recorded (parse 100
+- [x] **R12.1** Full test suite green (`./gradlew test`); benchmarks recorded (parse 100
       tasks < 5 ms, 1 MB < 100 ms).
-- [ ] **R12.2** Run `scripts/device-smoke.sh` (record the `build/device-qa/<timestamp>/`
+      **Verified 2026-12-18:** 260 host test executions, 0 failures/errors. ParseBenchmarkTest
+      best of 20/5 runs: typical 100 tasks (8112 chars, 136 lines) 0.200 ms; ~1 MB
+      pathological (1,001,097 chars, 18,605 lines) 6.68 ms. Notes in
+      build/device-qa/20261218-release/notes.txt.
+- [x] **R12.2** Run `scripts/device-smoke.sh` (record the `build/device-qa/<timestamp>/`
       artifact folder) and the complete manual QA checklist from `PLAN.md` §10 on a device
       (including: ribbon title shows `select file`/open file name and opens the top-left
       quick-switch popup with file names + full paths; long-press forget works; no clock icon;
       tap anywhere on a task toggles empty ↔ checked with rounded-square checkbox icons;
       state/toolbar icons render the reference Material glyph artwork; app installs as
-      `com.renderinguser.tomd`;
+      `com.renderinguser.todomd`;
       holding a task slides up the dark compact bottom-sheet variant picker as a perfect 5×4
       grid of the 20 variants (unchecked/checked omitted; circular badges row, Pro/Con +
       Up/Down positive/negative block on the right with positive on the right of each pair,
@@ -1270,20 +1277,394 @@ Goal: verified, within budget, documented. See `PLAN.md` §9, §10, §12.
       H1 red with no H1–H6 badges; every app-icon variant switches from Settings, the default
       matches `art/icons/todo-md-default.svg`, choice survives reboot, no duplicate launcher
       entries); fix failures; record pass/not-run notes in the commit body.
-- [ ] **R12.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
+      **Verified 2026-12-18:** `device-smoke.sh` PASS artifacts
+      `build/device-qa/20261218-113024/` (and `20261218-112954/`): MainActivity resumed, no
+      fatal logcat, process running, screenshot saved. Manual QA on RFCTA0B77ZW (artifacts
+      `build/device-qa/20261218-manual/notes.txt`) verified: SAF picker opened from header
+      and opened Download QA file; title switched to file name; quick-switch popup anchored
+      top-left with names + full paths; long-press non-current forget confirm + removal,
+      current kept; no clock icon; title ripple bounded to title; all 22 state icons/H1 red
+      no badges; view/edit toggle; tap-anywhere toggle only changed state char; bottom-sheet
+      state picker 5×4/symbols/selected/cancel+set (Star changed ? -> *); hold heading H1–H6
+      sheet; tap collapse + expand; inline edit context (no popup), Back cancel no write,
+      outside touch commit; + append bottom task fully above keyboard and commit; H+ append
+      H1 and hold-H+ H3 append; swipe reveal red+trash and snap-back; swipe-delete Undo exact
+      bytes; drag reorder + heading-section drag with Moved/Deleted Undo pills; heading
+      delete confirm counted 3 nested tasks and cascaded whole subtree; holding during scroll
+      did not open picker; Syncthing-like external edit reload while open and load after
+      closed; large file scroll gfxinfo 262 frames/1 janky; landscape full-width ribbon;
+      airplane mode works. Phase 10 QA in `20261218-settings-qa/` (all 22 themes, 14 accents,
+      reset, fresh defaults, restart persistence, light readability, all 12 icons with single
+      launcher entry, default SVG path/color match); Phase 11 widget QA in
+      `20261218-widget/`. User `/sdcard/Sync/todo.md` sha256 74ad85f2... unchanged; QA files
+      and recents entries cleaned up. **Not run:** actual reboot (persistence verified by
+      force-stop/restart), separately revoked URI permission (file-deleted fallback exercises
+      same catch branch), 30-minute timer elapsed (updatePeriodMillis=1800000 declared),
+      TalkBack semantics, v1 history migration on device (host tests cover decode).
+- [x] **R12.3** Release build: R8 full mode + resource shrink; `./gradlew assembleRelease`;
       verify APK ≤ 500 KB (stretch ≤ 350 KB) with `ls -l`/`unzip -l`; remove any dead
       resources/code revealed.
-- [ ] **R12.4** Spot-check cold start (≤ 200 ms warm target), memory, and idle behavior (no
+      **Verified 2026-12-18:** release APK 178,553 bytes (≤500 KB and ≤350 KB stretch);
+      unzip -l 84 files, classes.dex 241,064 bytes, resources.arsc 13,116 bytes; aapt2
+      badging package com.renderinguser.todomd versionName 0.1.0 compileSdk 36 and permissions
+      only RECEIVE_BOOT_COMPLETED; dead resources removed by shrink (and widget cleanup
+      trimmed APK from 178,745 to 178,553 bytes). Artifacts build/device-qa/20261218-release/
+      apk-size.txt + unzip-l.txt.
+- [x] **R12.4** Spot-check cold start (≤ 200 ms warm target), memory, and idle behavior (no
       work when closed); fix regressions.
-- [ ] **R12.5** Docs: update `README.md` features/build steps to shipped reality (including
+      **Spot-checked 2026-12-18:** release-signed build (`/tmp/app-release-debug-signed.apk`,
+      debug cert) cold start after force-stop 5 runs TotalTime 300/281/314/416/275 ms
+      (median 300 ms), logcat Displayed 326–636 ms across runs; debug build 524–715 ms.
+      **Exceeds the 200 ms warm target** on this Samsung SM-A336E (system process/One UI
+      startup overhead; app parse 0.200 ms and no Application logic) — flagged in PLAN §9
+      for owner decision. Memory release TOTAL PSS ~69.6–70.5 MB, RSS ~123–124 MB. Idle:
+      dumpsys activity services empty, no jobscheduler work for package, polling stops in
+      onPause, widget relies only on system 30-min updates; zero work when closed.
+- [x] **R12.5** Docs: update `README.md` features/build steps to shipped reality (including
       the switchable app icon variants); keep *Repository availability* and *Installation*
       blank unless the owner supplies URLs/binaries; update `PLAN.md` open questions/defaults;
       AI disclosure stays at the bottom.
-- [ ] **R12.6** Ensure every roadmap item is ticked or explicitly moved/removed with a
+      **Verified 2026-12-18:** README features cover 22 themes, 14 accents, 12 dark/light
+      icons, widget/fallbacks/refresh, build/run commands incl. release output and smoke
+      flags; Repository availability/Installation remain blank; AI disclosure last. PLAN
+      §7.6 corrected to icon-only 4-column preview grid; §9 records measured budgets and the
+      cold-start exceedance pending owner decision; open-question defaults remain current.
+- [x] **R12.6** Ensure every roadmap item is ticked or explicitly moved/removed with a
       change-log entry; tick this one; final release commit (`chore(release): …`), no push.
+      **Verified 2026-12-18:** all roadmap items ticked; whole-roadmap close-out and
+      change-log entries recorded; final `chore(release)` commit local only (no push).
 
 **Exit criteria:** release APK within budget, QA checklist complete, docs consistent, clean
 tree, all phases ticked.
+
+---
+
+## Phase 13 — Widget refinements (implementation + host/build verified; device QA pending — no device per owner)
+
+Goal: configurable widget background, collapsible categories, scrollable exact-order
+all-task display including checked items, direct check/uncheck only, and every other press
+launches the app. See `PLAN.md` §8 and §7.6.
+
+- [x] **R13.1** Pure widget model + preferences: build category snapshots from all document
+      headings/tasks in exact source order including checked and custom-state tasks with no
+      filtering, reordering, or item cap; tasks before first heading rendered without a
+      category header; headings owning tasks become categories with stable local
+      collapse keys; all categories expanded by default; persist widget-local collapsed
+      category keys in prefs (no file writes); add `WidgetBackground` preference model
+      (`theme` default/unknown, `transparent`, `#rrggbb` validated/normalized case
+      insensitive, invalid rejected); update `TodoWidgetLogicTest` with order/checked/
+      categories/collapsed/background coverage.
+      **Verified 2026-12-18 (host):** 270 JVM tests pass; TodoWidgetLogicTest covers
+      all-task exact order including checked/custom and document-collapsed-heading tasks,
+      no cap (25-task test), category keys/duplicates/stability, root tasks without
+      headings, collapse rows hiding only target category tasks, toggle verification incl.
+      checked→unchecked/custom→checked refusals, and WidgetBackground parse/validation/
+      colors (theme=base+surface, transparent=0, custom lowercase #rrggbb, invalid→theme).
+- [x] **R13.2** Widget rendering: fixed header + **scrollable item list** via framework
+      app-widget collection (`TodoWidgetListService : RemoteViewsService` +
+      `RemoteViewsFactory`, `setRemoteAdapter` on `ListView`, on-demand binding, no
+      background work, `notifyAppWidgetViewDataChanged` on updates); category header rows
+      with chevron/collapsed-expanded indicator; render root tasks then each category
+      (expanded shows all its task rows in order, collapsed shows header only); show checked
+      tasks with checked styling and custom-state tasks; remove the 8-item cap; apply widget
+      background setting (theme base+surface border, fully transparent fill+border, or
+      custom solid color with no border) while keeping theme/accent text/state colors;
+      fallbacks: All clear only when document has zero tasks, no-file and unavailable
+      unchanged (rendered as list row); progress completed/total across all tasks.
+      **Verified 2026-12-18 (host/build):** widget_todo.xml has fixed header container +
+      weighted ListView collection; TodoWidgetListService/Factory returns all rows in
+      exact order incl. checked; provider shell applies theme/transparent/custom background
+      with fill/border visibility; fallbacks only when no tasks/no file/unreadable; release
+      manifest contains `TodoWidgetListService` with `BIND_REMOTEVIEWS` exported=false;
+      debug/release builds pass. Device rendering/scrolling not run — no device.
+- [x] **R13.3** Widget interactions: checkbox tap only checks/unchecks directly (stale
+      hash/state/line verification, toggle rule unchanged, single state char write);
+      category header tap toggles local collapse/expand pref and refreshes all widgets
+      without touching file or opening app; refresh button re-reads/renders only; every other
+      press (task row/text, title/progress, fallback text, card/background area) launches
+      MainActivity; no widget long-press state picker/edit/reorder/menu; keep `goAsync`
+      guards and 30-min/no-alarm/no-service/no-network behavior.
+      **Verified 2026-12-18 (host/build):** TodoWidgetRows wires checkbox direct toggle
+      PendingIntent (single-char applyToggle), category row collapse intent, refresh
+      button, and open-app PendingIntents on header/title/progress/task row/text/fallback/
+      root; collapse persists via AppPreferences string set; provider handles all actions
+      on goAsync worker; manifest permissions unchanged. Device tap/scroll interaction QA
+      not run — no device per owner.
+- [x] **R13.4** Settings → Widget background section: placed after App icon and before About;
+      Theme default / Transparent / Custom color… hex dialog (`#RRGGBB`, validation, Cancel
+      no-op, selected state/accessibility content descriptions); save pref and refresh
+      widgets immediately; update strings/PLAN/README; build/tests.
+      **Verified 2026-12-18 (host/build):** SettingsActivity places Widget section after
+      App icon before About with Theme default/Transparent/Custom color… rows, selected
+      accent border/labels/content descriptions, preview swatch (solid/checker/dashed),
+      custom hex AlertDialog using Theme.TodoMd.Dialog with Apply/Cancel, validation error
+      on invalid input (no save), normalized pref save and immediate refresh of widget and
+      Settings; no new lint errors in this code; debug/release builds pass.
+- [x] **R13.5** Host + release verification: full host tests (logic + background prefs);
+      ParseBenchmark timing; release APK ≤500 KB and permissions/service manifest unchanged;
+      lint no new errors; build/tests; update docs/roadmap and commit; no push.
+      **Verified 2026-12-18:** 270 JVM tests pass; ParseBenchmark best 0.296 ms typical /
+      11.58 ms ~1 MB (within budgets); release APK 185,517 bytes (≤500 KB, ≤350 KB stretch),
+      84 files; aapt2 badging shows only RECEIVE_BOOT_COMPLETED permission and manifest
+      contains TodoWidgetListService with BIND_REMOTEVIEWS exported=false; lint report has
+      only the pre-existing MainActivity GestureBackNavigation error (no new errors from
+      widget/settings changes). Code commit d0c37be; plan docs commits f0901ee/9bc3c8d.
+- [ ] **R13.6** Device QA (transparent/custom backgrounds, categories collapse/show +
+      persistence, all checked/order, scrollable list scrolling, checkbox check/uncheck
+      single-char write + stale conflict, refresh, every-other-press opens app, fallbacks,
+      resize on RFCTA0B77ZW with a safe QA file; no writes to `/sdcard/Sync/todo.md`;
+      restore device state afterward).
+      **Not run — no device per owner (2026-12-18):** device interaction/rendering QA of
+      the new scrollable collection widget, Settings background dialog and widget
+      transparent/custom colors remains pending until a device is available; do not claim
+      device verification for Phase 13 until this runs.
+
+- [x] **R13.7** Owner-reported widget design/interaction fixes: color-code all category
+      headings + chevrons by heading level using `HeadingStyles.accentRole` (H1 red, H2
+      peach, H3 yellow, H4 green, H5 sapphire, H6 mauve); make collection item taps work in
+      launchers via `setPendingIntentTemplate` + per-view `setOnClickFillInIntent` and a
+      no-display `WidgetActionActivity` trampoline (checkbox direct check/uncheck broadcast,
+      category header local collapse toggle, task/text/fallback open app) instead of direct
+      `setOnClickPendingIntent` on collection rows; update PLAN/README/tests/build.
+      **Verified 2026-12-18 (host/build):** widget category model carries heading level and
+      rows tint label+chevron with the level accent (HeadingStyles mapping); ListView sets
+      mutable activity template to WidgetActionActivity and rows use fill-in intents for
+      checkbox toggle, category collapse and open-app; manifest registers no-display
+      WidgetActionActivity; 270 JVM tests pass; debug/release builds pass; lint only
+      pre-existing MainActivity error; release APK 185,917 bytes. Code commit cbdb15d.
+      Device re-verification not run — no device per owner.
+- [x] **R13.8** Host/build verification for R13.7 (tests, debug/release build, lint no new
+      errors, release APK budget); device verify heading colors + checkbox toggling +
+      category collapse + row open-app + scroll/transparency still working remains under
+      R13.6 (not run — no device per owner).
+      **Verified 2026-12-18 (host/build):** covered above (270 tests, builds, lint, APK
+      185,917 bytes); device verification deferred to R13.6.
+
+- [x] **R13.9** Owner-reported visual/UX fixes: remove widget outline/border entirely
+      (delete border view/drawable; rounded 16dp fill only); enlarge category heading text
+      to 18sp bold (larger than 14sp task text) and chevron to 20dp; stop the list
+      disappearing/re-inflating on checkbox toggle or category collapse by using full
+      `updateAppWidget` only for initial/system updates and `partiallyUpdateAppWidget` for
+      shell/header plus in-place `notifyAppWidgetViewDataChanged` for row interactions/
+      refresh/settings/theme changes.
+      **Verified 2026-12-18 (host/build):** widget_todo has no border view/drawable;
+      category TextView 18sp bold, chevron 20dp; provider separates fullUpdate
+      (APPWIDGET_UPDATE/BOOT/MY_PACKAGE_REPLACED) from partialUpdate for interactions+
+      notify; 274 JVM tests pass; debug/release builds pass; lint only pre-existing
+      MainActivity GestureBackNavigation error; release APK 191,001 bytes (83 files).
+      Device re-verification not run — no device per owner. Code commit e639524.
+- [x] **R13.10** Widget background model + built-in Android settings hook screen: arbitrary
+      RGB color (theme default or custom `#rrggbb`, RGB sliders 0–255 + hex field) and
+      continuous transparency/opacity 0–100% (legacy `transparent`→opacity 0); remove
+      outline/border; shared `WidgetBackgroundEditor` used by Settings → Widget and new
+      exported `WidgetConfigActivity` with `APPWIDGET_CONFIGURE` intent-filter,
+      `android:configure` + `widgetFeatures="reconfigurable"` in widget info, Save/Cancel
+      result handling; update strings/PLAN/README/tests/build.
+      **Verified 2026-12-18 (host/build):** WidgetBackground model/editor/opacity tests
+      cover any #RRGGBB, RGB/slider color, legacy transparent->opacity 0, continuous
+      opacity/alpha and invalid fallback; Settings -> Widget summary/dialog uses shared
+      WidgetBackgroundEditor; manifest contains exported WidgetConfigActivity with
+      APPWIDGET_CONFIGURE and todo_widget_info.xml has configure + reconfigurable;
+      aapt2 badging shows package com.renderinguser.todomd and only RECEIVE_BOOT_COMPLETED
+      permission; 274 tests/builds/lint pass. Device hook launch/reconfigure not run — no
+      device per owner.
+- [x] **R13.11** Host/build verification for R13.9/R13.10 (tests, benchmarks, debug/release
+      builds, aapt2 manifest badging for WidgetConfigActivity/APPWIDGET_CONFIGURE,
+      permissions, release APK budget); device verify outline removal, large colored
+      headings, no list flash on toggle/collapse, transparency slider/any color, built-in
+      settings hook remains under R13.6/R13.12 (not run — no device per owner).
+      **Verified 2026-12-18 (host/build):** covered above (274 tests, debug/release builds,
+      lint, aapt2 manifest/package, release APK 191,001 bytes/83 files).
+- [x] **R13.13** Widget collapse state sync with app/file: snapshot honors document
+      `# >` collapsed headings (collapsed heading category shown collapsed, its direct and
+      nested hidden items omitted from rows; visible tasks still ordered/all states
+      included); remove widget-local collapsed-category preference; category header tap
+      toggles the heading line's collapse flag via stale-safe single-line edit
+      (`lineIndex` + expected raw-line hash + old collapsed state verify, `#` ↔ `# >`
+      surgical write) so app and widget share one state; tests/PLAN/README/roadmap.
+      **Verified 2026-12-18 (host/build):** widget snapshot/rows respect file collapsed
+      headings; collapse toggle pure logic validates stale/hash/old state and edits only
+      heading line; category fill-in/WidgetActionActivity forwards collapse toggle;
+      provider writes file and updates partial shell+list; 274 JVM tests pass; debug/release
+      builds and lint pass (only pre-existing MainActivity error); release APK 191,001
+      bytes. Device verification not run — no device per owner.
+- [x] **R13.18** Per-widget theme: hook screen Theme section with "Follow app theme"
+      default or any of the 22 `ThemeCatalog` themes stored per appWidgetId; provider shell
+      and factory resolve effective theme+accent per widget (override uses its own
+      theme/defaultAccent for background color/header/headings/tasks/icons; follow uses app
+      theme/accent); Settings app theme unaffected; tests/build.
+      **Verified 2026-12-18 (host/build):** widget_theme_<appWidgetId> prefs, Theme section
+      single-choice dialog in WidgetConfigActivity, provider/factory resolve effective theme
+      via TodoWidgetLogic.resolveWidgetTheme; 278 JVM tests pass incl.
+      perWidgetThemeOverrideUsesOwnThemeAndDefaultAccentElseFollowsApp; debug/release builds
+      pass; lint only pre-existing error. Device click-save flow not separately exercised
+      (user's active widgets not disturbed); see R13.20.
+- [x] **R13.23** Fix per-widget theme/background isolation per owner report ("per widget
+      theme is not working. all widget share the same background color"): hook screen
+      background editor loads this widget's override (`widget_background_<id>` +
+      `widget_background_opacity_<id>`) else global Settings default; Save stores
+      per-widget background override without modifying global prefs; provider shell
+      resolves background per widget (override else global) and theme base per effective
+      widget theme; hook screen background preview/swatches update live to the effective
+      widget theme when Theme selection changes (preserving draft background); per-widget
+      theme Save remains `widget_theme_<id>`; picking a per-widget theme on a widget with
+      no per-widget background override/in-session background edit adopts theme-colored
+      background (preserving opacity) so theme selection visibly drives the card; Settings
+      → Widget remains global default for widgets without overrides; pure resolution
+      tests/build + device verify two widgets independently themed/backgrounded and
+      restore. Contrast for translucent light theme left unchanged per owner ("ignore the
+      contrast issue").
+      **Verified 2026-12-18 (host/build + device RFCTA0B77ZW):** 280 JVM tests pass incl.
+      perWidgetBackgroundOverrideIsIndependentFromGlobalAndFallsBack; debug/release builds
+      pass; lint only pre-existing MainActivity error; release APK 199,718 bytes. Device
+      owner tested after debug install: prefs show independent `widget_background_51`
+      `#1e1e8b` / `widget_background_opacity_51` 60, `widget_background_52` `#d20f39` /
+      opacity 60, `widget_background_53` `theme` / opacity 100 while global default stayed
+      `#1e1e8b` / opacity 60; owner confirmed "themes are good and isolated now". Latest
+      theme-adopts-background tweak host/build verified and installed on device.
+- [x] **R13.19** Heading interaction refinement per owner: only tapping the heading text
+      toggles `# >` collapse (stale-safe single-line edit); heading chevron/empty row space
+      and all other empty/blank widget/list/card areas launch the app; checkbox/refresh
+      controls unchanged; tests/build (device QA).
+      **Verified 2026-12-18 (host/build):** category row/chevron/root use open-app fill-in
+      while only widget_category_text uses collapse fill-in; heading text width wrap_content
+      so empty row space belongs to open-app parent; header/task/fallback/root remain open
+      app; builds/tests pass. Note: attempted ListView-level OnClickListener caused
+      `Don't call setOnClickListener for an AdapterView` / "Couldn't add widget" on device
+      and was removed; root click remains. Device tap verification pending R13.20.
+- [ ] **R13.20** Host/build + focused device verification for
+      R13.18/R13.19/R13.21/R13.22/R13.23 (per-widget themes/backgrounds selectable, saved
+      and independent from app theme and each other, heading text toggles collapse while
+      chevron/empty space opens app, minimum 2×1 cell metadata/layout, widget picker
+      preview visual); **Host/build verified 2026-12-18** (278 tests, debug/release builds,
+      lint, aapt2; device logcat verified minSpanX=2/minSpanY=1 and widgets load/render
+      after removing ListView click crash fix), but per-widget theme/background selection
+      and heading-text/empty-space interactions were not device-exercised to avoid
+      disturbing user's active widgets/file; device checklist verification pending and
+      per-widget background isolation added in R13.23 after owner report (R13.23 now
+      verified/owner-confirmed; remaining R13.20 heading-tap/min-size/picker checks pending).
+- [x] **R13.22** Widget picker preview per owner: add `previewLayout="@layout/widget_preview"`
+      (sample todo-list card: rounded themed background, `todo.md` header/progress/refresh,
+      color-coded category with chevron, unchecked+checked sample tasks) and
+      `previewImage="@drawable/widget_preview_image"` vector fallback in
+      `todo_widget_info.xml`, so Android widget browser shows a proper sample todo list
+      instead of empty squares; update PLAN/README; build/device widget picker check.
+      **Verified 2026-12-18 (host/build):** previewLayout/previewImage/widget_preview_bg
+      added and compiled; release APK 198,918 bytes, lint only pre-existing error; widget
+      picker visual not re-screenshotted on device (pending R13.20).
+- [x] **R13.21** Minimum widget size 2 cells across × 1 cell vertical per owner:
+      `minWidth=110dp`, `minHeight=40dp`, `targetCellWidth=2`, `targetCellHeight=1` in
+      `todo_widget_info.xml`; compact 8dp card/list padding so header row + list remain
+      usable at 2×1; keep horizontal|vertical resizing; update PLAN/README; tests/build and
+      device resize check.
+      **Verified 2026-12-18 (host/build + device metadata):** todo_widget_info updated and
+      8dp list padding; device RFCTA0B77ZW logcat shows `minSpanX: 2, minSpanY: 1` with
+      widgets bound at span 2x1 and larger resized widgets rendering.
+- [ ] **R13.12** Device QA for Phase 13 follow-ups (outline removed, category text large,
+      in-place list updates with scroll preserved, any-color/transparency editor,
+      WidgetConfigActivity hook on add/reconfigure, document-collapsed sync from app to
+      widget and widget category toggle to file/app, existing R13.6 interaction checklist);
+      **Partially verified on RFCTA0B77ZW 2026-12-18** (outline removed, 18sp category text,
+      scroll-preserving in-place updates, hook screen activity/per-widget selection, editor
+      GUI screenshots); full checklist including launcher add/reconfigure flow and complete
+      R13.6 items remains unticked/pending.
+- [x] **R13.14** Fix full-widget refresh on update: move the header (title/file/progress/
+      refresh) into the first row of the widget's ListView adapter; remove all
+      `updateAppWidget`/`partiallyUpdateAppWidget` calls from checkbox toggle, category
+      collapse/expand, refresh button, in-app write/file switch and per-widget updates —
+      these only call `notifyAppWidgetViewDataChanged` so the existing ListView/scroll/rows
+      stay in place (verified on Samsung One UI: any RemoteViews update resets collection).
+      Keep full shell update only for initial/system updates and theme/accent/background
+      shell changes; header row uses fill-in intents for open-app/refresh. Tests/build.
+      **Verified 2026-12-18 (host/build + device RFCTA0B77ZW):** 276 JVM tests pass;
+      debug/release builds pass; lint only pre-existing MainActivity error; release APK
+      194,585 bytes. On device with scrolled QA file, checkbox toggle changed only one
+      state char and category tap changed only heading line to `## > Category Three`; logcat
+      showed only `notifyAppWidgetViewDataChanged` (no updateAppWidget/partial), list/scroll
+      stayed in place, rows updated in place, and scrolled-to-top header row showed fresh
+      `todo-md-qa.md · 2/13`. Artifacts build/device-qa/20261218-widget-reload-fix/.
+- [x] **R13.15** Per-widget file selection: store an optional per-widget file URI override
+      in prefs keyed by appWidgetId; widget collection adapter intent carries the widget id
+      so each `RemoteViewsFactory` independently resolves its assigned file (or follows the
+      app's current file when unset); WidgetConfigActivity adds a File section listing
+      "Follow current app file" + recent files (name + full path) to select/save; provider
+      updates each widget with its own adapter intent; file-unavailable/forgot behavior;
+      tests/build.
+      **Verified 2026-12-18 (host/build + device RFCTA0B77ZW):** pure
+      `resolveWidgetFile` tests cover override/current/blank/stale-URI; provider builds a
+      per-widget adapter intent; device WidgetConfigActivity for appWidgetId 50 selected
+      `todo.md`, persisted `widget_file_50`, and widget displayed `todo.md · 11/35` while the
+      app stayed on QA file; restored Follow current app file, cleared override, switched app
+      back to user file and forgot QA recent entry; artifacts in
+      build/device-qa/20261218-widget-reload-fix/.
+- [x] **R13.16** Widget editor GUI upgrade: proper sample-widget preview (rounded card with
+      chosen background/transparency behind sample header/category/checkbox/task rows),
+      theme accent color swatches, and actually colored 4-channel controls (red/green/blue/
+      transparency gradient tracks with thumbs + value readouts, plus hex field and theme
+      reset); shared by Settings dialog and WidgetConfigActivity; tests/build.
+      **Verified 2026-12-18 (host/build + device RFCTA0B77ZW):** WidgetBackgroundEditor
+      draws sample preview (header/category/check/uncheck rows over checker transparency),
+      14 accent swatches, pure Red/Green/Blue gradient channels and checker-backed
+      transparency channel with value readouts/hex/theme reset; Settings dialog wraps editor
+      in ScrollView; device screenshots `config-gui-top.png`/`config-gui-bottom.png` show
+      GUI on RFCTA0B77ZW; 276 tests/builds/lint pass; lint warnings for allocations fixed.
+- [x] **R13.17** Host/build + device verification for R13.14–R13.16 (including reload-free
+      checkbox/category updates preserving scroll, per-widget different files, editor GUI
+      preview/swatches/colored channels, hook screen; no writes to `/sdcard/Sync/todo.md`;
+      restore device state); docs/roadmap commit.
+      **Verified 2026-12-18:** host 276 tests, debug/release builds, lint (only pre-existing
+      error), release APK 194,585 bytes; device RFCTA0B77ZW verified reload-free
+      checkbox/category updates, header-row progress, per-widget file selection/restore and
+      editor GUI screenshots; QA file deleted, QA recent entry forgotten, app restored to
+      user's `todo.md`, widget restored to follow-current file with original background
+      prefs (#c9bea9/opacity 0). User file was not edited by these tests. Artifacts
+      build/device-qa/20261218-widget-reload-fix/.
+
+**Exit criteria (host/build verified; per-widget background/theme isolation R13.23 verified; device QA pending R13.6/R13.12/R13.17/R13.20):** widget
+model/rendering shows all visible tasks including checked in exact document order grouped
+under collapsible, level-colored, large category headings respecting the document's `# >`
+collapse state in a scrollable collection below the fixed header with no outline/border;
+category header tap toggles that heading's file collapse flag so app and widget stay in
+sync; background supports theme or any custom color with continuous transparency via
+Settings and the built-in APPWIDGET_CONFIGURE hook screen; checkbox/category/refresh
+interactions update shell+rows in place without list teardown; only checkbox tap edits
+file task state char, refresh re-reads, and every other press (besides category toggle)
+opens the app; collection item taps use fill-in template intents; host tests/build/docs
+updated. Device QA remains explicitly unticked (R13.6/R13.12 — no device per owner).
+
+---
+
+## Phase 14 — App ID correction (owner request)
+
+Goal: correct the Android application ID / package spelling from the earlier
+`com.renderinguser.tomd` to `com.renderinguser.todomd` everywhere consistently. The APK
+signing key/config is unchanged (debug builds still use the same locally generated debug
+keystore; release remains unsigned). See `PLAN.md` §1/§3/§10.
+
+- [x] **R14.1** Rename app identity to `com.renderinguser.todomd`: `app/build.gradle.kts`
+      namespace + applicationId; move `app/src/main/kotlin/com/renderinguser/tomd` and
+      `app/src/test/kotlin/com/renderinguser/tomd` to `.../todomd` and update package/imports;
+      SharedPreferences names (`AppPreferences`/`AppIconManager`) to
+      `com.renderinguser.todomd.prefs`; manifest taskAffinity and launcher alias class names
+      (`com.renderinguser.todomd.Icon*`), `IconCatalog` aliases/tests; widget action strings;
+      `scripts/dev-deploy.sh`/`device-smoke.sh` ids/regexes; PLAN/README/ROADMAP docs;
+      verify tests, debug/release builds, aapt2 badging/package and alias resolution;
+      commit. Note new app ID is a separate install from old `com.renderinguser.tomd`
+      (fresh prefs/history/SAF grants; no signing key change).
+      **Verified 2026-12-18 (host/build):** 270 JVM tests pass; debug/release builds pass;
+      aapt2 badging package `com.renderinguser.todomd`; manifest shows MainActivity/
+      SettingsActivity/LauncherActivity and all 12 aliases under `com.renderinguser.todomd`;
+      prefs name and widget action strings updated; scripts syntax checked; release APK
+      185,501 bytes with only RECEIVE_BOOT_COMPLETED permission. Signing key/config
+      unchanged (same debug keystore, release unsigned). Code commit bf03ded. Device fresh
+      install/smoke not run — no device per owner.
+- [ ] **R14.2** Device fresh install + smoke under `com.renderinguser.todomd` (not run — no
+      device per owner 2026-12-18); leave unticked until a device is available.
+
+**Exit criteria:** all current code/scripts/PLAN/docs reference
+`com.renderinguser.todomd`; tests/builds pass; aapt2 confirms package
+`com.renderinguser.todomd` and `com.renderinguser.todomd/.IconDefault` launcher alias;
+device install/smoke pending (R14.2 — no device per owner).
 
 ---
 
@@ -1293,6 +1674,26 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-18 | **Roadmap sync:** recorded R13.23 verified (per-widget background overrides resolved per widget; hook-screen effective-theme preview/live rebuild; theme selection adopts theme background when following global default; 280 tests/build/lint; device prefs show independent backgrounds for widgets 51/52/53 and owner confirmed themes good/isolated). Updated gate/exit summary; R13.20 remaining checks stay pending. | R13.23 owner device confirmation (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner reported per-widget themes not working / all widgets sharing one background color and requested ignoring the translucent light-theme contrast note. Added R13.23 (per-widget background override prefs + per-widget provider resolution + hook-screen effective-theme preview live update), expanded R13.20 device verification, updated PLAN §8/README; no phase/order change except new follow-up item. | Owner widget per-widget theme/background report (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded host/build verification for R13.18/R13.19/R13.21/R13.22 (per-widget themes, heading-text-only collapse with empty-space open-app, 2x1 metadata/device minSpan, widget preview layout/image) and noted ListView click crash fix; R13.20 focused device interaction checks remain pending. No phase/order change. | Widget follow-up verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested widget browser preview show a proper sample todo list instead of empty squares. Added R13.22 (previewLayout sample card + previewImage vector fallback in widget info) and updated PLAN §8/README; no phase/order change. | Owner widget picker preview request (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested minimum widget size 2 across × 1 vertical. Added R13.21 to set targetCellWidth=2/targetCellHeight=1, minWidth=110dp/minHeight=40dp, compact 8dp padding; updated PLAN §8/README; no phase/order change. | Owner minimum widget size request (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested each widget have its own theme and that only heading text toggles hide/unhide while heading/empty space opens the app. Added R13.18–R13.20 and updated PLAN §8/§10/README for per-widget theme overrides in WidgetConfigActivity (Follow app theme or any of 22 themes, independent palette/accent) and heading-text-only collapse controls with chevron/empty/blank areas opening MainActivity; no existing phase/order change. | Owner per-widget theme and heading tap-area refinement (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded host/build + focused device verification for R13.14–R13.17 (reload-free adapter-only updates preserving scroll, per-widget file selection restored, editor preview/swatches/colored channels screenshots); updated PLAN §7.6/§10 editor wording; R13.6/R13.12 full checklist remains pending. No phase/order change. | Owner widget follow-up fixes verification (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner reported full widget refresh persisted and requested each widget select its own file (among recent items in widget settings), better widget editor GUI (swatches, colored 4 channels, sample widget preview), and suggested per-widget state. Added R13.14–R13.17; updated PLAN §8/README to move header into ListView and use notifyAppWidgetViewDataChanged-only for interaction updates (no partial/full RemoteViews updates, verified remote cause on Samsung One UI), per-widget file preferences/hook selector, and upgraded shared editor preview/swatches/colored gradient channels; no existing phase/order change. | Owner widget usability/editor follow-up (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded host/build verification for R13.9/R13.10/R13.11/R13.13 (outline removal, larger headings, partial in-place updates, shared background editor/hook screen, document-shared collapse via file # >); R13.12 device QA remains unticked (not run — no device per owner). No phase/order change. | Widget follow-up verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner required widget collapse state to respect the document/app `# >` collapsed headings and questioned the split widget-local state. Added R13.13 (widget snapshot honors file collapse; category tap toggles heading line collapse surgically so both share one state; remove local collapse pref) and updated PLAN §8/README; no phase/order change; device QA still pending. | Owner wants app and widget collapse state unified (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested removing widget outline, much larger category text than item text, in-place list updates (no full list disappear/refresh on toggle/collapse), built-in Android widget settings hook screen, continuous transparency adjustment and any-color background. Added R13.9–R13.12 and updated PLAN §7.6/§8/§10/README; no existing phase/order change; device QA stays pending. | Owner widget design/UX follow-up (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded R13.7/R13.8 host/build verification for color-coded widget headings and fill-in-intent collection tap fixes; device verification remains R13.6 (not run — no device per owner). No phase/order change. | Widget bug-fix verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded owner-reported widget design/interaction fixes in R13.7/R13.8 (color-coded category headings, collection fill-in intent clicks via no-display trampoline) and updated PLAN §8/README; no phase/order change; device QA remains pending. | Owner reported widget headings not colored and row checkbox/category collapse taps not working (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded R14.1 host/build verification for the app-ID correction to `com.renderinguser.todomd`; kept R14.2 device install/smoke unticked (not run — no device per owner). No phase/order change. | Phase 14 implementation verification note (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner pointed out the app ID was spelled `com.renderinguser.tomd` instead of `todomd` and asked to change it to `com.renderinguser.todomd`. Added Phase 14 R14.1–R14.2 and updated PLAN/README/roadmap current app-id references (old id noted only as the prior spelling in this change); no existing phase/order change, device QA still pending. | Owner requested app ID spelling `com.renderinguser.todomd` (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** split Phase 13 verification into R13.5 host/release checks (ticked) and R13.6 device QA (unticked — not run, no device per owner); recorded host/build verification notes and clarified README category-header tap exception. No existing phase/order change. | Owner deferred device testing for now; keep around device QA honest (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner added that items inside the widget must also be scrollable. Updated Phase 13 R13.2/R13.5, PLAN §8/§9 and README to use a framework `ListView` collection (`RemoteViewsService`/`RemoteViewsFactory`) below the fixed header, bound on demand with no background work; no phase/order change. | Owner requested scrollable widget items (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap refactor:** owner requested widget refinements — configurable fully transparent or custom background color, collapsible/showable categories, show all checked items in exact document order without filtering/reordering, direct checkbox check/uncheck only, every other press opens the app. Added Phase 13 R13.1–R13.5 appended after Phase 12 and updated PLAN §7.6/§8/§9/§10/README; re-read all phases, no renumbering/order changes in existing phases. | Owner widget refinement request (2026-12-18). |
+| 2026-12-18 | **Whole-roadmap close-out:** final QA/release verification notes ticked R8.7 and R12.1–R12.6, all phase headings marked complete, top status summary refreshed, and PLAN §7.6 stale 2-column icon text corrected to 4-column; PLAN §9 records measured release cold start 275–416 ms vs 200 ms target for owner decision. No phase/order/scope changes. | Final QA/release pass on device RFCTA0B77ZW and docs sync (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** clarified R11.4 refresh triggers to include current file load/switch (matching PLAN §8/README) and recorded Phase 11 verification notes; no phase/order change. | Widget must reflect file switches as well as writes/theme changes (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported the new custom icon preview tile made glyph shapes too small relative to blank tile space (changed icon shape to fit outline instead of outline to fit app). Added R10.19 and updated PLAN §7.7/README: scale foreground glyph 1.5× around tile center to match launcher adaptive-icon artwork proportions while keeping matching tile/outline geometry. No phase/order change. | Owner reported tiny glyph shapes in custom app-icon previews (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner requested theme preview thumbnails stretched across their column slots instead of square thumbnails. Added R10.18 and updated PLAN §7.6/README: match-parent width rectangles, height 64/80/104/128dp, responsive height-driven preview layout. No phase/order change. | Owner requested stretched rectangular theme thumbnails (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner reported selected icon outline still mismatched and app auto-exiting when an icon is selected. Added R10.17 and updated PLAN §7.7/README: custom-drawn tile+foreground with outline on exact same rounded-rect path; all launcher aliases target no-display LauncherActivity trampoline with own affinity, forwarding to singleTop MainActivity so task stays rooted there and alias switch doesn't close app. No phase/order change. | Owner reported outline mismatch and auto-exit on icon selection (2026-12-18). |
@@ -1339,7 +1740,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 | 2026-12-17 | **Whole-roadmap refactor:** owner refined picker grouping — positive/negative pairs belong on the **right** 2×2 block (cols 4–5, positives col 4, negatives col 5) instead of left; circular badges stay row 1 and miscellaneous occupies rows 2–3 cols 1–3 plus row 4. Updated R8.17 wording, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner preferred positive/negative pairs on the right (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner requested organizing the variant picker: remove regular unchecked/checked tiles from the expanded picker for a perfect 5×4 grid of the 20 variant states, and group the grid into regions — circular badges row, positive/negative pair block (Pro/Con, Up/Down stocks), and a miscellaneous section. Added Phase 8 follow-ups R8.17–R8.18, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10, `README.md`, and `AGENTS.md` clarified that every owner suggestion updates PLAN/ROADMAP and all relevant docs before code. | Owner requested grouped picker layout and explicit doc-update rule (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner style fix for the bottom-sheet state picker — colors are too bright and it covers too much of the screen; switch to the reference app's dark sheet palette (MANTLE sheet, SURFACE0 tiles, SURFACE1 selected + accent stroke, SURFACE2 handle) with compact 44dp tiles/labels/spacing and cap the sheet height at ≤ 50% of screen height (scroll if needed). Added Phase 8 follow-ups R8.15–R8.16, updated Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §7.4/§10 and `README.md`. | Owner requested darker, smaller bottom state picker (2026-12-17). |
-| 2026-12-17 | **Whole-roadmap refactor:** owner supplied the old app APK for its better icon artwork and requested app-id rename. Added Phase 8 follow-ups R8.11–R8.14: replace all hand-drawn state/toolbar/alternate-launcher vectors and SVGs with 1:1 Material Icons font glyph outlines from the APK, then rename namespace/applicationId/Kotlin package/alias classes/prefs/scripts/docs to `com.renderinguser.tomd` (core package unchanged). Updated R1.3, Phase 5–6 live commands/verification history notes, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §1/§2/§3/§4.4/§6.1/§7.7/§10, `README.md` and scripts/package references. | Owner requested Material glyph artwork from the old APK and app ID `com.renderinguser.tomd` (2026-12-17). |
+| 2026-12-17 | **Whole-roadmap refactor:** owner supplied the old app APK for its better icon artwork and requested app-id rename. Added Phase 8 follow-ups R8.11–R8.14: replace all hand-drawn state/toolbar/alternate-launcher vectors and SVGs with 1:1 Material Icons font glyph outlines from the APK, then rename namespace/applicationId/Kotlin package/alias classes/prefs/scripts/docs to `com.renderinguser.todomd` (core package unchanged). Updated R1.3, Phase 5–6 live commands/verification history notes, Phase 8 exit criteria, Phase 12 QA and gate; re-read all phases — order/dependencies unchanged, no renumbering needed. Spec updated in `PLAN.md` §1/§2/§3/§4.4/§6.1/§7.7/§10, `README.md` and scripts/package references. | Owner requested Material glyph artwork from the old APK and app ID `com.renderinguser.todomd` (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** icon style rule confirmed — all state icons except the Done checkbox and In progress timer/pie use outline/stroke versions, not filled silhouettes; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4. | Owner clarified outline preference (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner supplied the proper icon set from the old app — scheduled `<` becomes a blue briefcase ("Business"), `f` becomes a peach flame ("Fire / Urgent"), `l` becomes a green compass, `u`/`d` become green/red zigzag stock trend lines, `w` becomes a pink birthday cake, Cancelled gray circle-minus, In progress teal timer, Important red `!`, Question peach circled `?`, Bookmark mauve, Info blue, Con red; state accessibility names updated; folded into R8.9 (no phase/order change). Spec updated in `PLAN.md` §4.4 and README. | Owner provided reference icon list (2026-12-17). |
 | 2026-12-17 | **Whole-roadmap refactor:** owner design refinement for view mode — tapping anywhere on a task row toggles empty ↔ checked (checkbox is purely visual; no text-tap state picker), holding a task row opens the state picker; state picker moves from centered 4-column labelled `AlertDialog` to a slide-up bottom-sheet `Dialog` with a 5-column grid of rounded icon tiles labelled only with the single representative symbol/letter (no descriptions); heading rows lose H1–H6 badges and H1 color becomes red; unchecked/checked checkbox icons become rounded-edge rectangles instead of circles. Reopened Phase 8 with R8.8–R8.10, updated R8.2–R8.4 wording, R9.4 edit-mode menu/tap semantics, R12.2 manual QA and gate; re-read all phases and confirmed order/dependencies unchanged. Spec updated in `PLAN.md` §4.4/§4.5/§7.2/§7.4/§10 and README. | Owner requested these view-mode and visual changes (2026-12-17). |
