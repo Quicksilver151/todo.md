@@ -5,8 +5,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APPLICATION_ID="com.renderinguser.tomd"
-MAIN_ACTIVITY="com.renderinguser.tomd/.MainActivity"
+APPLICATION_ID="com.renderinguser.todomd"
+MAIN_ACTIVITY="com.renderinguser.todomd/.MainActivity"
 APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 usage() {

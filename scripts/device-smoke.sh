@@ -5,8 +5,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APPLICATION_ID="com.renderinguser.tomd"
-MAIN_ACTIVITY="com.renderinguser.tomd/.MainActivity"
+APPLICATION_ID="com.renderinguser.todomd"
+MAIN_ACTIVITY="com.renderinguser.todomd/.MainActivity"
 
 usage() {
   cat <<'EOF'
@@ -121,15 +121,15 @@ fail() {
 
 # 4. MainActivity must be the resumed activity.
 adb -s "$SERIAL" shell dumpsys activity activities > "$OUT/activity.txt" 2>&1 || true
-if grep -E 'ResumedActivity' "$OUT/activity.txt" | grep -Eq 'com\.renderinguser\.tomd/(\.MainActivity|com\.renderinguser\.tomd\.MainActivity)'; then
+if grep -E 'ResumedActivity' "$OUT/activity.txt" | grep -Eq 'com\.renderinguser\.todomd/(\.MainActivity|com\.renderinguser\.todomd\.MainActivity)'; then
   echo "PASS: MainActivity is resumed"
 else
-  fail "com.renderinguser.tomd/.MainActivity is not the resumed activity (see activity.txt)"
+  fail "com.renderinguser.todomd/.MainActivity is not the resumed activity (see activity.txt)"
 fi
 
 # 5. No fatal crash / our process dying in the fresh logcat window.
 adb -s "$SERIAL" logcat -d -v threadtime > "$OUT/logcat.txt" 2>&1 || true
-if grep -nE 'FATAL EXCEPTION|AndroidRuntime: Process: com\.renderinguser\.tomd' "$OUT/logcat.txt" >/dev/null 2>&1; then
+if grep -nE 'FATAL EXCEPTION|AndroidRuntime: Process: com\.renderinguser\.todomd' "$OUT/logcat.txt" >/dev/null 2>&1; then
   fail "fatal crash found in logcat (see logcat.txt)"
 else
   echo "PASS: no fatal crash in logcat"
@@ -137,7 +137,7 @@ fi
 if adb -s "$SERIAL" shell pidof "$APPLICATION_ID" > "$OUT/pid.txt" 2>/dev/null && [ -s "$OUT/pid.txt" ]; then
   echo "PASS: process running (pid $(tr -d '[:space:]' < "$OUT/pid.txt"))"
 else
-  fail "com.renderinguser.tomd process is not running (see pid.txt)"
+  fail "com.renderinguser.todomd process is not running (see pid.txt)"
 fi
 
 # 6. Screenshot for visual inspection.
