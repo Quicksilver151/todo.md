@@ -42,8 +42,13 @@ to plan sections when useful.
   WorkManager, JSON libraries, coroutines library, analytics, crash reporters, or any other
   third-party runtime dependency. Only the Android framework, Kotlin stdlib, and JUnit 4 for
   tests. Adding anything requires an explicit owner decision recorded in `PLAN.md`.
-- **No network, no storage permissions.** The app is offline-only; files are accessed through
-  SAF with persisted URI permissions. Never add `INTERNET` or storage permissions.
+- **No network; storage access allowed by owner decision (2026-12-19).** The app remains
+  offline-only: never add `INTERNET` or network code. SAF-picked files still use persisted
+  URI permissions, and for file-manager "Open with" on real filesystem paths the app may
+  request `MANAGE_EXTERNAL_STORAGE` ("All files access") on Android 11+ (prompting through
+  the system Special App Access screen, with SAF fallback when denied). Keep storage
+  permission use scoped to opening/reading/writing the user's Markdown files; add no other
+  storage/unrelated permissions and record any change here and in `PLAN.md`.
 - **Never commit generated or local files** (`build/`, `.gradle/`, `local.properties`,
   `*.apk`, IDE files); `.gitignore` covers them. Do not commit APKs/binaries.
 - **Do not edit the Markdown document format out of the spec.** Byte-preservation is the
@@ -171,11 +176,14 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - **Tests are not optional.** Never delete, skip, or weaken a test to get green; fix the code
   or, if the spec changed, update the spec and test together. Do not mark a roadmap item done
   while its checks fail.
-- **Use task items, not bullets, for QA/todo fixtures:** when writing device QA documents,
-  manual test fixtures, or documentation examples that represent todo content, use task
-  items (`- [ ] ...`), never plain bullet rows (`- ...`) — this is a todo app. Bullet syntax
-  remains supported Markdown and stays covered by parser/editor tests, but don't use bullets
-  as sample todo content in QA or examples.
+- **Use task items for actual todo rows; full Markdown content is allowed in fixtures:**
+  when writing device QA documents, manual test fixtures, or documentation examples,
+  represent real checklist/todo rows with task items (`- [ ] ...`), not plain bullets.
+  Since full Markdown support (Todo/Card modes) is now part of the app, fixtures and
+  examples may and should also include ordinary Markdown content — plain bullet/numbered
+  lists, nested/indented lists, prose, tables, code blocks, blockquotes, GitHub/Obsidian
+  callouts, links, thematic breaks — to exercise full-Markdown reading. Don't use plain
+  bullets in place of actual todo task rows; use them only as ordinary Markdown content.
 - **Manual QA:** `PLAN.md` §10 lists the device QA checklist. Run the relevant parts when a
   UI/widget/SAF change lands; record pass/fail or "not run — no device" in the commit body
   or roadmap note. Honesty over optimism.

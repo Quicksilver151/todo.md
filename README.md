@@ -42,10 +42,17 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 - Opens a Markdown file through Android's system document picker (SAF) and keeps read/write
   access across launches. No storage permissions.
+- **Open with:** appears in Android's “Open with” chooser for `.md`/`.markdown` files from
+  file managers (MIME types plus path-pattern fallback for mislabelled providers); opening
+  a file resolves its real filesystem path, adds/switches it as the current recent file,
+  and loads it in the current mode (cold start or already-open `onNewIntent`). On Android
+  11+ the app may ask for **All files access** (`MANAGE_EXTERNAL_STORAGE`) when a file
+  manager does not pass a usable URI permission; SAF file picking remains available.
 - The top-left title shows the open file's name (or `select file` before anything is open)
   and doubles as the file switcher: tap it to open the picker when there is no history, or
-  to open a top-left quick-switch popup listing up to 10 recent files with their names and
-  full paths in small text. Tap to switch, long-press a non-current entry to forget it. There
+  to open a full-width square quick-switch rectangle expanding down from the ribbon (same
+  MANTLE color) listing up to 10 recent files with their names and full paths in small text.
+  Tap to switch, long-press a non-current entry to forget it. There
   is no separate history/clock icon.
 - Detects external changes while the app is open (on resume and by a lightweight 1-second
   metadata poll) and reloads automatically.
@@ -80,11 +87,14 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 
 ### Full Markdown & view modes
 
-- Two view modes via its own dedicated top-bar view-mode button (persisted): **Todo view**
-  (default) shows only headings and task items; **All view** shows all Markdown content
-  grouped by smart chunk detection into **todo chunks** and **non-todo content chunks**,
-  rendering full + extended Markdown (nested lists, links, inline code, tables, blockquotes,
-  GitHub/Obsidian callouts, code blocks with optional syntax highlighting).
+- One combined 3-state top-bar mode button (persisted): **Todo view** (default; only
+  headings/tasks), **Todo edit** (Todo view plus edit handles/FABs/inline editing), and
+  **Card view** (all Markdown content grouped by smart chunk detection into todo/content
+  chunk cards, rendering full + extended Markdown including nested lists, links, inline
+  code, tables, blockquotes, GitHub/Obsidian callouts and code blocks with optional syntax
+  highlighting). Tap the button to cycle states; long-press opens a small icon-only dropdown
+  anchored below the button to pick one of the three icons directly. Card view and edit mode
+  are mutually exclusive.
 - Chunking exists for **isolation**: each chunk can be edited/reordered based on what is
   inside it without rewriting or touching the rest of the Markdown file — todo edits and
   card moves only change exact chunk source lines, while surrounding Markdown content stays
@@ -94,13 +104,13 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   lines, or staying its own card before intervening prose/content); consecutive non-todo
   blocks coalesce into one content card. Content cards expand/collapse as view-only UI
   state and never rewrite the file.
-- In All view edit mode you can **reorder whole cards** (todo and content cards) byte-safely
-  via card handles, and **reorder headings/tasks inside todo cards**. Ordinary Markdown
-  content lines inside content cards are read-only in v1 — you can't reorder, inline-edit
-  or swipe-delete individual prose/code/table/quote/list lines.
-- Todo view remains the focused todo list; the home-screen widget is complete and stays
-  todo-only (it shows only todo items/headings/categories and ignores all full-Markdown
-  content chunks/cards/callouts/code).
+- In Card view, **press and hold any card** to move that whole chunk byte-safely; todo
+  items/headings are read-only there (no toggle/state picker/collapse/edit/menus/swipe/
+  item drag/FABs), and ordinary Markdown content lines inside content cards are read-only in
+  v1. All todo interactions, heading/task reordering, edits and deletes happen in **Todo
+  view/Todo edit**, which is also the only state that hides all non-todo Markdown content.
+- The home-screen widget is complete and stays todo-only (it shows only todo items/
+  headings/categories and ignores all full-Markdown content chunks/cards/callouts/code).
 
 ### Editing
 
@@ -198,7 +208,11 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   widgets without a per-widget override. Picking a per-widget theme also adopts that
   theme's background color (preserving opacity) unless you have customized the background.
   Every widget refreshes immediately.
-- Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape.
+- **Corner roundness setting** in Settings (0–24dp slider, default 0 = square) adjusts all
+  rounded-edge rectangles in the app — cards, popups/dropdowns, buttons, sheets/tiles,
+  previews and controls — live and persistently.
+- Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape
+  (with shadow onto content).
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 

@@ -17,7 +17,11 @@ interaction back as the smallest possible change to the source file.
 Hard constraints:
 
 - **Ultra lightweight** — APK size, cold start, memory, and runtime work.
-- **Offline only** — no network code, no accounts, no telemetry.
+- **Offline only** — no network code, no accounts, no telemetry. **Storage permission
+  exception (owner decision 2026-12-19):** `MANAGE_EXTERNAL_STORAGE` ("All files access") may
+  be requested on Android 11+ so file-manager "Open with" intents can operate on the real
+  filesystem path after Samsung/file-manager URIs lose their temporary grant; SAF remains
+  the fallback and `INTERNET`/network permissions stay forbidden.
 - **Lossless round-trip** — bytes that are not part of an edit are never rewritten,
   reformatted, reordered, or normalized.
 - **markview parity** — all 22 checkbox states from markview's config, its icon semantics
@@ -387,10 +391,11 @@ more lroem ipsum
 **View modes:**
 
 1. **Todo view** (default) — flatten only todo chunks as the existing clean heading/task
-   list; content chunks are hidden entirely (no cards, no placeholders). Existing
-   heading/task controls, collapse animation, FABs and drag/swipe/menu edits apply to
-   headings and tasks.
-2. **All view** — flatten every chunk in document order; **all chunks appear as cards**
+   list; content chunks are hidden entirely (no cards, no placeholders). This state has
+   **Todo view** (tap/hold interactions, no edit chrome) and **Todo edit** (existing edit
+   chrome: handles/FABs/swipe/inline/menus); all todo controls turn on only here, with
+   Todo view/edit chosen via the combined ribbon mode button.
+2. **Card mode (All view)** — flatten every chunk in document order; **all chunks appear as cards**
    (todo chunks and content chunks alike). Content cards show a compact card header/summary
    and are collapsible/expandable as view-only state (default expanded; not written to the
    file). Todo cards show their headings/tasks with the existing styling and controls.
@@ -398,26 +403,31 @@ more lroem ipsum
    monospace code, pipe tables) using theme roles; unknown/unsupported Markdown stays
    visible as raw prose rather than being dropped.
 
-**All-view reorganising:**
+**All-view (card mode) reorganising and read-only todo interactions:**
 
-- **Card reorder:** cards (both todo and content cards) are drag-reorderable as whole chunks
-  in edit mode via a card drag handle. Moving a card moves its exact contiguous source line
-  range byte-for-byte (with the existing blank-line boundary convention), preserving line
+- **Card reorder by press-and-hold:** in All view/card mode, pressing and holding any card
+  (todo or content chunk) starts moving the whole card chunk (no card drag handle icon).
+  Moving a card moves its exact contiguous source line range byte-for-byte (trailing blank
+  separator lines owned by the chunk; existing final-newline preservation), preserving line
   endings and content; drop indicators target before/after card boundaries; self/no-op
   drops write nothing and produce no Undo pill. **Chunk isolation:** moving/editing one chunk
   never reparses/re-renders or rewrites any other chunk's Markdown bytes; content chunks
-  remain verbatim when todo chunks are edited/reordered, and ordinary Markdown content
-  inside content cards is never altered by card moves or todo-item/heading edits.
-- **Item reorder inside cards:** inside todo cards only **headings and task items** get
-  item drag handles and are reorderable using the existing heading/task move rules (task
-  subtrees/continuations move together; heading moves keep their cascading-section
-  semantics; indent adapts to new siblings). Ordinary Markdown lines/blocks inside content
-  cards are **not** individually reorderable.
+  remain verbatim when todo chunks are moved, and ordinary Markdown content inside content
+  cards is never altered by card moves.
+- **Card mode does not allow interactions with todo items:** in All view/card mode todo
+  items/headings are display-only — no checkbox toggle/state picker, no heading collapse
+  toggle, no inline text edit, no menus, no swipe delete, no per-item drag handles/reorder,
+  no FAB add-task/add-heading. Todo items are interactive/edited/toggled/collapsed/
+  reordered/deleted/added only in **Todo view** (existing controls). Content-card headers
+  still collapse/expand view-only, content links and callout fold markers still work, and
+  cards can be moved with press-and-hold.
 - **Content cards are read-only for Markdown content in v1:** individual prose/list/
-  continuations/code/table/blockquote lines get no inline editor, no per-item drag handle,
-  and no swipe delete; only the whole card can be reordered/collapsed. Task toggles, heading
-  collapses, heading/task inline edits, menus, add FABs and heading/task swipe-deletes keep
-  working byte-surgically. Undo pill semantics apply to card moves and heading/task edits.
+  continuations/code/table/blockquote lines get no inline editor, no item drag handle, and
+  no swipe delete; only the whole card can be moved/collapsed (ordinary Markdown content
+  lines are never individually reordered). Undo pill semantics apply to card moves.
+- **Todo view is the only view showing non-todo Markdown:** Todo view hides every content
+  chunk (including plain context/list bullets in mixed list trees; nested task items still
+  show as tasks, and task continuation lines stay attached to their tasks).
 - **Widget remains Todo view:** the home-screen widget ignores all content chunks and
   continues showing headings/tasks only.
 
@@ -534,6 +544,32 @@ Preconditions & conflict safety:
 - The folder icon re-opens the picker and adds the chosen URI to history as the new current
   file (an already-present URI is moved to the top instead of duplicated, updating its name
   and path).
+- **Open with Markdown files:** `MainActivity` is also registered as an `ACTION_VIEW` /
+  `CATEGORY_DEFAULT` handler via **split intent filters**: one MIME-only filter for
+  `text/markdown`, `text/x-markdown`, `application/x-markdown` with `content`/`file`
+  schemes (so providers whose URIs omit the `.md` filename still match), plus a generic
+  filter for `text/plain`, `application/octet-stream` (and `*/*`) constrained by
+  `.md`/`.markdown` path patterns for file managers that mislabel MIME types. On cold start or `onNewIntent` (singleTop), a
+  VIEW intent with a supported URI takes the offered persistable read/write permission
+  (read-only fallback; no new manifest permissions), adds/moves the URI to recent files as
+  current, resolves its display name/path, and loads it through the normal document pipeline
+  in the current mode; malformed/non-file VIEW intents are ignored. Persistable permission
+  is only taken when the intent actually carries `FLAG_GRANT_PERSISTABLE_URI_PERMISSION`
+  (calling `takePersistableUriPermission` on a transient-only grant can drop the activity's
+  temporary access). The real filesystem path is resolved for display/recent entries from
+  MediaStore (`_data`/`relative_path` + display name), externalstorage document ids, or
+  `file://` URIs, so file managers' `content://` identifiers are not shown as paths. If the
+  content URI is not readable (e.g. Samsung Resolver drops the temporary grant for My Files)
+  and the resolved path cannot be read because All files access is not granted, the app
+  prompts for the system `MANAGE_EXTERNAL_STORAGE` Special App Access permission and opens
+  the resolved file path on return; once granted it prefers direct file-path read/write
+  (survives restarts). If declined, the existing "tap to pick again" SAF fallback applies;
+  legacy API < 30 uses SAF.
+  Candidate URIs from `intent.data`, `ClipData` and `EXTRA_STREAM` are tried in order
+  (including a derived MediaDocuments URI for MediaStore fluid URIs), preferring the first
+  readable one to cope with file managers that attach the grant to a different URI than
+  `data`. The widget and
+  existing file/open behavior are unchanged.
 - If the persisted permission is lost or the file is gone, show a clear banner/dialog with a
   re-pick action; widget shows "Open todo.md to choose a file".
 
@@ -560,9 +596,10 @@ Preconditions & conflict safety:
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
 Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
-blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + four
-icon buttons on top (view-mode switch, edit-mode toggle, folder, settings), document list in
-the middle (flat in Todo view; cards in All view), floating **H+** / **+** buttons in edit mode.
+blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + three
+icon buttons on top (combined 3-state mode button, folder, settings), document list in the
+middle (flat in Todo view/edit; cards in Card mode), floating **H+** / **+** buttons in Todo
+edit mode.
 
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp + top inset, mantle background)
 
@@ -580,18 +617,35 @@ the middle (flat in Todo view; cards in All view), floating **H+** / **+** butto
   - Recent history non-empty → tapping opens the quick-switch popup anchored at the top-left
     (below), not a centered dialog.
   - The title updates on picker selection, history switch, and external restart restore.
-- Right, four icon buttons (~48dp touch targets, tinted with the active theme's main accent,
+- Right, three icon buttons (~48dp touch targets, tinted with the active theme's main accent,
   lavender `#b4befe` by default):
-  1. **View-mode toggle** — its **own dedicated ribbon button** (checklist ↔ document
-     icon, accent-colored with accessible content description "Todo view"/"All view"),
-     separate from the eye/pencil edit toggle and folder/settings buttons: switches between
-     **Todo view** (only headings/tasks; content chunks hidden) and **All view** (all chunk
-     cards). Persisted in prefs `view_mode` (`todo` default, `all`); applies live without
-     reloading the file.
-  2. **Edit-mode toggle**: shows an **eye** in view mode and a **pencil** in edit mode;
-     tapping switches edit/view (persisted across launches; default view mode).
-  3. **Folder**: opens the SAF document picker and switches to the chosen file.
-  4. **Settings** (gear): opens Settings (see 7.6).
+  1. **Combined 3-state mode button** — one ribbon button for the three mutually exclusive
+     app states (icons: checklist for **Todo view**, pencil for **Todo edit**, cards/document
+     for **Card view**; accessible content description names the current state and hints tap
+     cycles / long-press chooses):
+     - **Todo view** (default): only headings/tasks (non-todo Markdown hidden); tap task
+       toggles, heading tap/chevron collapses, hold pickers work; no drag handles/FABs.
+     - **Todo edit**: Todo view + edit chrome (row drag handles, swipe delete, inline edits,
+       task/heading menus, H+/+ FABs). Existing edit mode.
+     - **Card view**: full Markdown chunks as cards; todo items/headings read-only; content
+       cards collapse/expand, links/callout folds work; press-and-hold any card moves the
+       whole chunk. Card view and edit mode are mutually exclusive (no edit chrome/FABs).
+     - **Single tap** cycles Todo view → Todo edit → Card view → Todo view.
+     - **Long press** opens a small themed **icon-only dropdown popup** anchored directly
+       below the mode button (opens downward, no dialog/title/text), containing a vertical
+       stack of the three state icons (checklist, pencil, cards); the popup **has no outer
+       background or outer border** — only each button has its own square outlined
+       `MANTLE` surface (subtle `SURFACE0` outline; current state uses accent icon/accent
+       outline without a lighter fill), with small gaps between buttons; accessible content
+       descriptions name the states; tapping an icon applies that state immediately and
+       dismisses, outside tap/Back dismisses.
+       Persisted in prefs as normalized
+       `view_mode` (`todo`/`all`) + `edit_mode` (`card` implies `view_mode=all`,
+       `edit_mode=false`; `todo edit` implies `view_mode=todo`, `edit_mode=true`; `todo
+       view` implies both false/todo). Legacy prefs normalize deterministically (Card takes
+       precedence if `view_mode=all`).
+  2. **Folder**: opens the SAF document picker and switches to the chosen file.
+  3. **Settings** (gear): opens Settings (see 7.6).
 - There is **no clock/history icon** on the ribbon; switching files from history lives on the
   top-left title text.
 - **Window insets / edge-to-edge:** the activity draws edge-to-edge (enforced on Android 15+
@@ -603,15 +657,25 @@ the middle (flat in Todo view; cards in All view), floating **H+** / **+** butto
   and content-area horizontal padding, never to the root container, so the ribbon reaches
   both screen edges. Content clears the navigation bar via bottom padding and landscape
   cutouts via content horizontal padding.
+- **Ribbon shadow:** the top bar/ribbon has elevation (`dp(6)`) so it casts a soft shadow
+  onto the main content below it.
 - No other chrome in the top bar. Empty state: centered title, one-line explanation, and an
   "Open a Markdown file" button.
+- **Button/popup styling (owner directive 2026-12-18):** button/popup/card rectangle
+  corner radii are controlled by the global **Corner roundness** setting (§7.6; default
+  0dp = square). Popups and action buttons that previously used `SURFACE0`/`CRUST` use the
+  ribbon color `MANTLE` with a subtle `SURFACE0` border (file quick-switch popup, 3-state
+  mode dropdown, Settings reset-accent and Widget background buttons, WidgetConfigActivity
+  file/theme/action buttons, background editor "Use theme color" button, FABs/Undo pill/
+  title ripple); selected items use accent stroke/icon without a lighter fill.
 
-**Quick-switch popup (anchored top-left, not centered):** opened by tapping the top-left
-title when history is non-empty. It is a framework `PopupWindow` that expands from the
-top-left just below the top bar's title/ribbon: left edge aligned with the title at the page
-start, 16dp margin from the screen edge, width = min(screen width − 32dp, 420dp), rounded
-`surface0` card background with a subtle `surface1` border and elevation shadow. It is not a
-centered `AlertDialog`. It lists up to 10 opened files most-recent-first; each row shows:
+**Quick-switch file selector (ribbon dropdown, not centered):** opened by tapping the
+top-left title when history is non-empty. It is a framework `PopupWindow` that expands as a
+**full-width square (0dp corners) horizontal rectangle directly below the ribbon** (x=0,
+y=topBar.bottom, width=screen/ribbon width, no gap) using the **same `MANTLE` color as the
+ribbon**, with no rounded corners or border, and **casts an elevation shadow onto the content
+below it** — visually an extension of the ribbon. It is not a centered `AlertDialog`. It
+lists up to 10 opened files most-recent-first; each row shows:
 
 - the **file name** (15–16sp; current entry accent-colored, bold, with a `current` marker;
   other entries in normal `TEXT` color);
@@ -634,14 +698,19 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   `BlockQuoteRow`, `TableRow`, `RuleRow` (comment rows hidden/read-only). Todo view emits
   only heading/task/continuation rows from todo chunks.
 - **Todo view / All view (PLAN §4.6, Phase 15):**
+  - **View-mode scroll anchoring:** switching between Todo view/Todo edit/Card view keeps
+    the reader roughly at the same place — before rebuilding rows the view captures the
+    top visible row's source line + pixel offset, and after layout (even when content cards
+    expand above/below) scrolls so the same source line remains at that offset (falling
+    back to the next visible line if the old row is hidden in the new mode).
   - **Todo view** is the clean filtered todo list: only headings and tasks (including
     headings with no tasks), no content chunks/placeholders. Tapping a task toggles, heading
     tap/chevron collapses with the existing animation, task/heading menus/FABs/drag/swipe
     edits work as specified. A plain context bullet kept inside a todo chunk (ancestor of a
     task) is non-reorderable context, not a regular editable bullet.
   - **All view** renders every todo chunk and content chunk in document order as
-    **cards**: rounded theme-surface cards with 16dp page margins and 12dp vertical gaps
-    between cards; todo cards contain their headings/tasks/continuations; content cards
+    **cards**: rounded `MANTLE` cards (same color as the ribbon) with a subtle `SURFACE0`
+    stroke, 16dp page margins and 12dp vertical gaps between cards; todo cards contain their headings/tasks/continuations; content cards
     have a compact header row (summary/first line + chevron) and render prose, nested/ordered
     bullets, fenced/indented code, blockquotes, thematic breaks and pipe tables readably,
     with theme colors and no hardcoded hex. Content cards are expanded by default and can
@@ -650,9 +719,11 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     edit, per-line drag handle, swipe delete or context menu). All-view content-card taps
     on links follow the existing "no-op in v1" link rule; scrolling/touch cancellation
     behavior matches the document rows.
-  - Heading/task content inside todo cards keeps all existing view-mode controls (task tap
-    toggle, hold state picker, heading collapse), and theme/accent styling resolves through
-    the active theme. Card reorder and item reorder are edit-mode gestures (§7.3).
+  - In card mode todo items/headings are read-only (no checkbox toggle/state picker/
+    heading collapse/edit/menu/swipe/item drag/FABs); press-and-hold a card moves the whole
+    card chunk. Todo-view is where todo items remain fully interactive (toggle, state
+    picker, heading collapse, inline edit, swipe delete, menus, item/heading reorder, FABs).
+    Theme/accent styling resolves through the active theme.
 - Each row layout is a `StaticLayout` (built with spans) + icons/indent metadata; cached per
   document change and view width. Heights are computed at measure time; drawing only touches
   rows intersecting `canvas.clipBounds` (fast for thousands of rows).
@@ -698,18 +769,17 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     while a scroll starts must never open the state picker or a context menu.
   - No drag handles, no FABs, no inline text editing.
 - **Edit mode** (pencil):
-  - Adds `≡` drag handle at the right edge of every task and heading row (subtext0 color),
-    plus in **All view** a card drag handle/card-header handle for reordering each whole
-    chunk card (todo and content cards); plain Markdown lines inside content cards have no
-    per-line handle. Swipe-left on a heading/task row deletes it (content-card lines are
-    protected from swipe delete); tap checkbox toggles; **tap task text or a heading title
-    edits it in place with an inline styled `EditText` overlay (no popup dialog)**;
-    content-card lines are read-only (no inline editor); tapping a heading chevron toggles
-    collapse; holding a task row opens the state picker; **holding a heading opens the
-    heading-level bottom sheet**; holding a task/heading drag handle opens its context menu
-    (heading handle menu: rename inline, change level, add below/after, move section,
-    expand/collapse, delete); collapsing via the menu or heading chevron/tap uses the same
-    slide-into-heading collapse animation.
+  - **Todo view edit mode:** adds `≡` drag handle at the right edge of every task and
+    heading row (subtext0 color); swipe-left on a heading/task row deletes it; tap checkbox
+    toggles; **tap task text or a heading title edits it in place with an inline styled
+    `EditText` overlay (no popup dialog)**; tapping a heading chevron toggles collapse;
+    holding a task row opens the state picker; **holding a heading opens the heading-level
+    bottom sheet**; holding a task/heading drag handle opens its context menu (heading
+    handle menu: rename inline, change level, add below/after, move section, expand/
+    collapse, delete); collapsing via the menu or heading chevron/tap uses the same
+    slide-into-heading collapse animation. **Card mode edit mode:** no todo item handles/
+    menus/inline editors; press-and-hold any card (todo or content) starts whole-card move
+    (§7.3); content-card lines stay read-only.
   - Inline text editing: the overlay sits exactly over the row's text area (same color/
     size/bold styling and wrapping where practical), commits on IME Done or focus loss via
     the conflict-safe edit engine, cancels on Back, and keeps the checkbox/chevron and
@@ -739,18 +809,16 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
 ### 7.3 Edit-mode gestures
 
 **Drag to reorder** (edit mode only): touching the `≡` handle starts a block drag (parent
-`ScrollView` interception is disabled for the gesture). **All-view cards (Phase 15):**
-each chunk card in All view has a card handle within its card chrome/header; dragging it
-starts a whole-card drag, floats the card with the finger, shows a 2dp accent gap at valid
-before/after card boundaries (never inside a card), auto-scrolls with the same edge-ramp
-rules, and on drop moves the entire contiguous chunk line range byte-for-byte with
-`moveChunk` (Undo pill "Moved · Undo"; no-op releasing at original slot). Item drag handles
-inside a todo card reorder only **headings and task items** (tasks move their subtree +
-continuations; heading moves keep their cascading-section semantics); regular Markdown
-lines/blocks inside content cards are not individually draggable, editable, or swipe-
-deletable. Todo-view row dragging remains heading/task-only; content chunks are hidden.
-The detailed row-drag rules below apply to those reorderable heading/task rows and their
-valid drop targets. The dragged row floats with the
+`ScrollView` interception is disabled for the gesture). **All-view cards (Phase 15):** pressing and holding any card (todo or content chunk, in
+view or edit mode) starts a whole-card drag, floats the card rows with the finger, shows a
+2dp accent gap at valid before/after card boundaries (never inside a card), auto-scrolls
+with the same edge-ramp rules, and on drop moves the entire contiguous chunk line range
+byte-for-byte with `moveChunk` (Undo pill "Moved · Undo"; no-op releasing at original slot).
+Card mode does not allow todo-item interaction: no item drag handles, swipe delete, inline
+editing, toggle/state picker, heading collapse, or menus on todo rows. Item/heading
+reordering via row handles exists only in Todo view (heading/task rows; content chunks are
+hidden there). The detailed row-drag rules below apply only to Todo-view reorderable
+heading/task rows and their valid drop targets. The dragged row floats with the
 finger; other rows stay put while a 2dp accent gap line marks the drop position (before or
 after a row of the same heading section, or inside a parent when horizontal position/indent
 target indicates nesting). Auto-scroll when the drag pointer is within ~48dp of the
@@ -826,8 +894,9 @@ the next edit) and restores the exact original bytes.
 **Edit-mode task menu (hold `≡` handle):** `AlertDialog` with items (title = task text
 preview): Set state… · Edit text (starts inline editing) · Add task below · Add heading
 below · Move up · Move down · Indent · Outdent · Delete. (View-mode hold on a task opens
-the state bottom sheet. Regular Markdown content-card lines have no item handle/menu in
-v1; the card handle in All view supports whole-card move/collapse/expand.)
+the state bottom sheet. In card mode todo items/headings have no menus (read-only); regular
+Markdown lines have no item handle/menu in v1. Whole-card move is press-and-hold; content
+cards collapse/expand by tapping their header.)
 
 **Heading level picker (hold a heading row/title/chevron):** a framework bottom-sheet
 `Dialog` matching the variant sheet (transparent window, `Gravity.BOTTOM`, slide
@@ -984,6 +1053,19 @@ selection highlights, settings controls, widget refresh icon, and focus/ripple c
 chosen accent). Defaults: **Catppuccin Mocha + lavender accent**. Each theme has its own
 default accent role used when the user has never picked one.
 
+**Corner roundness setting:** Settings includes a **Corner roundness** control immediately
+below the **Accent color** section (above Theme): a horizontal framework `SeekBar` 0–24dp (continuous integer dp,
+value readout such as `0 dp`/`8 dp`, accent progress/thumb) bound to pref `corner_radius_dp`
+(default 0dp = square; range clamped 0–24). Changing it applies live to the Settings screen
+and immediately persists; returning to the main screen/opening dialogs/popups/editors uses
+the new radius everywhere. It drives **all rounded-edge rectangle radii in app UI**:
+cards in card mode, code/table/quote containers, top-bar popup/dropdown/file-selector
+backgrounds, FABs/Undo pill/title ripple mask, buttons/options/rows in Settings,
+WidgetConfigActivity, WidgetBackgroundEditor, bottom-sheet surfaces/rows/tiles, theme
+preview tiles/icon tiles and editor preview/channel tracks (ellipses/circles, state/action
+vector icon artwork, and the home-screen widget card drawable remain unchanged). At 0dp all
+these rectangles are square; increasing the value rounds them uniformly.
+
 **Settings screen layout:** top bar with back arrow + "Settings". **Section "Accent
 color" comes first, above the theme list** (swatch grid of the active theme's 14 accent
 roles + "Reset to theme default"). Below it, section "Theme" lists each theme family with a
@@ -1015,8 +1097,10 @@ theme id. Below Theme comes section "App icon" (icon-only 4-column preview grid 
 icon variants, see 7.7); then section "Widget" with the widget background summary/preview
 button opening the shared background editor (theme/custom arbitrary color via theme color
 swatches, colored gradient RGB/transparency channel controls, or `#RRGGBB` hex, with a
-sample-widget preview and continuous 0–100% transparency; see §8); then section "About" (app name
-`todo.md`, version, note that files sync externally). Changes are saved on tap.
+sample-widget preview and continuous 0–100% transparency; see §8); then section "App icon"; **section "Corner roundness"** (slider 0–24dp, default 0) sits
+directly below Accent color and above Theme, and section "Widget" follows App icon; then
+section "About" (app name `todo.md`, version, note that files sync externally). Changes are
+saved on tap.
 
 ### 7.7 App icon variants & switching
 
@@ -1320,10 +1404,13 @@ overhead is pending; no background services/alarms/polling are present.
 
 ## 10. Testing & QA
 
-**Todo fixtures use task items:** device/manual QA documents and documentation examples
-representing todo rows use `- [ ] ...` tasks, never plain bullet `- ...` rows ("this is a
-todo app"). Bullet Markdown remains a supported list form covered by parser/editor tests,
-but is not used as sample todo content in QA or examples.
+**Todo fixtures use task items; full Markdown content is welcome:** device/manual QA
+documents and documentation examples representing actual checklist/todo rows use
+`- [ ] ...` tasks, never plain bullet rows in place of tasks. Now that full Markdown
+reading (Todo/Card modes) is supported, QA fixtures/examples may and should also include
+ordinary Markdown content — plain bullet and numbered/nested lists, prose, tables, code
+blocks, blockquotes, GitHub alerts/Obsidian callouts, links, thematic breaks, comments —
+to exercise full-Markdown rendering; bullets are allowed as regular Markdown content.
 
 ### Automated (JVM, `:core`, run with `./gradlew test`)
 
