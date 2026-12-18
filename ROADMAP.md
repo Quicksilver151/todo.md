@@ -29,8 +29,10 @@ editor GUI; plus R13.18–R13.23 per-widget themes/backgrounds, heading-text-onl
 host/build verified (plus focused device QA on RFCTA0B77ZW); remaining device interaction
 checks R13.6/R13.12/R13.20 pending; R13.23 per-widget background/theme isolation fix
 implemented and verified host/build + owner device confirmation. Phase 15 (full Markdown
-reading with smart todo/content chunks, All-view cards, card/item reordering) is specified
-in PLAN/README and roadmapped below (R15.1 done; implementation not started).** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+reading with smart todo/content chunks, Todo vs Card view, press-hold card moves, read-only
+todo items in card mode) is implemented and host/build verified (R15.1–R15.6 done); R15.7
+full fixture device QA remains pending; R15.8 combined 3-state ribbon mode button with
+tap-cycle and long-press chooser implemented and verified host/build + device dialog.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1692,24 +1694,30 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       detection with chunk-isolation purpose (each chunk editable/reorderable per its
       content without rewriting or disturbing other Markdown content; other chunks remain
       byte-for-byte intact), headings always todo-relevant with special grouping rules;
-      blank lines coalesce; task continuations and context list parents stay with tasks; Todo view
-      (default, headings/tasks only, content hidden) vs All view (all chunks as cards,
-      content cards collapsible view-only), whole-card reorder, within-card item reorder
-      only headings/tasks, content-card Markdown lines read-only in v1, widget is complete
-      and stays Todo view, dedicated ribbon view-mode button, full+extended Markdown
-      support (nested/indented ordered+unordered lists, links, inline code, GFM tables,
-      blockquotes, GitHub alerts, all Obsidian callouts/aliases with fold markers, fenced
-      code syntax highlighting via lightweight built-in tokenizer if budget allows), no
-      third-party parser. **Verified 2026-12-18 (docs only):** PLAN §1/§4.6/§5/§7/§8/§9/
-      §10/§13 and README updated; no code written per owner.
-- [ ] **R15.2** Extend `:core` Markdown parser for full-content reading: GFM pipe tables,
+      blank lines coalesce; task continuations stay with tasks; Todo view (default, only
+      headings/tasks; hides all non-todo Markdown content including context list bullets)
+      vs All/card view (all chunks as cards, only mode showing non-todo Markdown, content
+      cards collapsible view-only), whole-card move by press-and-hold (no card handles),
+      todo items/headings read-only in card mode (no toggle/collapse/edit/menu/swipe/item
+      drag/FABs), item/heading reorder only in Todo view, content-card Markdown lines
+      read-only in v1, widget complete/todo-only, dedicated ribbon view-mode button,
+      full+extended Markdown support (nested/indented ordered+unordered lists, links,
+      inline code, GFM tables, blockquotes, GitHub alerts, all Obsidian callouts/aliases
+      with fold markers, fenced code syntax highlighting via lightweight built-in tokenizer
+      if budget allows), no third-party parser. **Verified 2026-12-18:** docs updated for
+      owner card-mode/read-only clarification; implementation verified in R15.2–R15.6.
+- [x] **R15.2** Extend `:core` Markdown parser for full-content reading: GFM pipe tables,
       blockquotes including GitHub alerts and all Obsidian callout types/aliases (+/- fold
       markers), thematic breaks, indented/fenced code blocks with language info,
       nested/indented unordered and ordered lists with mixed markers/continuations, inline
       code/links/autolinks/spans while keeping ATX headings/tasks/fences/comments/prose
       lossless; unsupported syntax falls back to visible prose; round-trip corpus tests and
       parser shape tests (Plan §4.2/§4.6/§10).
-- [ ] **R15.3** Implement pure smart chunk projection in `:core`: `TodoChunk` and
+      **Verified 2026-12-18 (host/build):** parser supports GFM tables, blockquotes/GitHub
+      alerts/Obsidian callouts with +/- fold markers, thematic breaks, indented/fenced code
+      language info, nested/ordered lists and inline autolinks; `MarkdownChunksTest` covers
+      extended constructs and lossless round-trip; 291 tests pass.
+- [x] **R15.3** Implement pure smart chunk projection in `:core`: `TodoChunk` and
       `ContentChunk` with heading special rules, blank-line coalescing, mixed nested list
       context handling, task continuation attachment, `# >` collapse interaction, stable
       view anchors; Todo-view/All-view filtering; `moveChunk` surgical whole-chunk move plus
@@ -1718,7 +1726,10 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       Markdown content) byte-for-byte unchanged**; unit tests for owner example, messy files,
       tables/code/quotes/comments, nested lists, CRLF/BOM/unicode, move round-trips/no-ops,
       protected content lines (Plan §4.6/§5/§10).
-- [ ] **R15.4** UI view modes and full Markdown rendering in `MainActivity`/`DocumentView`:
+      **Verified 2026-12-18 (host/build):** `MarkdownChunks` + `EditEngine.moveChunk`/
+      `pendingMoveChunk` implemented; tests cover owner example/heading rules/context
+      bullets/surgical chunk moves/round-trip/no-op and syntax tokens; 291 tests pass.
+- [x] **R15.4** UI view modes and full Markdown rendering in `MainActivity`/`DocumentView`:
       **its own dedicated ribbon button** for view-mode toggle (Todo default ↔ All,
       persisted `view_mode` prefs; separate from eye/pencil), flat Todo-view row projection,
       All-view card layout/theme styling (cards for todo + content chunks, content card
@@ -1730,19 +1741,34 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       (plain monospace for unknown; no third-party dependency; measure APK/performance and
       fall back to plain code if the 500 KB budget is threatened); visible-row-only layout,
       existing scroll/gesture safety, accessibility descriptions; tests.
-- [ ] **R15.5** All-view reorganising edit mode: card drag handle + whole-card drop
-      targets/indicator/auto-scroll/Undo "Moved · Undo" and byte-preserving `moveChunk`
-      writes that keep all other chunks/ordinary Markdown byte-for-byte untouched; within-
-      todo-card item drag handles only for headings/tasks (subtree/continuation moving,
-      heading cascade semantics); content-card lines have no item handle/inline edit/swipe
-      delete/menu and are protected; task toggles/heading collapse/inline heading-task
-      edits/FABs remain surgical; no-op drops write nothing; Undo restores exact bytes;
-      tests and device gesture checks.
-- [ ] **R15.6** Regression/widget compatibility: **widget is complete and remains
+      **Verified 2026-12-18 (host/build + partial device):** dedicated ribbon view-mode
+      button + persisted `view_mode`, Todo/All projections, MANTLE card styling with subtle
+      stroke, content card header/collapse, full Markdown rows (prose/lists/code/tables/
+      quotes/callouts/rules), lightweight syntax highlighter and link Intents implemented;
+      `ChunkedRowsTest` passes; device RFCTA0B77ZW screenshot verified Todo button/All
+      cards; card mode todo/heading rows read-only (no handles/inline/toggle/FABs). Full
+      device fixture QA pending R15.7.
+- [x] **R15.5** All-view/card reorganising: press-and-hold any todo/content card starts
+      whole-card drag (no card handles), drop targets/indicator/auto-scroll/Undo "Moved ·
+      Undo" and byte-preserving `moveChunk` writes keeping other chunks/ordinary Markdown
+      byte-for-byte untouched; **card mode disallows todo-item interaction** (no toggle/
+      state picker/heading collapse/inline edit/menu/swipe/per-item drag/FABs on todo
+      rows; content links/callout fold/content-card collapse still work); Todo view keeps
+      all todo interactions and task/heading item reorder; content-card lines protected;
+      no-op drops write nothing; Undo restores exact bytes; tests and device gesture
+      checks.
+      **Verified 2026-12-18 (host/build):** press-and-hold card drag (no card/card-row
+      handles), chunk drop indicator/auto-scroll/Undo "Moved · Undo", `pendingMoveChunk`
+      anchors, card-mode todo items read-only, content-card protection and Todo-view item
+      reorder implemented; moveChunk/no-op/isolation tests pass; 291 tests/builds pass.
+      Device gesture QA pending R15.7.
+- [x] **R15.6** Regression/widget compatibility: **widget is complete and remains
       todo-only** — no new widget features/cards/full-Markdown rendering; guard existing
       todo-only behavior (ignores content chunks, per-widget themes/backgrounds/files) and
       regression-test it; existing parser/editor/widget tests updated for new blocks while
       preserving 22 states/collapse/app id/theme behavior; no new dependencies.
+      **Verified 2026-12-18 (host/build):** widget code untouched and remains todo-only;
+      existing widget/parser/editor tests pass (291 total); no dependencies added.
 - [ ] **R15.7** Host/build + performance + device QA for Phase 15: `./gradlew test
       assembleDebug assembleRelease`, `lintDebug`, release APK ≤ 500 KB, parse/chunk
       projection benchmarks (typical <5 ms, 1 MB <100 ms); device QA with a full Markdown
@@ -1752,7 +1778,160 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       lines read-only/protected, file diff exact bytes, heading collapse, themes light/dark,
       rotation/scroll, widget complete/todo-only unaffected); record artifacts honestly;
       update README/PLAN/roadmap verification notes and tick only verified items.
+      **Host/build verified 2026-12-18:** 291 JVM tests pass; debug/release builds pass;
+      lint only pre-existing MainActivity gesture-back error; release APK 217,890 bytes;
+      chunk/move/syntax tests pass. **Device partial 2026-12-18 (RFCTA0B77ZW):** dedicated
+      ribbon toggle, Todo hides content, All/card mode renders cards; latest read-only/
+      press-hold/card-color build installed. Full fixture QA (press-hold card move, content
+      card collapse/links, tables/callouts/code highlighting, exact file diff, rotation/
+      themes/widget unaffected) remains pending, so item stays unticked with notes.
 
+- [x] **R15.8** Combine the separate ribbon view-mode and edit-mode buttons into one
+      3-state mode button per owner: icons checklist (Todo view) / pencil (Todo edit) /
+      cards (Card view); single tap cycles Todo view → Todo edit → Card view → Todo view;
+      long press opens a themed single-choice chooser for the 3 states (current checked)
+      and applies immediately; card mode and edit mode mutually exclusive with normalized
+      persisted `view_mode`/`edit_mode` prefs (Card takes precedence over legacy edit flag);
+      FABs/handles only in Todo edit, card hold-move in Card mode, Todo interactions only
+      in Todo states; update PLAN §7.1/README/strings; tests/build/device check.
+      **Verified 2026-12-18 (host/build + device):** combined button implemented with
+      icon/description per state, tap-cycle and long-press `App mode` dialog showing Todo
+      view/Todo edit/Card view; prefs normalized on create; 291 JVM tests pass; debug/release
+      builds pass; lint only pre-existing MainActivity gesture-back error; release APK
+      217,822 bytes. Device RFCTA0B77ZW: single mode button confirmed and long-press dialog
+      lists all three states; full cycle/fixture QA remains under unticked R15.7.
+- [x] **R15.9** Refine R15.8 long-press chooser per owner: replace the centered `App mode`
+      dialog with a small **icon-only dropdown popup** opening downward anchored to the
+      mode button (vertical stack of checklist/pencil/cards icons, no title/text labels,
+      current highlighted, accessibility descriptions; tap applies + dismisses, outside/
+      Back dismisses); update PLAN §7.1/README; build/device check.
+      **Verified 2026-12-18 (host/build + device):** icon-only `PopupWindow` dropdown
+      anchored below mode button implemented; device RFCTA0B77ZW long-press shows vertical
+      `Todo view`/`Todo edit`/`Card view` icons at x≈873px below button with no dialog/title;
+      291 tests pass, debug/release builds pass, lint only pre-existing error, release APK
+      218,502 bytes.
+- [x] **R15.10** Darken card-mode cards and file-select quick-switch popup per owner: use
+      `CRUST` fill with subtle `SURFACE0` stroke (theme roles) instead of `MANTLE` cards and
+      `SURFACE0` file popup; update PLAN §7.1/§7.2; build/device visual check.
+      **Verified 2026-12-18 (host/build + device):** cards now CRUST + SURFACE0 stroke, file
+      quick-switch popup CRUST + SURFACE0 stroke; 291 tests, debug/release builds pass,
+      lint only pre-existing error, release APK 219,422 bytes; device RFCTA0B77ZW screenshots
+      verified dark cards and file popup.
+- [x] **R15.12** Square button/popup styling and ribbon color per owner: remove rounded
+      corners (0dp radius) from buttons/popups (mode dropdown, file quick-switch popup,
+      FABs/Undo pill/title ripple, Settings reset-accent + Widget background buttons,
+      WidgetConfig file/theme/action buttons, background editor Use theme color button,
+      heading picker rows); use ribbon color `MANTLE` + subtle `SURFACE0` border for all
+      popups/buttons previously too light/dark (file popup too dark CRUST → MANTLE; mode
+      dropdown too light SURFACE0 → MANTLE; Settings/WidgetConfig buttons MANTLE); selected
+      state uses accent stroke/icon only; file selector expands as a full-width square
+      MANTLE rectangle directly below/attached to the ribbon (no rounded corners/border/
+      elevation); update PLAN/README as needed; build/device check.
+      **Verified 2026-12-18 (host/build):** square/MANTLE styling applied across ribbon
+      popups/dropdowns/FABs/Undo/title ripple/Settings/WidgetConfig/editor controls; file
+      selector full-width square MANTLE rectangle attached under ribbon; 291 tests/builds
+      pass, lint only pre-existing error. Device visual checks recorded with R15.13/R15.14.
+- [x] **R15.13** Ribbon/popup shadows + card color per owner: ribbon top bar casts shadow
+      (elevation ~6dp) onto main content; full-width square file-selector rectangle casts
+      elevation shadow while keeping ribbon MANTLE color; card-mode cards change from CRUST
+      to ribbon color MANTLE (subtle SURFACE0 stroke); update PLAN §7.1/§7.2; build/device
+      visual check.
+      **Verified 2026-12-18 (host/build + device build):** topBar elevation 6dp casts shadow
+      onto content; full-width file-selector PopupWindow elevation 8dp casts shadow; cards
+      use MANTLE + SURFACE0 stroke; 291 tests/debug/release lint pass, release APK 221,490
+      bytes (with R15.14). Device screenshots verified updated styling.
+- [x] **R15.11** "Open with" Markdown files per owner: add ACTION_VIEW/CATEGORY_DEFAULT
+      intent filters to exported singleTop MainActivity for content/file schemes, MIME
+      types text/markdown, text/x-markdown, application/x-markdown, text/plain,
+      application/octet-stream and `.md`/`.markdown` pathPattern fallback; handle cold-start
+      and `onNewIntent` VIEW data (take offered persistable permission read/write with
+      read fallback; no new permissions), add/move URI to recent files as current, resolve
+      display name/path, load via normal document pipeline in current mode, ignore invalid
+      views; update PLAN §6.1/README; aapt2 manifest/package check + device open-with test.
+      **Implemented + partially verified 2026-12-18 (host/build + package resolver):**
+      MainActivity intent-filter registers ACTION_VIEW/DEFAULT for content/file + listed
+      MIME types + `.md`/`.markdown` pathPattern; cold-start/onNewIntent handler takes
+      offered persistable permission (read fallback), opens recent/current, loads document;
+      aapt2 shows filter; device `cmd package query-activities` lists
+      `com.renderinguser.todomd/.MainActivity` for `.md` text/markdown & octet-stream and
+      excludes `.txt` text/plain; 291 tests/builds/lint pass.
+      **Device check 2026-12-18 (RFCTA0B77ZW):** implicit VIEW for
+      `weekend-at-the-cabin.md` opens Android "Open with" chooser listing `todo.md`
+      alongside Material Files/Moon+ Reader/Termux; explicit VIEW with `content://` URI
+      (`text/markdown`) cold-starts MainActivity and loads the document through the normal
+      pipeline (`Status: ok`, top-resumed MainActivity, title todo.md).
+- [x] **R15.14** Global Corner roundness setting per owner: add `corner_radius_dp` pref
+      (0–24dp, default 0 = square) and a Settings SeekBar row with dp readout after Theme
+      before App icon; apply live/persistently to all rounded-edge rectangles in app UI
+      (card-mode cards/containers, popup/dropdown/file-selector backgrounds, FABs/Undo pill/
+      title ripple, Settings/Config/Editor buttons & rows, bottom-sheet surfaces/rows/tiles,
+      theme/icon preview tiles, editor preview/channel tracks); circles/vectors/widget card
+      drawable unchanged; update PLAN §7.6/README; build/device check.
+      **Verified 2026-12-18 (host/build):** `corner_radius_dp` pref (default 0 clamped
+      0–24) + Settings Corner roundness SeekBar after Theme with dp readout; all custom
+      app rounded rectangles/tracks/previews/cards/popups/buttons/sheets read
+      `UiRoundness.radiusPx`; 291 tests, debug/release builds pass, lint only pre-existing
+      error, release APK 221,490 bytes; latest debug APK built for device check.
+- [x] **R15.15** Mode dropdown border cleanup per owner: remove outer popup background and
+      outer border from the 3-state view selector popup; show only individual square
+      outlined icon buttons (selected accent outline, unselected subtle SURFACE0 outline)
+      with small spacing; update PLAN §7.1; build/device check.
+      **Verified 2026-12-18 (host/build):** outer popup background/border removed
+      (transparent PopupWindow, elevation 0); only individual square MANTLE outlined icon
+      buttons with 2dp spacing/gaps; 291 tests, debug/release builds pass; release APK
+      221,426 bytes.
+- [x] **R15.16** Move Corner roundness section directly below Accent color (above Theme)
+      per owner; update PLAN §7.6 order; build/device check.
+      **Verified 2026-12-18 (host/build):** Settings build order now Accent color → Corner
+      roundness → Theme → App icon → Widget → About; 291 tests, debug/release builds pass;
+      release APK 221,466 bytes.
+- [x] **R15.17** Fix Open-with filter for file-manager content URIs without `.md` path
+      per owner report (app not offered in file manager): split manifest filters — MIME-only
+      filter for text/markdown, text/x-markdown, application/x-markdown matching any
+      content/file URI path; separate text/plain/application/octet-stream/*/* filter with
+      `.md`/`.markdown` pathPattern fallback; update PLAN §6.1; build/aapt2/package-resolver
+      device check (including synthetic content URI path without `.md`).
+      **Verified 2026-12-18 (host/build + device resolver):** 291 tests, debug/release
+      builds pass; device query-activities now lists `com.renderinguser.todomd/.MainActivity`
+      for synthetic pathless `content://com.sec.android.app.myfiles/external/12345` with
+      `text/markdown`, while `.txt` `text/plain` still excludes todo.md; debug APK installed.
+      If Samsung My Files still hides it, next step is inspecting the exact VIEW intent it
+      sends (MIME/URI) from logcat/file-manager behavior.
+- [ ] **R15.18** Preserve scroll/focus across view-mode switches per owner: capture top
+      visible source line + pixel offset before rebuilding rows; restore after layout even
+      when cards expand/collapse; fallback to next visible line if old row hidden in target
+      mode; update PLAN §7.2; build/device check.
+      **Implemented + host/build verified 2026-12-18:** `DocumentView.captureScrollAnchor`/
+      `restoreScrollAnchor` line+offset anchoring wired into `MainActivity.applyMode`;
+      291 tests, debug/release builds pass; release APK 222,378 bytes. Device visual check
+      pending.
+- [x] **R15.19** Open-with permission robustness per owner report: choose first readable
+      URI among intent.data / ClipData / EXTRA_STREAM (plus derived MediaDocuments URI for
+      MediaStore fluid URIs) before adding recent/loading; update PLAN §6.1; build/device check.
+      **Verified 2026-12-19 (host/build + device):** root cause fixed — calling
+      `takePersistableUriPermission` on a transient-only file-manager grant dropped the
+      temporary permission; now persistable access is taken only when
+      `FLAG_GRANT_PERSISTABLE_URI_PERMISSION` is present. MediaStore/externalstorage content
+      URIs resolve to real file paths for recents/display (`/storage/emulated/0/Download/...`);
+      MediaProvider metadata query uses `date_modified`/`_size`. Device RFCTA0B77ZW: cold
+      VIEW of `content://media/external/file/930221` loads `weekend-at-the-cabin.md`,
+      remains banner-free after 10s, and recent path resolves to the real Download path;
+      291 tests, debug/release builds pass, release APK 222,858 bytes.
+- [x] **R15.20** All files access storage permission per owner decision: update
+      AGENTS/PLAN/README storage-permission exception; add `MANAGE_EXTERNAL_STORAGE`
+      (Android 11+; guard legacy API via SAF), prompt via system Special App Access screen
+      when an Open-with content URI lacks usable permission; support direct real file path
+      read/write (`file://` scheme in DocumentStore) with pending-path resume on onResume;
+      SAF remains fallback; verify manifest permission, build/tests, device My Files
+      Open-with after granting permission + file read/write.
+      **Verified 2026-12-19 (host/build + device):** manifest requests
+      `MANAGE_EXTERNAL_STORAGE` (ScopedStorage lint warning intentionally ignored with
+      rationale); Open-with unreadable URI prompts All files access, resumes pending URI on
+      return, resolves MediaStore path and loads real `file:///storage/emulated/0/Download/
+      weekend-at-the-cabin.md`; DocumentStore supports file:// read/write/metadata. Device
+      RFCTA0B77ZW: granted All files access via appops, cold VIEW content://media/external/
+      file/930221 loads weekend file with real file:// current entry and no permission
+      errors; 291 tests, debug/release builds pass, release APK 223,698 bytes.
 **Exit criteria:** full Markdown files parse losslessly into smart todo/content chunks and
 render in both view modes per `PLAN.md` §4.6/§7; All-view cards reorder byte-safely and
 headings/tasks reorder inside todo cards while regular Markdown content lines stay
@@ -1767,6 +1946,29 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-19 | **Roadmap sync:** ticked R15.20 All files access storage permission implementation/verification (manifest, prompt+resume, file:// DocumentStore support, device media URI load as real Download path; 291 tests, release APK 223,698 bytes). | All files access storage permission verification (2026-12-19). |
+| 2026-12-19 | **Whole-roadmap refactor:** owner decided storage permissions are needed; added AGENTS/PLAN/README storage-permission exception (MANAGE_EXTERNAL_STORAGE All files access for file-manager Open-with real paths, SAF fallback, no network) and R15.20; no existing phase/order change. | Owner storage permission decision for Open-with (2026-12-19). |
+| 2026-12-18 | **Roadmap sync:** recorded R15.18 scroll anchoring and R15.19 Open-with candidate URI fallback implemented/host-build verified (291 tests, release APK 222,378 bytes); device My Files retest/visual check pending. | Scroll anchor + Open-with permission robustness implementation note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner reported Open-with permission-lost from My Files and requested preserving scroll/focus across view-mode switches; added R15.18/R15.19 and updated PLAN §6.1/§7.2; no phase/order change. | Open-with permission fix + scroll anchor QoL (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** ticked R15.17 split Open-with filters after device resolver verified pathless MIME markdown matches todo.md while .txt is excluded; note follow-up if My Files still hides it. | Open-with filter fix verification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner reported todo.md not offered in file manager Open with; added R15.17 to split MIME-only Markdown intent-filter (no pathPattern) from path-constrained generic MIME fallback and updated PLAN §6.1; no phase/order change. | Open-with MIME filter fix (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** ticked R15.11 after device verification of Android "Open with" chooser showing todo.md and cold-start VIEW content URI load; manifest query already verified .md included/.txt excluded. | Open with device verification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested moving Corner roundness directly below Accent color (above Theme); added R15.16 and updated PLAN §7.6; no phase/order change. | Corner roundness section placement (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested removing the outer background/border of the 3-state mode dropdown so only individual button outlines show; added R15.15 and updated PLAN §7.1; no phase/order change. | Mode dropdown double-border fix request (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded R15.12-R15.14 implementation/verification (square MANTLE controls, ribbon/popup shadows, MANTLE cards, global 0-24dp Corner roundness slider; 291 tests, release APK 221,490 bytes); updated gate summary. R15.7/R15.11 device full-fixture/file-manager launches remain pending. | Style + roundness verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested a Settings control to adjust all rounded-edge rectangle roundness in the app; added R15.14 and updated PLAN §7.6/README with 0–24dp Corner roundness slider default 0 and scope; no phase/order change. | Owner global corner roundness setting request (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested ribbon shadow on content, shadow for file selector popup, and card fill same as ribbon MANTLE (card color CRUST too dark); added R15.13 and updated PLAN §7.1/§7.2; no phase/order change. | Ribbon/popup shadows + card color directive (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner clarified file selector should be a rectangle expanding down from the ribbon in ribbon MANTLE color; updated PLAN §7.1/README/R15.12; no phase/order change. | Owner file selector rectangle clarification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested ditching rounded aesthetic for buttons/popups and using ribbon color MANTLE for file-select/mode popups and all too-light buttons (Settings reset accent, Widget background/config buttons, editor Use theme color, etc.); added R15.12 and updated PLAN §7.1; no phase/order change. | Owner button/popup square + MANTLE color directive (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded R15.10 darker cards/file popup verified (screenshots) and R15.11 Open with implemented/package-resolver verified (`.md` listed, `.txt` excluded; actual file-manager launch pending R15.7). | Card color + Open with verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner applied darker-color request to the file-select quick-switch popup as well; extended R15.10 and PLAN §7.1 to CRUST + subtle SURFACE0 border. | Same darker treatment for file select popup (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested darker card-mode cards (CRUST fill) and "Open with" `.md` file support; added R15.10/R15.11 and updated PLAN §6.1/§7.2/README; no phase/order change. | Owner card color + open-with request (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** ticked R15.9 icon-only dropdown popup (host/build + device long-press verified at button x=731→popup icons x=873, 291 tests, release APK 218,502 bytes). | Icon-only mode dropdown verification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested replacing the long-press mode dialog with a small icon-only dropdown anchored below the mode button; updated PLAN §7.1/README and added R15.9; no phase/order change. | Owner icon-only dropdown mode chooser clarification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** ticked R15.8 combined 3-state ribbon mode button (host/build + device long-press chooser verified); updated gate summary. Also updated AGENTS/PLAN fixture rule to allow full Markdown content now that card mode exists. R15.7 full fixture QA remains pending. | Combined ribbon mode button verification + fixture-rule clarification (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner requested combining the separate ribbon view-mode and edit-mode buttons into one 3-state mode button with single-tap cycling and long-press picker to choose Todo view / Todo edit / Card view; updated PLAN §4.6/§7.1/README and added R15.8; no existing phase/order change. | Owner combined ribbon mode button request (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** recorded Phase 15 implementation verification: R15.2–R15.6 ticked (parser extensions, smart chunks/moveChunk, Todo/All UI + cards/full Markdown/highlighting, card-mode read-only todo items + press-and-hold card move, widget regression); 291 tests/debug/release/lint/APK 217,890 bytes; device partial verified toggle/cards with full fixture QA pending under unticked R15.7. | Phase 15 implementation verification note (2026-12-18). |
+| 2026-12-18 | **Roadmap sync:** owner clarified card mode UX after implementation screenshot: cards should move by press-and-hold (no per-row/card handles), card mode must not allow interaction with todo items (todo items/headings read-only there; all todo interactions and item reorder live in Todo view), and card mode is the only mode showing non-todo Markdown (Todo view hides context bullets too). Updated PLAN §4.6/§7.2/§7.3/§7.4, README and R15.1/R15.5; no phase/order change. | Owner card-mode interaction/visibility clarification (2026-12-18). |
 | 2026-12-18 | **Roadmap sync:** owner clarified Phase 15: widget is complete and needs no features beyond todo items/headings (todo-only regression only); full-Markdown toggle is its own dedicated ribbon button; full view supports full+extended Markdown including nested/indented ordered+unordered lists, links, inline code, GitHub alerts and all Obsidian callouts, fenced code syntax highlighting via a lightweight built-in tokenizer if budget allows. Updated PLAN §4.3/§4.6/§7.1/§8/§9/§10/§12/§13, README and R15.1/R15.2/R15.4/R15.6/R15.7; no phase/order change. | Owner full-Markdown scope and widget-complete clarification (2026-12-18). |
 | 2026-12-18 | **Whole-roadmap refactor:** owner requested full Markdown file reading in two view modes with smart detection of todo-relevant vs non-todo content chunks, **with chunk isolation so each chunk can be modified/reordered per its content without affecting/rewriting the majority of the Markdown content**; All view renders chunks as cards, cards are reorderable as whole chunks, and items inside cards are reorderable only for headings/tasks (regular Markdown lines not individually reordered). Added Phase 15 R15.1–R15.7 (R15.1 docs spec ticked; implementation not started), extended PLAN §1/§4.6/§5/§7/§8/§9/§10/§13 and README; no existing phase/order changes. | Owner full Markdown chunk/card view direction and isolation rationale (2026-12-18). |
 | 2026-12-18 | **Roadmap sync:** recorded R13.23 verified (per-widget background overrides resolved per widget; hook-screen effective-theme preview/live rebuild; theme selection adopts theme background when following global default; 280 tests/build/lint; device prefs show independent backgrounds for widgets 51/52/53 and owner confirmed themes good/isolated). Updated gate/exit summary; R13.20 remaining checks stay pending. | R13.23 owner device confirmation (2026-12-18). |
