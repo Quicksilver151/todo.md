@@ -24,14 +24,16 @@ platform-tools) — no Android Studio required. From the repository root:
 ```sh
 ./gradlew test             # JVM tests for :core and :app
 ./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease  # minified release build
+./gradlew assembleRelease  # minified, shrunk release build
+                           # (app/build/outputs/apk/release/app-release-unsigned.apk; sign before installing)
 
 # On a phone with USB debugging (or after `adb connect <ip>:<port>` for wireless):
 scripts/dev-deploy.sh      # quick debug deploy: build, adb install -r, launch on the phone
 scripts/device-smoke.sh    # deploy + adb smoke check; saves screenshot/logcat to build/device-qa/
 ```
 
-Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--help`. See
+Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--help`;
+`device-smoke.sh` also accepts `--no-deploy` and `--no-launch`. See
 [PLAN.md](PLAN.md) §10 for the device testing flow.
 
 ## Features
@@ -156,20 +158,53 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   Material glyphs, each with both dark Mocha and light Latte tile variants. Switch from
   Settings while the app stays open (launcher aliases go through a no-display trampoline so
   the task isn't closed); the choice persists and leaves document data untouched.
+- Widget editor (Settings → Widget and the Android widget configuration hook screen):
+  choose theme color or **any custom color** (color swatches, colored RGB channel controls
+  and `#RRGGBB` hex) and continuously adjust **transparency from 0–100%** with a **sample
+  widget preview** (header/category/task rows over the chosen background), no outline/border.
+  The hook-screen preview uses the selected widget theme. The built-in
+  `APPWIDGET_CONFIGURE` hook (`WidgetConfigActivity`, reconfigurable) lets each widget
+  independently select its own file (Follow current app file or any recent-file entry by
+  name + path), its own theme (Follow app theme or any of the 22 built-in themes), and its
+  own background color/opacity; Settings → Widget edits the global default background for
+  widgets without a per-widget override. Picking a per-widget theme also adopts that
+  theme's background color (preserving opacity) unless you have customized the background.
+  Every widget refreshes immediately.
 - Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape.
 - Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 
 ### Home-screen widget
 
-- Resizable card in the active theme showing up to 8 open tasks (respecting collapsed
-  sections) grouped under their headings.
-- Tick a task directly from the widget; the change is written to the Markdown file
-  immediately, with the same stale-file safety check.
+- Resizable card (minimum **2×1 cells**) with a sample todo-list preview in the Android
+  widget browser, **no outline/border**, a theme or **any custom `#RRGGBB` color**
+  background, and continuous **0–100% transparency**; configure it from Settings → Widget
+  or the built-in Android widget settings hook screen (`WidgetConfigActivity`). Text and
+  state icons always resolve through the active theme/accent.
+- Shows all **visible** tasks in exact document order — checked and unchecked (and custom
+  states) — with no filtering, reordering, or item cap, and respects headings already
+  collapsed (`# >`) in the app/file. Tasks are grouped under large color-coded heading
+  categories (18sp bold vs 14sp task text; H1 red, H2 peach, H3 yellow, H4 green, H5
+  sapphire, H6 mauve); tapping a category's heading **text** toggles that heading's `# >`
+  collapse flag in the Markdown file (stale-safe single-line edit) so app and widget share
+  the same collapse state, while the chevron/empty row space and other blank areas open the
+  app. Each widget can independently show a different file (Follow current app file or any
+  recent entry), use its own theme (Follow app theme or any built-in theme), and have its
+  own background color/opacity (falling back to the Settings default), selected in the
+  widget settings hook screen; widgets no longer share one background.
+  The item list (header row + categories + tasks) is **scrollable** inside the widget
+  (framework `ListView` collection widget; no background polling/alarms/network); checkbox,
+  category, refresh and progress updates go through `notifyAppWidgetViewDataChanged` only
+  so the list and scroll position don't disappear/re-inflate on One UI.
+- Tap only a task checkbox to check/uncheck it directly; the change writes only that state
+  character with the same stale-file safety check. Tap the refresh button to re-read; every
+  other tap besides the category collapse header (task row/text, title, progress, fallback,
+  card area) opens the app.
 - Refresh button, plus automatic refresh every 30 minutes (the Android system minimum),
-  after in-app edits, and on widget interactions. No alarms, services, or background polling.
-- Clear fallback states when no file is chosen, the file is unavailable, or everything is
-  done.
+  after in-app edits/file switches/background settings, and on widget interactions. No
+  alarms, services, or background polling.
+- Clear fallback states when no file is chosen, the file is unavailable, or the document
+  has no tasks at all.
 
 ### Lightweight by design
 

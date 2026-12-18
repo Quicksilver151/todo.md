@@ -1,7 +1,7 @@
 # todo.md — Development Plan
 
 **App name:** `todo.md`
-**Package / application ID:** `com.renderinguser.tomd`
+**Package / application ID:** `com.renderinguser.todomd`
 **Platform:** Android (minSdk 26, target/compile SDK 36)
 **Repository layout:** single Gradle project, pure-Kotlin `:core` + framework-only `:app`
 
@@ -110,7 +110,7 @@ todo-md/
     ├── build.gradle.kts        # com.android.application, kotlin-android; implementation(project(":core"))
     └── src/main/
         ├── AndroidManifest.xml
-        ├── kotlin/com/renderinguser/tomd/…
+        ├── kotlin/com/renderinguser/todomd/…
         └── res/
             ├── drawable/       # 22 state icons + toolbar/action/lifecycle vectors (Material glyphs)
             ├── mipmap-anydpi-v26/ # adaptive launcher icon XML per icon variant (Phase 6)
@@ -352,7 +352,7 @@ Preconditions & conflict safety:
   `CATEGORY_OPENABLE`, MIME `text/*` plus fallback `*/*` (Syncthing/other providers may report
   `.md` as `application/octet-stream`), initial URI hint to `Documents`/`Download`.
 - On result: `takePersistableUriPermission(uri, READ | WRITE)`; store URI string and display
-  name in `SharedPreferences` (`com.renderinguser.tomd.prefs`). Display name via
+  name in `SharedPreferences` (`com.renderinguser.todomd.prefs`). Display name via
   `OpenableColumns.DISPLAY_NAME`. No storage permissions in the manifest.
 - **Recent files (history):** every opened file is pushed onto a most-recent-first history
   list (max 10 entries), with one entry marked as current. Each entry stores:
@@ -805,9 +805,12 @@ yellow, green, blue, mauve); bottom-right has a **checked rounded-square checkbo
 fill with check mark cutout). No single pink heading rectangle or lone checkmark; all
 sizes/positions scale proportionally with the thumbnail size (including the 4-variant
 Catppuccin row). Tapping a variant applies it immediately and persists the
-theme id. Below Theme comes section "App icon" (icon-only 2-column preview grid of launcher
-icon variants, see 7.7); then section "About" (app name `todo.md`, version, note that files
-sync externally). Changes are saved on tap.
+theme id. Below Theme comes section "App icon" (icon-only 4-column preview grid of launcher
+icon variants, see 7.7); then section "Widget" with the widget background summary/preview
+button opening the shared background editor (theme/custom arbitrary color via theme color
+swatches, colored gradient RGB/transparency channel controls, or `#RRGGBB` hex, with a
+sample-widget preview and continuous 0–100% transparency; see §8); then section "About" (app name
+`todo.md`, version, note that files sync externally). Changes are saved on tap.
 
 ### 7.7 App icon variants & switching
 
@@ -900,30 +903,184 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 ## 8. Home-screen widget (`todo.md`)
 
 - `TodoWidgetProvider : AppWidgetProvider`, label "todo.md".
-- `appwidget-provider`: `minWidth=180dp`, `minHeight=110dp`, `targetCellWidth=3`,
-  `targetCellHeight=2`, `resizeMode="horizontal|vertical"`, `updatePeriodMillis=1800000`,
-  `widgetCategory="home_screen"`, initial layout `widget_todo`.
-- Layout: rounded card in the **active theme** (mantle/base background roles, surface border,
-  16dp radius; default Mocha). Header row: `todo.md` title (accent color; tap → open app) +
-  small file-name/progress text (e.g. `3/7`) + refresh icon button (`refresh` vector, main
-  accent color). Below: vertical `LinearLayout` container with up
-  to **8 open tasks** (any state except checked) respecting collapsed headings, grouped with
-  small heading labels when present. Empty/error states: "All clear", "Open todo.md to choose
-  a file", "File unavailable". Task text, checkbox icons, heading labels, and header colors
-  all resolve through the active theme/accent, and every widget is re-rendered when the
-  user changes theme or accent in Settings.
-- Each task row (RemoteViews child): state checkbox `ImageButton` (icon tinted by state) +
-  single-line ellipsized task text (checked/cancelled styling where applicable). Tap on the
-  checkbox sends an explicit broadcast to `TodoWidgetProvider` with `lineIndex`, `oldState`,
-  `newState`, `expectedLineHash`:
-  - Receiver reads the file, verifies the line at index still matches the expected raw text;
-    if yes, replaces only the state char and writes; either way calls `refreshAllWidgets()`.
-  - Toggle rule same as in-app (`space ↔ checked`; other states → checked).
-- Refresh triggers: 30-minute system update; after every in-app write; widget checkbox tap;
-  widget refresh button; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` re-render (registered
-  actions). No alarms, no services, no network.
+- `appwidget-provider`: **minimum/default size 2 cells across × 1 cell vertical**
+  (`minWidth=110dp`, `minHeight=40dp`, `targetCellWidth=2`, `targetCellHeight=1`),
+  `resizeMode="horizontal|vertical"` (resizable larger up to host limits),
+  `updatePeriodMillis=1800000`, `widgetCategory="home_screen"`, initial layout
+  `widget_todo`, `configure="com.renderinguser.todomd.WidgetConfigActivity"`,
+  `widgetFeatures="reconfigurable"`. Compact 8dp list/card padding keeps the header row
+  and at least part of the list usable at the 2×1 minimum. **Widget picker preview:**
+  `previewLayout="@layout/widget_preview"` (API 31+, a real sample todo-list card layout:
+  rounded themed background, `todo.md` header + progress + refresh icon, color-coded
+  category heading with chevron, unchecked and checked sample task rows) plus
+  `previewImage="@drawable/widget_preview_image"` fallback (vector sample todo card for
+  older hosts) so the Android widget browser shows a proper sample todo list instead of
+  empty squares/blank card.
+- **Background (user-selectable, Settings → Widget AND Android widget settings hook):**
+  the card background is a rounded 16dp fill with **no outline/border at all** (the old
+  surface2 border is removed — no outline is drawn that could be clipped by the rounded
+  corners). It is controlled by persisted color + opacity preferences and re-renders
+  immediately when changed. Global prefs (`widget_background` / `widget_background_opacity`)
+  are the Settings → Widget default used by widgets without a per-widget background
+  override; each widget configured through the hook screen can store its own background
+  override (see per-widget background below):
+  - Color: `theme` (default/missing/unknown = active theme `BASE`; default Mocha
+    `#1e1e2e`) or **any custom RGB color** `#rrggbb` (validated case-insensitively,
+    normalized to lowercase).
+  - Transparency: continuous **0–100% transparency** (stored as opacity 0–100%; 0%
+    transparent = opaque 100% opacity, 100% transparent = fully transparent). The effective
+    fill color is the chosen RGB with alpha derived from opacity; at 100% transparency the
+    fill view is hidden entirely (no fill/border), while text/icons still use the active
+    theme/accent. Legacy binary `widget_background="transparent"` maps to theme color with
+    opacity 0; legacy custom `#rrggbb` maps to that color with full opacity.
+  - Shared editor (`WidgetBackgroundEditor`, framework-only) with a **proper sample-widget
+    preview** (a rounded themed demo card showing the chosen background/transparency behind
+    sample `todo.md` title/progress header, a color-coded category heading, and sample task
+    rows/checkboxes — not just a flat swatch), **color swatches** (the active theme's accent
+    palette in a compact grid, selected swatch outlined), and **actually colored 4-channel
+    controls**: gradient tracks/thumb for Red 0–255, Green 0–255, Blue 0–255, and
+    Transparency 0–100% (checker behind alpha gradient), each with a value readout, plus a
+    hex field for any `#RRGGBB` (invalid rejected) and a "Use theme color" reset. Settings →
+    Widget shows the current summary/preview and opens this editor; the built-in hook screen
+    embeds the same editor using the widget's **effective theme** (its per-widget theme
+    override, or the app theme when following) for the preview header/category/task/state
+    colors and swatches, so changing the widget theme updates the preview/theme-color fill
+    immediately.
+- **Built-in Android widget settings hook screen:** `WidgetConfigActivity` (themed,
+  exported) is registered with `android.appwidget.action.APPWIDGET_CONFIGURE` and referenced
+  by `android:configure` above, so Android/launchers launch it when the widget is added or
+  reconfigured (`widgetFeatures="reconfigurable"`; launcher support for re-opening existing
+  widgets varies). It reads `EXTRA_APPWIDGET_ID`, defaults to `RESULT_CANCELED`, shows the
+  background editor **and per-widget file and theme selectors**, and on Save persists the
+  per-widget background override + selected file + selected theme for this widget id only,
+  refreshes widgets, sets `RESULT_OK` with the widget id and finishes; Cancel/Back leaves
+  prefs unchanged and returns `RESULT_CANCELED` (so adding a widget can be aborted). The
+  expanded in-app Settings → Widget section remains available for the global default
+  background used by widgets without a per-widget background override.
+- **Per-widget file selection:** each widget instance can independently display a
+  different file. The hook screen's File section lists "Follow current app file" (default
+  when no override is stored) plus the recent-files entries with name + full path; tapping
+  selects one and Save stores that widget id's URI override in prefs (clearing it on Follow).
+  The widget collection adapter intent carries the widget id, so each widget's
+  `RemoteViewsFactory` resolves its own file (override if valid, otherwise
+  `RecentFilesStore.current()`), shows its own header file name/progress and fallbacks, and
+  checkbox/category edits write to that widget's file (still stale-safe single-line edits;
+  no file is reordered). Forgetting a recent file releases its permission and its widget
+  falls back to "File unavailable". App/file-switch writes notify all widgets, and widgets
+  bound to other files keep showing their own assigned file.
+- **Per-widget theme:** each widget instance can also independently choose its theme via the
+  hook screen's Theme section: "Follow app theme" (default when no override is stored) or
+  any built-in theme from `ThemeCatalog` (all 22 themes); selection is stored per
+  `appWidgetId` in prefs (`widget_theme_<id>`) and applied on Save. A widget with a theme
+  override uses that theme's base/surface/text/accent palette (and its `defaultAccent` role)
+  for its card background (when background color = theme), header, color-coded headings,
+  task/state icons and checkbox colors; an override widget does not change when the app's
+  global theme or accent changes. Widgets following the app theme keep using the active app
+  theme/accent. Selecting a theme in the hook screen immediately previews the effective
+  widget theme in the background editor (swatches, sample header/category/task/state
+  colors, and theme-base fill when background color = theme). If the widget is still
+  following the global default background (no per-widget background override and the user
+  has not edited the background in this hook-screen session) and the user picks a
+  per-widget theme override, the draft background color switches to `theme` (preserving the
+  current opacity) so the chosen theme visibly drives that widget's card background and
+  readable palette; an explicit per-widget background or in-session background edit is
+  preserved. Provider shell updates and factory rows resolve the effective per-widget
+  theme/accent independently.
+- **Per-widget background:** the hook screen's background editor loads this widget's
+  background override when present (`widget_background_<id>` +
+  `widget_background_opacity_<id>`), otherwise the global Settings default; Save stores the
+  override for this widget id without changing global Settings prefs. Provider shell
+  updates resolve each widget's background independently (override else global), so two
+  widgets can have different theme and background colors/transparency at the same time;
+  changing one widget's background affects only that widget, while Settings → Widget
+  changes the global default for widgets without overrides. Theme-color backgrounds resolve
+  against that widget's effective theme base.
+- **Content model — categories, order, and checked items:** the widget reads the current
+  document and shows **all visible tasks in exact document order**, including checked tasks
+  (`x`/`X`) and every other state, with **no filtering, no reordering, and no item cap**.
+  Categories are the document's headings. **The widget respects the document's collapsed
+  (`# >`) headings exactly like the app:** a heading collapsed in the file/app renders as a
+  collapsed category row in the widget and hides its items (hidden nested headings/items
+  under it are omitted), while an expanded heading shows its items; there is no separate
+  widget-only collapse state. Tasks are grouped under their nearest preceding visible
+  heading in document order; tasks before the first heading render first without a category
+  header. Headings owning at least one task render as category header rows with a
+  chevron/indicator, and their expanded/collapsed state comes from the document's `# >`
+  flag. **Category headings are color-coded by heading level using the same
+  `HeadingStyles.accentRole` mapping as the document (`H1` red, `H2` peach, `H3` yellow,
+  `H4` green, `H5` sapphire, `H6` mauve); both the category label and its collapse chevron
+  use the heading's accent color.** Headings with no tasks are omitted; the file may
+  contain arbitrary unicode/emoji/continuation lines and only task rows are shown. Progress
+  (`completed/total`) still counts all tasks in the document.
+- **Layout:** rounded card fill as configured above (no outline/border). **The element
+  list is a single scrollable framework app-widget collection (`ListView` backed by a
+  `RemoteViewsService` / `RemoteViewsFactory`, bound on demand by the host and refreshed
+  in place with `notifyAppWidgetViewDataChanged`; no background polling/alarms/network)
+  whose first row is the header** (PLAN §8 update fix): `todo.md` title (accent color;
+  tap → open app) + small file-name/progress text (e.g. `3/7`) + refresh icon button
+  (`refresh` vector, main accent color; tap refreshes only). The adapter then renders root
+  tasks, then each category header and its task rows in document order; collapsed
+  categories show only their header row. The header participates in scrolling (no fixed
+  header outside the adapter) so progress/count/refresh-button updates happen through the
+  same in-place adapter notification as item changes without ever calling a RemoteViews
+  widget update on One UI. **Category headings are much larger than task text: category
+  label 18sp bold (task text 14sp)**, with chevron 20dp, color-coded by heading level
+  using `HeadingStyles.accentRole` (H1 red, H2 peach, H3 yellow, H4 green, H5 sapphire, H6
+  mauve) on both label and chevron. Task text, checkbox icons, category labels/chevrons,
+  scrollbars and header colors all resolve through the active theme/accent. Fallbacks:
+  "All clear" when the document contains no tasks at all (checked tasks are normal rows,
+  not an all-clear state), "Open todo.md to choose a file" when no file is assigned/current,
+  "File unavailable" when the file cannot be read/permission is missing (rendered as a
+  list row after the header).
+- **In-place updates (no list teardown on interaction):** because launchers (verified on
+  Samsung One UI) re-inflate/reset the collection on any `updateAppWidget` or
+  `partiallyUpdateAppWidget` call, checkbox toggles, category collapse/expand, refresh
+  button taps, in-app writes/file switches and per-widget file changes **only call
+  `notifyAppWidgetViewDataChanged`** — the existing `ListView` instance, its scroll
+  position, and the visible rows stay in place while the factory returns updated rows
+  (including the header row with fresh progress). Full `updateAppWidget` is reserved for
+  initial/system updates (`APPWIDGET_UPDATE`, `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) and
+  theme/accent/background shell changes, where a one-time card shell refresh is expected.
+  Collection-row clicks use `setPendingIntentTemplate` + `setOnClickFillInIntent` (never
+  direct pending intents) forwarded through the no-display `WidgetActionActivity`; the
+  header row uses fill-in intents too (title/text open app, refresh triggers adapter
+  reload).
+- **Interactions (minimal by design):**
+  - Each task row has a state checkbox `ImageButton` (icon tinted by state) + ellipsized
+    task text (checked/cancelled dimmed/struck where applicable). Tapping the **checkbox
+    only** directly checks/unchecks the task: sends an explicit broadcast to
+    `TodoWidgetProvider` with `lineIndex`, `oldState`, `newState`, `expectedLineHash`; the
+    receiver re-reads the file, verifies the line/state/hash, replaces only that state
+    character (in-app toggle rule: unchecked ↔ checked, custom states → checked, preserving
+    original checked casing/dominant casing), writes it, and refreshes all widgets either
+    way. It never reorders, edits text, or changes other lines.
+  - Tapping the **heading text only** toggles that heading's collapse flag in the Markdown
+    file (surgical `#` ↔ `# >` edit on that heading line only) via the same stale-safe
+    verification as checkbox toggles (line index, expected raw-line hash, old collapsed
+    state, single heading-line edit), then refreshes all widgets; the app sees the same
+    `# >` change through its normal file reload/poll, so app and widget share one collapse
+    state and either place can collapse/show the category (no app launch). The heading row's
+    chevron and empty space are **not** collapse controls.
+  - Tapping the **refresh button** re-reads the current document and re-renders (no app
+    launch).
+  - **Every other press / empty space** — task row/text, title/progress area, heading
+    chevron/empty row space, blank list/card space, fallback text, or any other card area —
+    launches the app (`MainActivity`). There is no long-press state picker, text edit,
+    drag, reorder, or menu in the widget.
+- Refresh triggers: 30-minute system update; after every in-app write; when the current
+  file is loaded or switched; widget checkbox tap; category collapse/expand toggle; widget
+  refresh button; background/theme/accent setting changes; `BOOT_COMPLETED` and
+  `MY_PACKAGE_REPLACED` re-render (registered actions). No alarms, no services, no network.
 - All widget rendering/writing runs in `goAsync()` or a quick worker thread with a completion
-  guard; reads are small. If the URI permission is missing, render the fallback text.
+  guard; the `RemoteViewsFactory` reads the small file on `onDataSetChanged` and returns
+  lightweight category/task rows. Collection-row taps must use the collection
+  `setPendingIntentTemplate` + per-view `setOnClickFillInIntent` mechanism (direct
+  `setOnClickPendingIntent` on collection item views is ignored by launchers): a
+  no-display trampoline activity receives the template activity intent, opens
+  `MainActivity` for task/text/fallback taps, or forwards explicit checkbox/category
+  actions to `TodoWidgetProvider`. If the URI permission is missing, render the fallback
+  text. The only service is the framework-bound `RemoteViewsService` required for a
+  scrollable collection; it does no background work while the widget is not being drawn.
 
 ---
 
@@ -936,10 +1093,18 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 | Parse + model build, typical 100-task file | < 5 ms | Single pass line parser, no regex backtracking |
 | Parse, 1 MB pathological file | < 100 ms | Linear-time scanner; tested |
 | Row measure/layout, 1,000 visible rows | < 100 ms; draw only visible rows | StaticLayout caching; clip-bounds draw loop |
-| Continuous work while idle | Poll metadata 1×/s only while resumed; 0 in background | No services, no alarms, no observers beyond widget updates |
-| Widget update work | < 50 ms, one file read | Small RemoteViews tree, capped at 8 rows |
+| Continuous work while idle | Poll metadata 1×/s only while resumed; 0 in background | No background services, no alarms, no observers beyond system widget updates; bound RemoteViewsService runs only on host request |
+| Widget update work | < 50 ms, one file read | Category-collapsible RemoteViews tree; all tasks in order including checked |
 | Memory | No bitmaps; vectors only; layouts for visible doc rows | Avoid duplicate document copies except undo stack (bounded) |
 | App icon variants | ~1–2 KB vector XML per variant; no PNG mipmaps | Adaptive icon XML + vector foregrounds sharing Mocha roles |
+
+**Spot-check 2026-12-18 (RFCTA0B77ZW, Samsung SM-A336E, Android 16):** unsigned release APK
+178,553 bytes; typical 100-task parse 0.200 ms; ~1 MB pathological parse 6.68 ms; release
+cold start 275–416 ms (median 300 ms across 5 runs after force-stop; debug 524–715 ms),
+which is above the 200 ms warm target on this One UI device. App-side work is a single small
+Activity with no Application logic and parse is <1 ms; system process/launcher overhead
+dominates. Owner decision on keeping vs relaxing the 200 ms warm target for system launch
+overhead is pending; no background services/alarms/polling are present.
 
 ---
 
@@ -977,8 +1142,18 @@ history opens the quick-switch popup anchored at the top-left (not centered) sho
 file's name plus its full path in small text; tap switches files, long-press forgets a
 non-current entry, current cannot be forgotten, old v1 history entries decode with derived
 paths; no clock/history icon on the ribbon; revoked permission handling; Syncthing edit while app open
-and while closed; widget toggle/edit/conflict; widget after 30-min update; permission revoked;
-file deleted; rotation; large file scrolling; tap anywhere on a task toggles empty ↔ checked
+and while closed; widget toggle/edit/conflict; widget after 30-min update; widget categories/collapse+show
+(expand/collapse persists locally, no file write), all checked tasks shown in exact document
+order with no filtering/reordering, checkbox check/uncheck direct, refresh direct, every
+other press opens the app (including heading chevron/empty space and blank card/list
+areas; only heading text toggles collapse), widget background theme/any custom color with
+continuous transparency and sample-widget preview/swatches/colored channel controls
+(invalid color rejected, persists, re-renders live, no outline/border), built-in widget
+config hook screen (APPWIDGET_CONFIGURE Save/Cancel) with per-widget file selection among
+recent items and per-widget theme selection (Follow app theme or any of 22 themes), larger
+color-coded category headings, header row in list, and adapter-only in-place row updates
+that keep the list/scroll visible on toggle/collapse; permission revoked; file deleted;
+rotation; large file scrolling; tap anywhere on a task toggles empty ↔ checked
 (rounded-square checkbox icons, H1 red with no H1–H6 badge before titles; scheduler `<` briefcase, `f` flame, `l` compass, `u`/`d` zigzag stock lines, `w` birthday cake, cancelled gray circle-minus); hold a task opens
 the slide-up dark compact bottom-sheet variant picker as a perfect 5×4 grid of the 20
 variants (unchecked/checked omitted because tap toggles them; row 1 circular badges,
@@ -1015,7 +1190,7 @@ document untouched; airplane mode (everything works); system bars themed.
 
 ### Device testing flow (adb, real phone)
 
-The application ID is `com.renderinguser.tomd`; it installs as a separate app from any old
+The application ID is `com.renderinguser.todomd`; it installs as a separate app from any old
 `dev.todomd.app` build (separate prefs/history/SAF permissions), so first launch on a fresh
 install shows the `select file` empty state until a file is picked.
 
@@ -1036,7 +1211,7 @@ QA is the adb scripts below plus the manual checklist above.
 - Steps: `./gradlew :app:assembleDebug --console=plain` (unless `--no-build`); verify
   `app/build/outputs/apk/debug/app-debug.apk`; `adb -s SERIAL install -r APK` (a failed install
   or a non-`Success` result exits 1 with a signing/uninstall hint); `adb -s SERIAL shell am
-  start -W -n com.renderinguser.tomd/.MainActivity` (unless `--no-launch`).
+  start -W -n com.renderinguser.todomd/.MainActivity` (unless `--no-launch`).
 - Use this for the fast inner loop: build → install → look at the phone.
 
 **Automated adb smoke — `scripts/device-smoke.sh`**
@@ -1046,12 +1221,12 @@ QA is the adb scripts below plus the manual checklist above.
   selection/re-exec rules as `dev-deploy.sh`.
 - Flow: deploy via `dev-deploy.sh --no-launch` (skipped with `--no-deploy`; `--no-build` is
   forwarded) → if launching: `adb logcat -c`, `adb shell am start -W -n
-  com.renderinguser.tomd/.MainActivity`, sleep `SMOKE_WAIT_SECONDS` → checks:
+  com.renderinguser.todomd/.MainActivity`, sleep `SMOKE_WAIT_SECONDS` → checks:
   1. `dumpsys activity activities` contains a `ResumedActivity` for
-     `com.renderinguser.tomd/.MainActivity`;
+     `com.renderinguser.todomd/.MainActivity`;
   2. fresh `logcat -d -v threadtime` contains no `FATAL EXCEPTION` and no
-     `AndroidRuntime: Process: com.renderinguser.tomd`;
-  3. `pidof com.renderinguser.tomd` reports a running pid;
+     `AndroidRuntime: Process: com.renderinguser.todomd`;
+  3. `pidof com.renderinguser.todomd` reports a running pid;
   4. `exec-out screencap -p` writes a non-empty PNG.
 - Every run writes artifacts to `build/device-qa/<YYYYmmdd-HHMMSS>/` (gitignored):
   `launch.txt`, `activity.txt`, `logcat.txt`, `pid.txt`, `screen.png`. Each check prints
