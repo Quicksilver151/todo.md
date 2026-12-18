@@ -104,7 +104,8 @@ todo-md/
 │   └── icons/                  # launcher icon SVG sources: todo-md-default.svg + Material-glyph alternates
 ├── scripts/
 │   ├── dev-deploy.sh           # quick debug build → adb install -r → launch MainActivity
-│   └── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
+│   ├── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
+│   └── dev-stop.sh             # stop lingering host Gradle/Kotlin compile daemons
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -155,6 +156,7 @@ nix develop                 # or `direnv allow` with .envrc
 ./gradlew assembleRelease   # unsigned/minified release build
 scripts/dev-deploy.sh       # build debug APK, adb install -r, launch on connected phone
 scripts/device-smoke.sh     # deploy + adb smoke checks; logs/screenshot in build/device-qa/
+scripts/dev-stop.sh         # stop lingering Gradle/Kotlin compile daemons
 ```
 
 Gradle itself downloads AGP/Kotlin/JUnit artifacts from Google Maven and Maven Central on
@@ -1546,6 +1548,14 @@ QA is the adb scripts below plus the manual checklist above.
   inspects the current device state without clearing logs (installing only if deploying).
 - It is a launch/crash smoke gate, not a substitute for the manual QA checklist (SAF,
   Syncthing live reload, gestures, widget, theme/icon switching, etc.).
+
+**Stopping development daemons — `scripts/dev-stop.sh`**
+
+- `./gradlew` leaves a Gradle daemon and a Kotlin compile daemon running for fast incremental
+  builds (`--daemon-autoshutdownIdleSeconds=7200` for Kotlin). `scripts/dev-stop.sh` stops the
+  Gradle daemon(s), the Kotlin compile daemon and any remaining Gradle daemon process, then
+  confirms none remain (`--help` prints usage; re-executes inside the Nix devShell when Java
+  is missing).
 
 **Recording results / no-device honesty**
 

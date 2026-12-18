@@ -1932,6 +1932,10 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       RFCTA0B77ZW: granted All files access via appops, cold VIEW content://media/external/
       file/930221 loads weekend file with real file:// current entry and no permission
       errors; 291 tests, debug/release builds pass, release APK 223,698 bytes.
+- [ ] **R15.21** Add `scripts/dev-stop.sh` dev helper per owner to stop lingering host
+      Gradle/Kotlin compile daemons, with `--help`, Nix devShell re-exec, and remaining-process
+      check; update PLAN §3/§10/README; shellcheck/syntax + smoke run.
+
 **Exit criteria:** full Markdown files parse losslessly into smart todo/content chunks and
 render in both view modes per `PLAN.md` §4.6/§7; All-view cards reorder byte-safely and
 headings/tasks reorder inside todo cards while regular Markdown content lines stay
@@ -1946,6 +1950,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-19 | **Roadmap sync:** added R15.21 for `scripts/dev-stop.sh` helper to stop Gradle/Kotlin compile daemons and updated PLAN §3/§10/README; no phase/order change. | Owner requested dev-stop script (2026-12-19). |
 | 2026-12-19 | **Roadmap sync:** ticked R15.20 All files access storage permission implementation/verification (manifest, prompt+resume, file:// DocumentStore support, device media URI load as real Download path; 291 tests, release APK 223,698 bytes). | All files access storage permission verification (2026-12-19). |
 | 2026-12-19 | **Whole-roadmap refactor:** owner decided storage permissions are needed; added AGENTS/PLAN/README storage-permission exception (MANAGE_EXTERNAL_STORAGE All files access for file-manager Open-with real paths, SAF fallback, no network) and R15.20; no existing phase/order change. | Owner storage permission decision for Open-with (2026-12-19). |
 | 2026-12-18 | **Roadmap sync:** recorded R15.18 scroll anchoring and R15.19 Open-with candidate URI fallback implemented/host-build verified (291 tests, release APK 222,378 bytes); device My Files retest/visual check pending. | Scroll anchor + Open-with permission robustness implementation note (2026-12-18). |

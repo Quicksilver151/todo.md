@@ -30,6 +30,7 @@ platform-tools) — no Android Studio required. From the repository root:
 # On a phone with USB debugging (or after `adb connect <ip>:<port>` for wireless):
 scripts/dev-deploy.sh      # quick debug deploy: build, adb install -r, launch on the phone
 scripts/device-smoke.sh    # deploy + adb smoke check; saves screenshot/logcat to build/device-qa/
+scripts/dev-stop.sh        # stop lingering host Gradle/Kotlin compile daemons
 ```
 
 Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--help`;
