@@ -2006,6 +2006,14 @@ signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
       `8e2244455c2a262120eb5aba6129bc474d7af5fbe0cfc3b6d766eb11ead8951e`; release is
       published (not draft/prerelease).
 
+- [x] **R16.6** Standard release asset naming per owner clarification: use
+      `todo.md-v0.1.0-android-<abi>.apk` for ABI-specific files + `todo.md-v0.1.0-universal.apk`
+      + `todo.md-v0.1.0-SHA256SUMS.txt`; update release-build script/README/PLAN/AGENTS/release
+      notes, rebuild `dist/`, replace v0.1.0 GitHub release assets and re-verify checksums.
+      **Verified 2026-12-20:** script/docs/naming updated and pushed (4845040); rebuilt signed
+      dist (`todo.md-v0.1.0-universal.apk` + four `todo.md-v0.1.0-android-<abi>.apk` +
+      `todo.md-v0.1.0-SHA256SUMS.txt`); old four ABI assets removed and new assets uploaded to
+      the published v0.1.0 release; downloaded all six assets and `sha256sum -c` all OK.
 **Exit criteria:** signed `v0.1.0` APKs (universal + 4 ABIs) and SHA256SUMS built/verified,
 docs/license/license metadata complete, local release tag prepared; GitHub push/release
 executed only when owner explicitly asks.
@@ -2018,6 +2026,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Roadmap sync:** ticked R16.6 standard `todo.md-v0.1.0-android-<abi>.apk` + universal asset naming; release assets/checksums replaced and verified on v0.1.0. | Standard release naming verification (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R16.5 after publishing GitHub release v0.1.0 (six assets, SHA256SUMS all verified, apksigner cert verified; release URL recorded). Phase 16 complete. | GitHub release v0.1.0 publication verification (2026-12-20). |
 | 2026-12-20 | **Whole-roadmap refactor:** owner approved publishing decisions: tag `v0.1.0`, Apache License 2.0, simpler local signing + `gh release create`, emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) + universal APKs named `todo.md-...` with SHA256SUMS. Added Phase 16 R16.1–R16.5 and updated PLAN §3/§14/AGENTS/README/CHANGELOG; no existing phase/order change. | Owner GitHub APK release decisions (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked forgotten completed items R14.2 (device smoke under corrected app id), R15.7 (Phase 15 host/build + device fixture verification) and R15.18 (view-mode scroll anchoring) after owner reminder; gate summary refreshed, R13.6/R13.12/R13.20 remain pending. | Roadmap checkbox catch-up (2026-12-20). |
