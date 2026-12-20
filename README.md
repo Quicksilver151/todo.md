@@ -1,10 +1,40 @@
 # todo.md
 
-An ultra-lightweight Android todo app that is really a surgical Markdown editor. Point it at
-a plain `.md` file — for example one kept in sync by Syncthing — and it turns your headings
-and checklist items into a fast, themed todo list. Every tap, edit, or reorder writes back
-only the exact characters that changed; the rest of your file stays byte-for-byte untouched.
-No account, no cloud, no network.
+todo.md is an ultra-lightweight Android todo app that reads plain Markdown files. It is fully local: no account, no network, no cloud. Open a `.md` file and your headings and checklists become a fast, themed todo list. Edits write back only the characters that changed, so the rest of your file stays untouched. Keep your files wherever you like and sync them with your own setup, such as Syncthing.
+
+## Showcase
+
+![todo.md Todo view and the 5×4 state picker](art/readme/app/overview.png)
+
+*Todo view with mixed task states, alongside the 5×4 state picker for all 20 variant states.*
+
+### Todo & Card workflows
+
+![Todo and Card workflows](art/readme/app/todo-and-card-workflows.gif)
+
+*Left to right: Card view Markdown content · check all tasks and delete a section · change heading level and move a section · swipe-delete with Undo.*
+
+### Editing, files & widget setup
+
+![Editing, files and widget workflows](art/readme/app/editing-and-widget-workflows.gif)
+
+*Left to right: quick file switcher · inline text editing · drag reorder · widget editor with light theme, color and transparency changes.*
+
+### Home-screen widget
+
+<p align="center"><img src="art/readme/widget/toggle.gif" alt="Home-screen widget toggling tasks in place" width="58%"></p>
+
+*Toggle tasks directly on the widget; progress updates in place without resetting scroll.*
+
+### Themes
+
+![Dark theme families](art/readme/themes/dark-sheet.png)
+
+![Light theme families](art/readme/themes/light-sheet.png)
+
+<p align="center"><img src="art/readme/themes/picker.png" alt="Settings theme picker" width="42%"></p>
+
+*22 built-in dark and light themes with accent swatches and live previews. The demo documents used for these captures live in [`art/demo/`](art/demo/).*
 
 ## Repository availability
 
