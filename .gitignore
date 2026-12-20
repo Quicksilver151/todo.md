@@ -6,6 +6,10 @@ core/build/
 *.apk
 *.aab
 *.ap_
+dist/
+keystore.properties
+*.jks
+*.keystore
 *.dex
 *.class
 

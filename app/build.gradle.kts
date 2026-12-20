@@ -18,6 +18,23 @@ android {
         versionName = "0.1.0"
     }
 
+    val releaseStorePath = System.getenv("TODO_MD_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("TODO_MD_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("TODO_MD_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("TODO_MD_KEY_PASSWORD")
+    signingConfigs {
+        if (!releaseStorePath.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -26,6 +43,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
         }
     }
 
