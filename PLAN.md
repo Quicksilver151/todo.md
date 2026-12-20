@@ -103,12 +103,15 @@ todo-md/
 ├── AGENTS.md                   # agent workflow, testing rules, commit format
 ├── README.md                   # user-facing overview, features, build instructions
 ├── art/
-│   └── icons/                  # launcher icon SVG sources: todo-md-default.svg + Material-glyph alternates
+│   ├── icons/                  # launcher icon SVG sources: todo-md-default.svg + Material-glyph alternates
+│   ├── demo/                   # polished README fixture Markdown files
+│   └── readme/                 # selected/untracked README screenshots/GIFs
 ├── scripts/
 │   ├── dev-deploy.sh           # quick debug build → adb install -r → launch MainActivity
 │   ├── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
 │   ├── dev-stop.sh             # stop lingering host Gradle/Kotlin compile daemons
-│   └── release-build.sh        # signed universal + ABI APKs + checksums in dist/
+│   ├── release-build.sh        # signed universal + ABI APKs + checksums in dist/
+│   └── demo-capture.sh         # README media capture helper (prefs backup/shot/gif)
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -1607,6 +1610,24 @@ QA is the adb scripts below plus the manual checklist above.
 - **Docs:** README `Repository availability` + `Installation`, permissions/privacy, license;
   CHANGELOG entries; release signing/process rules also recorded in `AGENTS.md` and
   `ROADMAP.md`.
+- **README media showcase (Phase 17):** polished demo fixtures live in `art/demo/`
+  (`reminders.md`, `groceries.md`, `projects.md`) covering reminders/groceries/projects with
+  all Markdown/task features; generated screenshots/GIFs go to `art/readme/` (cropped
+  app-content only, default Mocha + lavender + corner roundness 0; GIFs 720px wide, low fps,
+  <5MB each) via `scripts/demo-capture.sh` (backup/restore prefs, push/open fixtures,
+  screenshot crop, screenrecord→GIF conversion; GIF crop/fps/trim overrides support widget
+  and full-app clips). Themes focus uses stitched screenshots: dark/light labeled theme
+  sheets on the same fixture and scroll position, the Settings theme picker, and a stitched
+  page-1 widget transparency checker sheet (including 100% transparent/no fill). Grouped showcase
+  GIFs stitch four tall clips 1×4 horizontally at 8fps, holding shorter clips on their last
+  frame until the longest finishes; the widget-editor clip scrolls WidgetConfigActivity and
+  demonstrates per-widget light theme + color swatch + transparency changes. Capture
+  defaults also clear recent files
+  so file-switcher media contains demo fixtures only (the original recents are restored from
+  backup afterwards). Capture work is staged by focus: app first, then widget + editor, then
+  themes screenshots. Device user data/widgets are backed up and restored around captures;
+  `/sdcard/Sync/todo.md` is never modified. **Generated images/GIFs are not committed until
+  the owner selects them.**
 
 ---
 

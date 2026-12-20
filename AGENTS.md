@@ -282,6 +282,7 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - `PLAN.md` §10 — test requirements, manual QA checklist and the adb device testing flow.
 - `scripts/dev-deploy.sh`, `scripts/device-smoke.sh` — quick phone deploy and adb smoke gate.
 - `scripts/dev-stop.sh`, `scripts/release-build.sh` — stop dev daemons; signed release APKs/checksums.
+- `art/demo/`, `scripts/demo-capture.sh` — README fixtures and capture helper. Do not commit generated images/GIFs in `art/readme/` until the owner selects them; back up/restore device prefs/widgets around captures and never touch `/sdcard/Sync/todo.md`.
 - `flake.nix` / `flake.lock` — pinned devShell (JDK 21, Gradle, Android SDK 36).
 - `README.md` — user-facing docs; keep its feature list in sync with user-visible changes.
 
