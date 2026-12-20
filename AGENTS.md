@@ -186,9 +186,10 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - **Use task items for actual todo rows; full Markdown content is allowed in fixtures:**
   when writing device QA documents, manual test fixtures, or documentation examples,
   represent real checklist/todo rows with task items (`- [ ] ...`), not plain bullets.
-  Since full Markdown support (Todo/Card modes) is now part of the app, fixtures and
-  examples may and should also include ordinary Markdown content — plain bullet/numbered
-  lists, nested/indented lists, prose, tables, code blocks, blockquotes, GitHub/Obsidian
+  Since full Markdown support (continuous Full Markdown View plus raw Markdown Edit) is
+  part of the app, fixtures and examples may and should also include ordinary Markdown
+  content — plain bullet/numbered lists, nested/indented lists, prose, tables (including
+  long cell text to exercise per-cell wrapping), code blocks, blockquotes, GitHub/Obsidian
   callouts, links, thematic breaks — to exercise full-Markdown reading. Don't use plain
   bullets in place of actual todo task rows; use them only as ordinary Markdown content.
 - **Manual QA:** `PLAN.md` §10 lists the device QA checklist. Run the relevant parts when a

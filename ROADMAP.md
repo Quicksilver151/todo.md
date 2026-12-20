@@ -36,7 +36,11 @@ anchoring, Open-with + All files access) is implemented and verified host/build 
 universal naming/checksums) is complete and published at
 https://github.com/Quicksilver151/todo.md/releases/tag/v0.1.0. Phase 17 (README media
 showcase: selected screenshots/GIFs, stitched groups, transparent theme/transparency sheets
-and Showcase section) is complete and integrated into README.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+and Showcase section) is complete and integrated into README. Phase 18 (v0.2.0 owner
+redesign: remove Card view/chunks, independent Todo↔Full Markdown + View↔Edit toggles,
+continuous Full Markdown rendering with proper table-cell wrapping, raw Markdown source
+editor with auto-save/session undo, prefs schema reset, new task square/text/hold
+multi-select UX) is planned; R18.1 plan/AGENTS/roadmap docs complete, implementation pending.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1680,6 +1684,11 @@ device install/smoke pending (R14.2 — no device per owner).
 
 ## Phase 15 — Full Markdown reading, smart chunks & cards (owner request)
 
+> **Superseded by Phase 18 (v0.2.0):** Card view, chunk/card projections, `moveChunk` and
+> content-card interactions are removed in v0.2.0. Full Markdown is now a continuous View
+> plus raw source Edit with no cards or chunk reordering. Historical completion notes below
+> remain for v0.1.0 context.
+
 Goal: read full Markdown files (not just task lists) with two view modes. Todo view shows
 only headings/tasks; All view shows every Markdown content chunk grouped by smart detection
 and rendered as cards. Todo chunks and non-todo content chunks are separately detected;
@@ -2020,6 +2029,10 @@ signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
 
 ## Phase 17 — README media showcase (owner request)
 
+> **v0.2.0 media refresh:** the Phase 17 showcase assets/README describe v0.1.0 (including
+> Card view). R18.11 refreshes README text, captions and captured media for the v0.2.0 modes
+> and gestures before the v0.2.0 release.
+
 Goal: capture clean README screenshots/GIFs in three focuses: **App** (reminders/groceries/
 projects demo fixtures), **Widget + Editor**, **Themes** (screenshots); cropped app-only,
 720px low-fps GIFs <5MB, default Mocha/lavender/roundness 0; owner selects media before any
@@ -2119,12 +2132,117 @@ executed only when owner explicitly asks.
 
 ---
 
+## Phase 18 — v0.2.0: two-button modes, continuous Full Markdown, raw editor, multi-select UX (owner redesign)
+
+Goal: replace Card view/chunks with two independent ribbon toggles (**Todo mode ↔ Full
+Markdown mode**, **View ↔ Edit**). Full Markdown View renders the whole document continuously
+with no cards/chunks and proper GFM table cell wrapping; Full Markdown Edit is a raw Markdown
+source editor with debounced auto-save and one session Undo snapshot on exit. Todo task UX:
+square/state icon opens the variant picker, task text toggles in View / inline-edits in Todo
+Edit, task text hold enters multi-select (both Todo View/Edit) with a selection ribbon and
+group drag/indent/outdent/delete/check; headings collapse on tap in View, inline-edit on tap
+in Todo Edit, long-press opens H1–H6 picker. Prefs schema mismatch resets app prefs (no
+migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, §10, §12–14.
+
+- [x] **R18.1** Plan/spec/roadmap refactor: update `PLAN.md` (remove card/chunk/view-mode
+      semantics outside removal notes; specify independent content/edit toggles, continuous
+      Full Markdown View + proper table cell wrapping, raw editor auto-save 1.5 s idle/≤5 s
+      continuous/exit flush + conflict safety + session `Edited · Undo`, prefs schema reset,
+      task/heading gesture matrix, multi-select ribbon/group move rules, scroll anchoring);
+      add Phase 18 + superseded/media-refresh notes, gate summary and change-log entry;
+      keep README/media/CHANGELOG refresh in R18.11 for the v0.2.0 release.
+      **Verified 2026-12-20:** `PLAN.md` §§1, 4.6, 5, 6.3–6.4, 7.1–7.5, 8, 9, 10, 12–14
+      rewritten/updated; `AGENTS.md` fixture wording updated for Full Markdown View; Phase 18
+      R18.1–R18.13 added, Phase 15 superseded note and Phase 17 media-refresh note added,
+      gate summary/change-log updated; README/showcase media/CHANGELOG deferred to R18.11 as
+      planned so public README stays aligned with released v0.1.0 until v0.2.0 ships.
+- [ ] **R18.2** Preferences schema reset + mode prefs: add `prefs_schema=2`; clear all app
+      SharedPreferences when missing/mismatched (no migration); replace `view_mode` with
+      `content_mode` (`todo`/`markdown`) + `edit_mode` bool; reset widget/theme/recents/icon
+      defaults cleanly; unit tests for reset/defaults and file-safety.
+- [ ] **R18.3** Ribbon two-button shell: content toggle (Todo checklist icon ↔ Full Markdown
+      document/source icon) + interaction View/Edit toggle (eye ↔ pencil), accessible
+      descriptions, persisted prefs; remove 3-state cycle/long-press mode dropdown/popup and
+      obsolete icons/strings; folder/settings stay; update title available width.
+- [ ] **R18.4** Remove Card view/chunks: delete `ViewMode.ALL`, card/chunk rows
+      (`CardHeaderRow`, `ContentCardChunkRow`), content-card collapse state, card drag/chunk
+      mode, `MarkdownChunks`, `moveChunk`, card styles/strings/tests; retain full/extended
+      parser AST for rendering; verify no stale card/chunk references remain outside docs.
+- [ ] **R18.5** Continuous Full Markdown View renderer: flatten all visible blocks in source
+      order with no cards/chunk gaps (headings, tasks, nested/ordered lists, prose, code
+      highlighting, blockquotes/callouts with +/- fold boxes, rules, hidden HTML comments);
+      heading `# >` collapse hides cascading content; links/callout folds work; theme roles
+      only; Todo mode still hides all non-todo content; widget unaffected.
+- [ ] **R18.6** Proper GFM tables: `TableBlockRow` with parsed columns/alignment; measure
+      column widths to fit available content width, wrap text inside each cell via per-cell
+      StaticLayouts, row height = tallest cell, vertical/horizontal cell padding, distinct
+      header row + theme grid/separators, inline spans/links/code/empty cells handled; unit
+      tests for width distribution/cell wrapping/alignment/row heights; device check with
+      long-cell and wide tables.
+- [ ] **R18.7** Full Markdown View interaction + scroll anchoring across all four modes:
+      task text tap toggles, square tap and task long-press open variant picker (no
+      multi-select), heading tap collapse/expand + long-press H1–H6 picker; task/heading
+      interactions in Todo mode follow R18.8; capture/restore top visible source line +
+      offset across content-mode/View-Edit switches (incl. hidden-line fallback and raw
+      editor line mapping) with tests.
+- [ ] **R18.8** Todo task/heading gesture UX update (View and Edit): checkbox/state-icon
+      hit region opens variant picker (never toggles/edits); task text tap toggles in Todo
+      View and inline-edits in Todo Edit; task text long-press enters multi-select in both;
+      blank row space no-op; heading title tap collapse/expand in View, inline edit in Todo
+      Edit, chevron collapse/expand preserved, heading long-press opens H1–H6 picker in both;
+      keep inline-edit IME/commit/cancel/touch-cancel rules, handles, swipe-delete, FABs.
+- [ ] **R18.9** Multi-select mode + ribbon + group operations: selection state/visual
+      highlight; only task text toggles selection; selected square opens picker applying to
+      all selected, unselected square affects only that task (selection unchanged); headings
+      unselectable; ribbon switches to X · N selected · Check/Uncheck (smart casing) · Delete
+      (Deleted·Undo, exits) · Indent · Outdent; actions atomic; Edit-mode group drag from any
+      selected handle using `moveTaskGroup` (original order, exact bytes/subtrees, example
+      `a,b,c,d` `b,d` up one → `b,d,a,c`, no-op/invalid snap-back, Moved·Undo, auto-scroll,
+      swipe disabled during selection); Back/X/mode/file/reload clears selection; core
+      operations + surgical-diff/property tests.
+- [ ] **R18.10** Full Markdown Edit raw source editor: full-file monospace framework editor
+      with theme colors, IME insets, native selection/cut/copy/paste; preserve BOM/each
+      untouched line EOL/dominant newline/trailing newline via SourceFile/RawLine; auto-save
+      1.5 s idle debounce + ≤5 s continuous flush + final flush on leaving Edit/switching
+      mode/file/Settings/pause/Back (Back saves and returns to View); precondition full-byte
+      re-read/compare on every save, conflict banner/no clobber; session snapshot + `Edited ·
+      Undo` pill on exit (5 s, precondition restore), no-change no write/pill; tests for
+      debounce/flush/conflict/EOL+BOM/undo.
+- [ ] **R18.11** Docs + README + showcase media refresh: update README features/Showcase
+      captions for v0.2.0 (remove Card view/chunk references; document modes, raw editor,
+      tables, new gestures/multi-select; refresh `art/readme/` still/GIF groups incl.
+      removing Card-view clip via demo-capture helper) and CHANGELOG v0.2.0; verify README
+      links.
+- [ ] **R18.12** Host/device verification: full JVM tests, lint, debug+release builds,
+      APK ≤500 KB, performance spot-checks (typical/large parse, table layout, raw-editor
+      debounce no per-keystroke writes); device QA on RFCTA0B77ZW covering prefs reset, all
+      four mode combinations/buttons, continuous Full Markdown + cell-wrapped/aligned tables,
+      task square/text/hold/heading gestures, multi-select ribbon/actions/group drag
+      `b,d` example, raw editor autosave/conflict/Edited·Undo, scroll anchoring; record
+      artifacts.
+- [ ] **R18.13** v0.2.0 release: bump `versionName="0.2.0"` / `versionCode=2`, final
+      CHANGELOG/README/ROADMAP sync, build signed release APKs + SHA256SUMS via
+      `scripts/release-build.sh`, verify signatures/permissions/size, tag `v0.2.0` and
+      publish GitHub release per owner v0.2.0 directive; re-download assets verify checksums/
+      cert and record release URL/hashes.
+
+**Exit criteria:** Card view/chunks are gone; two independent mode buttons/prefs work with
+schema reset; continuous Full Markdown View renders all content with properly wrapped/aligned
+GFM tables and no cards; Full Markdown Edit raw editor autosaves with the specified debounce/
+flush/conflict/Undo behavior; Todo square/text/hold/heading UX and multi-select ribbon/group
+drag work in View and Edit; scroll anchoring works across all mode switches; tests/lint/
+builds pass within budgets; README/showcase media/CHANGELOG updated; `v0.2.0` signed release
+built/verified/published with assets/checksums recorded.
+
+---
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Whole-roadmap refactor:** owner v0.2.0 redesign: remove Card view/chunks; independent content toggle (Todo ↔ Full Markdown) + View/Edit toggle; continuous Full Markdown View with proper GFM table cell wrapping; raw Markdown editor with 1.5 s/≤5 s auto-save + session Edited·Undo; prefs schema reset (no migration); new task square/text/hold multi-select UX, selection ribbon/actions and group handle drag; heading view/edit/long-press rules; scroll anchoring. Added Phase 18 R18.1–R18.13; Phase 15 card/chunk behavior superseded; Phase 17 media refresh noted; whole roadmap re-read, phase order unchanged; v0.2.0 release planned after completion. | Owner v0.2.0 mode/editor/task UX redesign direction (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R17.5 after owner selected the final 7 media assets, README Showcase/opening paragraph written, and selected media committed; Phase 17 complete. | Final README showcase selection/integration (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** recorded R17.5 progress: stitched g1.gif/g2.gif 1×4 tall GIF groups with last-frame hold, added g2/widget-editor-scroll.gif (light Latte theme + pink/opacity changes), smaller Catppuccin-text captions; device restored. | Grouped GIF + widget editor demo request (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R17.4 Themes stitched captures (transparent-background 1×4 dark/light labeled sheets with white outlined captions, Settings picker) plus transparent 1×4 page-1 widget transparency showcase (100/70/40/0%); recorded restore and untracked-media note. | Themes + widget transparency showcase verification (2026-12-20). |

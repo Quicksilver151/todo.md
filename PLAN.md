@@ -30,12 +30,12 @@ Hard constraints:
   it, re-read it, and never clobber concurrent edits.
 - **Home-screen widget** — auto-refreshes every 30 minutes and allows minimal interaction
   (toggle a task, refresh, open app).
-- **Full Markdown reading with smart chunks** — two app view modes: **Todo view** shows only
-  todo-relevant content (headings and task items); **All view** shows the whole Markdown
-  document grouped into smart **todo chunks** and **non-todo content chunks** rendered as
-  cards. All-view cards are reorderable as whole chunks, and todo items/headings inside
-  cards are reorderable; ordinary Markdown content lines are never individually reordered
-  or edited.
+- **Full Markdown mode with continuous rendering and raw editing** — two independent ribbon
+  controls: a content toggle (**Todo mode** shows only headings/tasks; **Full Markdown mode**
+  shows the whole document continuously) and an interaction toggle (**View** rendered vs
+  **Edit**). Full Markdown View is a continuous document with no chunk/card containers and
+  proper table layout (text wraps inside table cells); Full Markdown Edit is a raw Markdown
+  source editor for the whole file with debounced auto-save and a session-level Undo pill.
 
 Non-goals for v1: cloud sync, accounts, collaboration, folder browser, reminders/notifications,
 recurring tasks, tags database, iOS/desktop, AndroidX/Compose, Play Store distribution
@@ -44,10 +44,12 @@ recurring tasks, tags database, iOS/desktop, AndroidX/Compose, Play Store distri
 Reference UI (from the user's earlier Flutter app screenshots, to be reproduced in spirit):
 
 - Top bar: clickable file-switcher title on the left (open file's name, or `select file` when
-  nothing is open); **view/edit toggle** (eye ↔ pencil), **open file** (folder), and
-  **settings** (gear) icons on the right. No clock/history icon.
-- View mode: clean list, no handles/FABs; completed items dimmed and struck through; headings
-  big and colored (H1 red, H2 peach, …); checkbox icons in their state colors.
+  nothing is open); **content toggle** (Todo mode ↔ Full Markdown mode), **view/edit toggle**
+  (View ↔ Edit), **open file** (folder), and **settings** (gear) icons on the right. No
+  clock/history icon.
+- View mode: clean list (or continuous Full Markdown document), no handles/FABs; completed
+  items dimmed and struck through; headings big and colored (H1 red, H2 peach, …); checkbox
+  icons in their state colors.
 - Edit mode: drag-handle (`≡`) on the right of every row, swipe-left to delete a row,
   bottom-right floating **H+** (add heading) and **+** (add task) buttons.
 - Tapping the title with no history opens the system picker (same as folder); once files have
@@ -329,156 +331,103 @@ See 7.6 for themes and the main accent setting.
 - Checkbox state colors in 4.4 map to accent roles (green, yellow, sapphire, red, overlay2,
   blue, mauve, peach), so they recolor with the theme while keeping the same hierarchy.
 
-### 4.6 Full Markdown chunks, cards, and view modes (Phase 15)
+### 4.6 Content/interaction modes, continuous Full Markdown view, and raw editor (v0.2.0)
 
-The app reads full Markdown files, not only task lists. A **chunk** is a pure, view-only
-projection over the parsed blocks (never a file format change and never rewritten to disk).
-Chunks are computed from the parsed document in document order; blank separator lines do
-not split chunks and their bytes remain preserved for spacing and edits. **The purpose of
-chunking is isolation:** each chunk can be modified/reordered according to the kind of
-content inside it without rewriting, reformatting, or disturbing the majority of the rest
-of the Markdown file. Edits and moves operate only on that chunk's exact source line range;
-content chunks stay byte-for-byte intact when todo chunks/items elsewhere are edited or
-moved, and moving/reordering a chunk never reflows surrounding Markdown content.
+The app reads full Markdown files, not only task lists. **Card view and chunk/card
+projections are removed in v0.2.0**: there are no todo/content chunks, no chunk IDs, no
+card containers, no content-card collapse, and no chunk reordering. The lossless `:core`
+parser still recognizes the full + extended Markdown constructs in source order so Full
+Markdown View can render them and the raw editor can edit any line.
 
-- **Todo chunk (`{}`)** — a maximal contiguous run of todo-relevant blocks: ATX headings and
-  task items (all 22 states, checked and unchecked). Consecutive headings/tasks separated
-  only by blank lines coalesce into one todo chunk. Heading lines are **always** todo-relevant
-  and never belong to a non-todo chunk.
-- **Content chunk (`()`)** — a maximal contiguous run of non-todo blocks: prose/paragraphs,
-  plain bullet/ordered list items (including their continuations/children), fenced and
-  indented code blocks, HTML comments/blocks, thematic breaks, blockquotes and GFM pipe
-  tables. Consecutive non-todo blocks coalesce into one content chunk even when they are
-  different block types.
-- **Smart heading handling (special case):** a heading always starts/joins a todo chunk. If
-  the heading is followed (ignoring blank lines) by a task before any non-todo block, the
-  heading and those tasks are one todo chunk (e.g. `## nice` + blank line + `- [x] done`).
-  If non-todo content comes between a heading and the next task, the heading forms its own
-  todo chunk before that content chunk and the later task starts a new todo chunk (matches
-  the owner example below). Empty/heading-only sections still produce a todo chunk.
-- **Mixed/nested list trees:** tasks are todo items. Plain list items whose subtree contains
-  no task belong to content chunks. A plain parent list item that is structural context for
-  nested task(s) stays with those task(s) inside the todo chunk as non-reorderable context;
-  indent/depth and original line ranges are preserved. Task continuation lines stay
-  attached to their task (and move with it); they are not individual reorderable items.
-- **Heading collapse:** the file `# >` flag still controls visibility in both view modes: a
-  collapsed heading hides its cascading markdown section (nested subheadings, tasks, and
-  content chunks until the next heading of level ≤) while the heading row/card remains.
-  Collapse state is written only via the existing surgical heading-line edit.
-- **Stable identity:** each chunk gets a stable view anchor derived from its source line
-  range plus boundary line hashes/occurrence so UI-only state can survive reparse where
-  practical; chunk IDs are never persisted into the Markdown file.
+**Two independent ribbon controls** replace the old 3-state mode cycle/dropdown:
 
-Example projection:
+1. **Content mode** (`content_mode` pref: `todo` default, `markdown`):
+   - **Todo mode** — only todo-relevant content (ATX headings and task items, with task
+     continuation lines attached); all non-todo Markdown (prose, plain lists, code, tables,
+     quotes/callouts, rules, comments) is hidden with no placeholders.
+   - **Full Markdown mode** — the complete document rendered/edited in exact source order,
+     headings/tasks and all content blocks together.
+2. **Interaction mode** (`edit_mode` pref: `false` default View, `true` Edit):
+   - **View** — rendered, no drag handles/FABs/swipe/inline editing (Full Markdown View is
+     the continuous rendered document).
+   - **Edit** — Todo edit chrome in Todo mode; **raw Markdown source editor** for the whole
+     file in Full Markdown mode.
 
-```md
-# heading
-- stuff
-content
-etc
-- [ ] this todo
+The four combinations are independent:
 
-## nice
+| | View | Edit |
+|---|---|---|
+| **Todo mode** | Clean checklist view: square tap → variant picker; task text tap → check/uncheck; task text hold → multi-select; heading tap → collapse/expand; heading hold → H1–H6 picker | Same square/text-hold rules; task text tap → inline edit; heading title tap → inline edit; chevron tap → collapse/expand; heading hold → H1–H6 picker; handles/swipe/FABs |
+| **Full Markdown mode** | Continuous rendered document, no cards: task text tap → check/uncheck; square tap → variant picker; task long-press → variant picker (no multi-select); heading tap → collapse/expand; heading long-press → H1–H6 picker; no handles/FABs/swipe/inline edit | Raw Markdown source editor for the whole file (monospace) with debounced auto-save, session undo on exit, and conflict-safe writes |
 
-- [x] done
+Legacy `view_mode=all` / old 3-state semantics are not migrated: see the preferences schema
+reset in §6.4. Card view and its chunk-reorder logic are deleted from app and core.
 
-more lroem ipsum
+**Heading collapse and section visibility (both content modes):** a heading collapsed with
+`# >` hides its entire cascading section (nested subheadings, tasks, prose, lists, code,
+tables, quotes/callouts, rules until the next heading of level ≤ its level); the heading row
+remains and tapping its chevron/title in View toggles the flag with the existing collapse
+animation. Toggling collapse writes only the heading line (`setCollapsed`). The widget
+remains Todo-only and ignores Full Markdown rendering entirely.
 
-- [p] ok
-```
+**Full Markdown View — continuous rendering, no cards:** all visible parsed blocks are
+flattened in source order into continuous rows (headings, tasks, task continuations, nested
+unordered/ordered lists, prose/paragraphs, fenced/indented code, blockquotes and callout
+boxes, GFM tables, thematic breaks; HTML comment rows hidden by default). Blocks flow on the
+normal page background without `MANTLE` card boxes, card headers or chunk gaps. Callout
+blocks keep their themed accent bar/box styling (not chunk cards). Content links and
+callout `+`/`-` fold markers remain interactive in Full Markdown View; ordinary content rows
+are not individually editable in View (use Full Markdown Edit for raw source edits or Todo
+Edit for todo edits). Unknown/unsupported Markdown falls back to visible raw prose rather
+than being dropped.
 
-```text
-{ # heading }
-( - stuff / content / etc — content chunk )
-{ - [ ] this todo }
-{ ## nice + - [x] done }
-( more lroem ipsum )
-{ - [p] ok }
-```
-
-**View modes:**
-
-1. **Todo view** (default) — flatten only todo chunks as the existing clean heading/task
-   list; content chunks are hidden entirely (no cards, no placeholders). This state has
-   **Todo view** (tap/hold interactions, no edit chrome) and **Todo edit** (existing edit
-   chrome: handles/FABs/swipe/inline/menus); all todo controls turn on only here, with
-   Todo view/edit chosen via the combined ribbon mode button.
-2. **Card mode (All view)** — flatten every chunk in document order; **all chunks appear as cards**
-   (todo chunks and content chunks alike). Content cards show a compact card header/summary
-   and are collapsible/expandable as view-only state (default expanded; not written to the
-   file). Todo cards show their headings/tasks with the existing styling and controls.
-   Content cards render non-todo Markdown readably (prose, lists, quotes, thematic breaks,
-   monospace code, pipe tables) using theme roles; unknown/unsupported Markdown stays
-   visible as raw prose rather than being dropped.
-
-**All-view (card mode) reorganising and read-only todo interactions:**
-
-- **Card reorder by press-and-hold:** in All view/card mode, pressing and holding any card
-  (todo or content chunk) starts moving the whole card chunk (no card drag handle icon).
-  Moving a card moves its exact contiguous source line range byte-for-byte (trailing blank
-  separator lines owned by the chunk; existing final-newline preservation), preserving line
-  endings and content; drop indicators target before/after card boundaries; self/no-op
-  drops write nothing and produce no Undo pill. **Chunk isolation:** moving/editing one chunk
-  never reparses/re-renders or rewrites any other chunk's Markdown bytes; content chunks
-  remain verbatim when todo chunks are moved, and ordinary Markdown content inside content
-  cards is never altered by card moves.
-- **Card mode does not allow interactions with todo items:** in All view/card mode todo
-  items/headings are display-only — no checkbox toggle/state picker, no heading collapse
-  toggle, no inline text edit, no menus, no swipe delete, no per-item drag handles/reorder,
-  no FAB add-task/add-heading. Todo items are interactive/edited/toggled/collapsed/
-  reordered/deleted/added only in **Todo view** (existing controls). Content-card headers
-  still collapse/expand view-only, content links and callout fold markers still work, and
-  cards can be moved with press-and-hold.
-- **Content cards are read-only for Markdown content in v1:** individual prose/list/
-  continuations/code/table/blockquote lines get no inline editor, no item drag handle, and
-  no swipe delete; only the whole card can be moved/collapsed (ordinary Markdown content
-  lines are never individually reordered). Undo pill semantics apply to card moves.
-- **Todo view is the only view showing non-todo Markdown:** Todo view hides every content
-  chunk (including plain context/list bullets in mixed list trees; nested task items still
-  show as tasks, and task continuation lines stay attached to their tasks).
-- **Widget remains Todo view:** the home-screen widget ignores all content chunks and
-  continues showing headings/tasks only.
-
-**Full Markdown + extended Markdown reading (content chunks):** All view supports full
-Markdown plus common extended syntax, readably rendered with theme roles and never written
-back or reformatted:
+**Full Markdown + extended Markdown rendering scope:**
 - **Lists:** unordered (`-`/`*`/`+`), ordered (`1.`/`1)`), indented/nested lists at
   arbitrary depth with mixed markers, loose/tight lists, continuation lines and nested
-  child blocks; nested ordered numbering/indent guides remain readable.
+  child blocks; indent guides/numbering remain readable.
 - **Inline:** bold, italic, bold+italic, strikethrough, inline code snippets, links and
   autolinks (tap opens http/https/mailto externally through the framework; no in-app
   network), hard/soft line breaks, backslash escapes; unsupported inline markers stay
-  literal. Raw inline Markdown remains editable only for headings/tasks (content-card
-  lines are read-only in v1).
-- **Blocks:** paragraphs, GFM pipe tables (header/alignment/cells rendered in a grid),
-  blockquotes (nested), thematic breaks, fenced code blocks with info strings, indented
-  code blocks, HTML comments/blocks and headings/prose. Unknown/unsupported syntax falls
-  back to visible raw prose rather than being dropped.
-- **GitHub alerts and Obsidian callouts:** blockquote callouts are recognized and rendered
-  as themed callout cards with an icon/accent color, title, and body; all GitHub alert
-  kinds (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) and the full
-  Obsidian callout family/aliases (`note`, `abstract`/`summary`/`tldr`, `info`/`todo`,
-  `tip`/`hint`/`important`, `success`/`check`/`done`, `question`/`help`/`faq`,
-  `warning`/`caution`/`attention`, `failure`/`fail`/`missing`, `danger`/`error`, `bug`,
-  `example`, `quote`/`cite`, plus custom type fallback) with optional `+`/`-` fold markers
-  (view-only collapse, default expand/collapse honored). Nested callout content and
-  blockquotes render inside the callout body.
-- **Fenced code syntax highlighting (aim, budget-dependent):** a lightweight built-in
-  pure-Kotlin tokenizer/highlighter (no third-party library) colorizes keywords, strings,
-  comments, numbers, literals and operators for common info-string languages (e.g. Kotlin,
-  Java, Python, JavaScript/TypeScript, JSON, Shell, C/C++, CSS/HTML, Markdown, SQL, Rust,
-  Go); unknown or absent languages render plain monospace. Highlighting must stay within
-  the existing APK/performance budgets; if it threatens the ≤ 500 KB release budget it is
-  kept lightweight and falls back to plain monospace rather than adding a heavy dependency.
-- **Widget scope:** the widget is complete as shipped; it remains todo-only and never
-  renders full Markdown, content chunks, cards, callouts, tables or code highlighting.
+  literal. Inline formatting also applies inside table cells and callout bodies.
+- **Blocks:** paragraphs, GFM pipe tables, blockquotes (nested), thematic breaks, fenced
+  code blocks with info strings, indented code blocks, HTML comments/blocks.
+- **Proper GFM tables (`TableBlockRow`):** tables are laid out as real multi-column grids,
+  not as one wrapping line per row. Parse header + delimiter alignment (left/center/right)
+  + body cells; measure each column against available content width (respecting min column
+  width, padding and cell gaps) and distribute widths so the table fits; build each cell as
+  its own `StaticLayout` within its column width so **text wraps inside each cell** (inline
+  spans/links/code included); row height is the maximum wrapped cell height across that
+  row; cells are vertically padded; header row is visually distinct (bold/accent) and
+  separators/grid lines use theme roles; column alignment follows GFM `:---:` markers; empty
+  cells keep row height; rows/columns with inline Markdown render styled content. Very wide
+  tables compress columns to the minimum and wrap cell text further instead of overflowing
+  the page. No hardcoded hex; table backgrounds/lines resolve through theme roles and follow
+  corner roundness where applicable.
+- **GitHub alerts and Obsidian callouts:** blockquote callouts render as themed callout
+  boxes with icon/accent color, title, body and optional `+`/`-` fold markers (view-only
+  collapse, default state honored); all GitHub alert kinds (`[!NOTE]`, `[!TIP]`,
+  `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) and the Obsidian callout family/aliases
+  (`note`, `abstract`/`summary`/`tldr`, `info`/`todo`, `tip`/`hint`/`important`,
+  `success`/`check`/`done`, `question`/`help`/`faq`, `warning`/`caution`/`attention`,
+  `failure`/`fail`/`missing`, `danger`/`error`, `bug`, `example`, `quote`/`cite`, plus
+  custom fallback) render with nested callouts/blockquotes inside the body.
+- **Fenced code syntax highlighting (budget-dependent):** the existing lightweight
+  pure-Kotlin highlighter colorizes keywords, strings, comments, numbers, literals and
+  operators for common info-string languages; unknown/absent languages render plain
+  monospace; only visible code rows are highlighted/cached; no third-party parser.
+- **Parser constructs:** GFM pipe tables, blockquotes/alerts/callouts+folds, thematic
+  breaks, indented/fenced code with language info, nested/ordered/bullet lists with mixed
+  markers/continuations, inline/code-span/link/autolink spans remain lossless in `:core`
+  and support Full Markdown rendering; no third-party parser is added.
 
-Extended reading constructs added to the `:core` parser for content chunks: GFM pipe tables,
-blockquotes (including GitHub/Obsidian callouts and fold markers), thematic breaks,
-indented code blocks, nested/ordered/bullet lists with mixed markers/continuations,
-inline/code-span/link/autolink spans and fenced-code language info (existing fenced
-code/comments/prose/task/heading parsing stays lossless). Unsupported syntax falls back to
-visible prose/raw lines; no third-party parser is added.
+**Full Markdown Edit — raw source editor:** in Full Markdown mode + Edit, the document
+area is replaced by a full-file monospace framework text editor showing the exact Markdown
+source (headings, `- [ ]`, tables, fences, prose — all editable characters). The top bar
+stays; handles/FABs/swipe/structured row gestures do not. Native text selection/cut/copy/
+paste and the keyboard work; the editor resizes above IME insets. Unmodified bytes display
+and save identically (BOM and each untouched line's EOL preserved; inserted newlines use
+the document's dominant terminator; trailing-newline preservation intact). See §6.3/§7.2
+for the debounced auto-save, conflict handling and session-level Undo snapshot on exit.
 
 ---
 
@@ -496,16 +445,19 @@ new `SourceFile` plus the minimal line/char diff. The app then writes `render()`
 | `addHeading(section, level, title, collapsed = false)` | Insert `#… Title` line after the section's content (or before the section it should precede) with surrounding blank-line convention |
 | `deleteBlock(blockId)` | Remove the block's whole line range (children included; heading deletion cascades through nested subheadings/content until the next heading of same or higher level); no-op on protected constructs |
 | `moveUp/moveDown(taskId)` | Swap the task's whole line range with the previous/next sibling subtree; bytes inside both subtrees unchanged (blank-line separators kept attached to the right blocks) |
-| `moveChunk(chunkId, position)` | Move a whole todo/content chunk (exact contiguous raw line range, including all child blocks) before/after another chunk card; bytes inside the chunk unchanged, blank-line separator convention applied only at the boundary; no-op when position unchanged |
-| `indent(taskId)` / `outdent(taskId)` | Shift every line of the subtree by one indent step (2 spaces; or matching sibling's unit); outdent stops at column 0 and respects list validity rules |
+| `moveTaskGroup(taskIds, position)` | Multi-select move: remove the selected task blocks (each with its subtree; source order) and insert them together as one contiguous block before/after an unselected target row, preserving each block's exact raw lines/indentation and relative order; no-op if the resulting order is unchanged (e.g. `a,b,c,d` selecting `b,d` and moving up one gives `b,d,a,c`) |
+| `indent(taskId)` / `outdent(taskId)` | Shift every line of the subtree by one indent step (2 spaces; or matching sibling's unit); outdent stops at column 0 and respects list validity rules; multi-select indent/outdent applies each valid selected subtree in one atomic edit group |
 | `setCollapsed(headingId, bool)` | Insert or remove only the `>` + one space directly after `#{n} ` in the heading line |
 | `editHeading(headingId, level?, title?)` | Rewrite hashes/title on that line only, preserving collapse flag and closing hashes style |
 | `insertTextUnderTask` | Not in v1 (bound to growth); see Non-goals |
 
-Content-chunk lines (prose/ordinary lists/code/tables/quotes/comments) are protected from
-individual edits, per-line moves and deletion; only whole-card moves/collapse are allowed.
-`deleteBlock` remains refused for protected blocks. All edits still reference parsed source
-ranges and preserve untouched bytes.
+Structured Todo/Todo Edit operations (toggle/state/text/add/delete/move/indent/outdent/
+collapse/heading-level/multi-select group operations) still refuse ordinary non-task content
+lines (prose/ordinary lists/code/tables/quotes/comments): arbitrary edits to those lines are
+performed only by Full Markdown Edit's raw source editor, which writes through the same
+precondition/snapshot pipeline. Multi-select check/uncheck/state/delete/indent/outdent compose
+existing edits atomically against one precondition check. All structured edits reference
+parsed source ranges and preserve untouched bytes.
 
 Preconditions & conflict safety:
 
@@ -594,8 +546,35 @@ Preconditions & conflict safety:
 
 - Serialize writes through one executor. Sequence: verify snapshot vs current bytes →
   compute new text in `:core` → write → update in-memory snapshot → notify widget refresh.
+- **Raw Markdown editor auto-save:** keep a dirty draft while typing; schedule a write
+  **1.5 s after the last edit** (idle debounce). If typing continues without a 1.5 s pause,
+  also flush at most every **5 s**; always flush/finalize immediately when leaving Edit
+  mode, switching content mode, opening/switching files, opening Settings, or pausing/
+  stopping the Activity. Each write re-reads the full file and compares full bytes with the
+  expected snapshot before writing; if the file changed externally, abort the write (never
+  clobber), keep the draft visible, stop auto-save and show a conflict banner. Saving an
+  unchanged session performs no write.
+- **Raw editor session Undo:** snapshot the exact `SourceFile` bytes before the first
+  change in a Full Markdown Edit session; after any auto-save the session's "after" snapshot
+  is the last saved bytes. When exiting Edit mode with changes, show a short-lived
+  **`Edited · Undo`** pill (~5 s, same pill styling as existing Undo); tapping it restores
+  the pre-session bytes through the same precondition check (refuses if the file changed
+  externally since the last save). No changes → no pill/write.
 - Syncthing picks up the new file; its own conflict handling remains the safety net for
   simultaneous edits on other devices.
+
+### 6.4 Preferences schema (v0.2.0 reset)
+
+- Add a `prefs_schema` integer preference (current value `2` for v0.2.0). On any app
+  preferences initialization (MainActivity/Settings/WidgetConfig/provider), if the key is
+  missing or differs from the current schema, **clear all app `SharedPreferences`** (theme,
+  accent, corner roundness, recent files/current file, widget file/theme/background/
+  opacity overrides, icon choice, old `view_mode`/`edit_mode`, etc.) and write the current
+  schema + defaults. No migration from v0.1.0; user accepted a clean prefs reset. Markdown
+  files and storage permissions are untouched. Widgets refresh to default/fallback state
+  through the normal refresh path.
+- New mode prefs: `content_mode` = `todo` (default) | `markdown`; `edit_mode` = false
+  (View) | true (Edit). The old `view_mode` (`todo`/`all`) key and 3-state logic are removed.
 
 ---
 
@@ -604,10 +583,10 @@ Preconditions & conflict safety:
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
 Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
-blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + three
-icon buttons on top (combined 3-state mode button, folder, settings), document list in the
-middle (flat in Todo view/edit; cards in Card mode), floating **H+** / **+** buttons in Todo
-edit mode.
+blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + four
+icon buttons on top (content mode toggle, View/Edit toggle, folder, settings), document area
+in the middle (rendered list/document, or raw Markdown editor in Full Markdown Edit), and
+floating **H+** / **+** buttons only in Todo Edit.
 
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp + top inset, mantle background)
 
@@ -625,36 +604,40 @@ edit mode.
   - Recent history non-empty → tapping opens the quick-switch popup anchored at the top-left
     (below), not a centered dialog.
   - The title updates on picker selection, history switch, and external restart restore.
-- Right, three icon buttons (~48dp touch targets, tinted with the active theme's main accent,
+- Right, four icon buttons (~48dp touch targets, tinted with the active theme's main accent,
   lavender `#b4befe` by default):
-  1. **Combined 3-state mode button** — one ribbon button for the three mutually exclusive
-     app states (icons: checklist for **Todo view**, pencil for **Todo edit**, cards/document
-     for **Card view**; accessible content description names the current state and hints tap
-     cycles / long-press chooses):
-     - **Todo view** (default): only headings/tasks (non-todo Markdown hidden); tap task
-       toggles, heading tap/chevron collapses, hold pickers work; no drag handles/FABs.
-     - **Todo edit**: Todo view + edit chrome (row drag handles, swipe delete, inline edits,
-       task/heading menus, H+/+ FABs). Existing edit mode.
-     - **Card view**: full Markdown chunks as cards; todo items/headings read-only; content
-       cards collapse/expand, links/callout folds work; press-and-hold any card moves the
-       whole chunk. Card view and edit mode are mutually exclusive (no edit chrome/FABs).
-     - **Single tap** cycles Todo view → Todo edit → Card view → Todo view.
-     - **Long press** opens a small themed **icon-only dropdown popup** anchored directly
-       below the mode button (opens downward, no dialog/title/text), containing a vertical
-       stack of the three state icons (checklist, pencil, cards); the popup **has no outer
-       background or outer border** — only each button has its own square outlined
-       `MANTLE` surface (subtle `SURFACE0` outline; current state uses accent icon/accent
-       outline without a lighter fill), with small gaps between buttons; accessible content
-       descriptions name the states; tapping an icon applies that state immediately and
-       dismisses, outside tap/Back dismisses.
-       Persisted in prefs as normalized
-       `view_mode` (`todo`/`all`) + `edit_mode` (`card` implies `view_mode=all`,
-       `edit_mode=false`; `todo edit` implies `view_mode=todo`, `edit_mode=true`; `todo
-       view` implies both false/todo). Legacy prefs normalize deterministically (Card takes
-       precedence if `view_mode=all`).
-  2. **Folder**: opens the SAF document picker and switches to the chosen file.
-  3. **Settings** (gear): opens Settings (see 7.6).
-- There is **no clock/history icon** on the ribbon; switching files from history lives on the
+  1. **Content mode toggle** — switches **Todo mode** ↔ **Full Markdown mode** on single tap
+     (no long-press action/dropdown). Icon indicates the current mode: checklist/list for
+     Todo mode, Markdown/document icon for Full Markdown mode; accessible content
+     description names the current mode and hints tapping switches to the other. Persisted
+     as `content_mode` (`todo`/`markdown`).
+  2. **View/Edit toggle** — switches **View** ↔ **Edit** on single tap, independently of
+     content mode (no long-press action/dropdown). Eye icon for View, pencil icon for Edit;
+     accessible content description names the current mode and hints tapping switches.
+     Persisted as `edit_mode` (`false`/`true`).
+     - **Todo mode:** View = clean checklist (square opens variant picker, task text toggles
+       check/uncheck, text hold enters multi-select, heading tap collapse/expand, heading
+       hold H1–H6 picker); Edit = Todo edit chrome (handles/swipe/inline/FABs/menus) with
+       task text tap inline-edit, square tap variant picker, text hold multi-select, heading
+       title tap inline-edit, heading hold H1–H6 picker.
+     - **Full Markdown mode:** View = continuous rendered document (no cards); task text tap
+       toggles, square tap/long-press opens variant picker, no multi-select, heading tap
+       collapse/expand, heading hold H1–H6 picker; Edit = raw Markdown source editor.
+     - Tile/toggle styling follows the global ribbon/MANTLE/accent button rules; no 3-state
+       cycle or dropdown popup remains. Old `view_mode=all` / legacy mode prefs are reset by
+       the §6.4 preferences schema reset.
+  3. **Folder**: opens the SAF document picker and switches to the chosen file.
+  4. **Settings** (gear): opens Settings (see 7.6).
+- **Multi-select ribbon:** while one or more tasks are selected (Todo mode View or Edit), the
+  entire ribbon is replaced by the selection ribbon until selection ends: close (`✕`) button
+  · `N selected` label · **Check/Uncheck** action (if all selected tasks are checked →
+  uncheck all to space; else check all using the document's dominant checked casing) ·
+  **Delete** action (removes selected task subtrees with a `Deleted · Undo` pill, then exits
+  selection) · **Indent** action · **Outdent** action (applied to selected tasks as one
+  atomic group where valid; outdent stops at column 0). No Set-variant ribbon action —
+  variant selection is via tapping the square/state icon of any selected task. Back and the
+  close button exit selection; changing content mode, opening/switching files, external
+  reload or leaving the screen clears selection.- There is **no clock/history icon** on the ribbon; switching files from history lives on the
   top-left title text.
 - **Window insets / edge-to-edge:** the activity draws edge-to-edge (enforced on Android 15+
   with targetSdk 36, enabled explicitly on API 26–34). The top bar's mantle background extends
@@ -672,8 +655,8 @@ edit mode.
 - **Button/popup styling (owner directive 2026-12-18):** button/popup/card rectangle
   corner radii are controlled by the global **Corner roundness** setting (§7.6; default
   0dp = square). Popups and action buttons that previously used `SURFACE0`/`CRUST` use the
-  ribbon color `MANTLE` with a subtle `SURFACE0` border (file quick-switch popup, 3-state
-  mode dropdown, Settings reset-accent and Widget background buttons, WidgetConfigActivity
+  ribbon color `MANTLE` with a subtle `SURFACE0` border (file quick-switch popup,
+  Settings reset-accent and Widget background buttons, WidgetConfigActivity
   file/theme/action buttons, background editor "Use theme color" button, FABs/Undo pill/
   title ripple); selected items use accent stroke/icon without a lighter fill.
 
@@ -699,135 +682,164 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
 ### 7.2 Document view (`DocumentView : View` inside a `ScrollView`)
 
 - Measures to total content height; `ScrollView` provides fling/scroll logic.
-- Flattening produces visible rows only (collapsed headings, hidden content chunks in Todo
-  view, and collapsed content cards skipped/represented by a header stub).
-- Row kinds: `HeadingRow`, `TaskRow`, `ContinuationRow`, plus for All-view cards
-  `CardHeaderRow`/`ContentCardChunkRow`, `BulletRow`, `ProseRow`, `CodeRow`,
-  `BlockQuoteRow`, `TableRow`, `RuleRow` (comment rows hidden/read-only). Todo view emits
-  only heading/task/continuation rows from todo chunks.
-- **Todo view / All view (PLAN §4.6, Phase 15):**
-  - **View-mode scroll anchoring:** switching between Todo view/Todo edit/Card view keeps
-    the reader roughly at the same place — before rebuilding rows the view captures the
-    top visible row's source line + pixel offset, and after layout (even when content cards
-    expand above/below) scrolls so the same source line remains at that offset (falling
-    back to the next visible line if the old row is hidden in the new mode).
-  - **Todo view** is the clean filtered todo list: only headings and tasks (including
-    headings with no tasks), no content chunks/placeholders. Tapping a task toggles, heading
-    tap/chevron collapses with the existing animation, task/heading menus/FABs/drag/swipe
-    edits work as specified. A plain context bullet kept inside a todo chunk (ancestor of a
-    task) is non-reorderable context, not a regular editable bullet.
-  - **All view** renders every todo chunk and content chunk in document order as
-    **cards**: rounded `MANTLE` cards (same color as the ribbon) with a subtle `SURFACE0`
-    stroke, 16dp page margins and 12dp vertical gaps between cards; todo cards contain their headings/tasks/continuations; content cards
-    have a compact header row (summary/first line + chevron) and render prose, nested/ordered
-    bullets, fenced/indented code, blockquotes, thematic breaks and pipe tables readably,
-    with theme colors and no hardcoded hex. Content cards are expanded by default and can
-    be collapsed to the header stub via tap/chevron (view-only state, never written to the
-    file; resets on file switch/reopen); content-card lines are read-only in v1 (no inline
-    edit, per-line drag handle, swipe delete or context menu). All-view content-card taps
-    on links follow the existing "no-op in v1" link rule; scrolling/touch cancellation
-    behavior matches the document rows.
-  - In card mode todo items/headings are read-only (no checkbox toggle/state picker/
-    heading collapse/edit/menu/swipe/item drag/FABs); press-and-hold a card moves the whole
-    card chunk. Todo-view is where todo items remain fully interactive (toggle, state
-    picker, heading collapse, inline edit, swipe delete, menus, item/heading reorder, FABs).
-    Theme/accent styling resolves through the active theme.
+- Flattening produces visible rows only (collapsed headings hide their cascading section;
+  Todo mode emits only heading/task/continuation rows and omits all non-todo content; Full
+  Markdown View emits all visible rendered content blocks in exact source order). Raw
+  Markdown Edit uses a separate editor view instead of flattened rows.
+- Row kinds: `HeadingRow`, `TaskRow`, `ContinuationRow`; Full Markdown View additionally
+  `BulletRow`, `ProseRow`, `CodeRow`, `BlockQuoteRow`, `CalloutRow`, `TableBlockRow` (a
+  table block owning per-cell `StaticLayout`s), `RuleRow` (HTML comment rows hidden by
+  default/read-only). No `CardHeaderRow`, content-card or chunk row kinds exist in v0.2.0.
 - Each row layout is a `StaticLayout` (built with spans) + icons/indent metadata; cached per
   document change and view width. Heights are computed at measure time; drawing only touches
-  rows intersecting `canvas.clipBounds` (fast for thousands of rows).
+  rows intersecting `canvas.clipBounds` (fast for thousands of rows). Tables measure each
+  cell layout within its column width and a row's height is the maximum cell height
+  (PLAN §4.6).
 - Vertical rhythm: headings have top padding scaled by level; tasks ~40–44dp min touch height;
   indentation = 18dp per depth (capped at 10 levels with guide lines in surface1); checkbox
-  icons ~24dp with a 40dp hit target; 16dp horizontal page padding; generous spacing between
-  top-level sections like the reference.
+  icons ~24dp with a ~40dp checkbox hit target; 16dp horizontal page padding; generous
+  spacing between top-level sections like the reference. Full Markdown content flows on the
+  normal page background without card containers; callouts/tables/code keep their own
+  themed block styling with no hardcoded hex.
 - **Checkbox icons:** rounded-edge rectangles, not circles — unchecked is a rounded-square
   `OVERLAY2` outline; checked is a filled `GREEN` rounded square with a transparent check
   cutout.
-- **View mode** (eye):
-  - Tap **anywhere on a task row** (checkbox icon, text, or blank row area) → toggle between
-    empty (` `) and checked (`x`/`X`); checked → empty; any other custom state → checked.
-    Optimistic repaint, then conflict-safe write. There is no separate text-tap action and
-    the 24dp checkbox icon is purely visual (the whole row is the hit target).
-  - **Hold** (long-press) anywhere on a task row → the bottom-sheet Set state picker for the
-    other variants (below). Holding alone does not modify the file until a variant is chosen.
-  - Tap a heading (or its chevron) → toggle its collapsed flag on disk. **Heading collapse
-    and expansion animate in both directions (R9.19/R9.20):** a quick (~180ms) framework
-    `ValueAnimator` runs for a real expanded→collapsed or collapsed→expanded document
-    update. Collapse slides the heading's visible descendant rows upward toward the heading
-    (clipped below the heading's bottom edge, fading as they enter it) while every row after
-    that cascading section slides up by the same collapsed height to its new layout position.
-    Expansion is the exact reverse: the expanded rows after the heading start shifted up as
-    the collapsed layout and slide down together, with the descendant rows emerging from
-    under the heading's bottom edge while following rows slide down to their expanded
-    positions. **The view height animates with the content** — shrinking each frame during
-    collapse and growing each frame during expansion to match the moving content's bottom
-    edge — so the clipping region below the heading never collapses to zero height
-    (expansion still animates even when the collapsed heading is the last row and no rows
-    follow its section). **The temporary collapse/restore used while dragging a heading
-    animates too:** grabbing a heading slide-collapses its descendants into the
-    heading the same way, and releasing/cancelling the drag animates their expansion back
-    out (reverse animation) instead of snapping. Animations are purely visual over the
-    already-updated/laid-out rows (file bytes unchanged by animation); a **new touch
-    `ACTION_DOWN`** (not the subsequent MOVE/UP/CANCEL events of the same gesture — the
-    heading-grab collapse animation must survive the drag's own move events), theme/mode
-    change or newer document update finishes/cancels immediately to the final layout, and
-    system animation scale is respected.
-  - Hold a heading or bullet row → context-menu hook (Phase 9); continuation/prose taps are
-    no-ops.
-  - **Scrolling/touch cancellation cancels any pending long-press:** holding a finger down
-    while a scroll starts must never open the state picker or a context menu.
-  - No drag handles, no FABs, no inline text editing.
-- **Edit mode** (pencil):
-  - **Todo view edit mode:** adds `≡` drag handle at the right edge of every task and
-    heading row (subtext0 color); swipe-left on a heading/task row deletes it; tap checkbox
-    toggles; **tap task text or a heading title edits it in place with an inline styled
-    `EditText` overlay (no popup dialog)**; tapping a heading chevron toggles collapse;
-    holding a task row opens the state picker; **holding a heading opens the heading-level
-    bottom sheet**; holding a task/heading drag handle opens its context menu (heading
-    handle menu: rename inline, change level, add below/after, move section, expand/
-    collapse, delete); collapsing via the menu or heading chevron/tap uses the same
-    slide-into-heading collapse animation. **Card mode edit mode:** no todo item handles/
-    menus/inline editors; press-and-hold any card (todo or content) starts whole-card move
-    (§7.3); content-card lines stay read-only.
+- **Todo task hit regions and gestures (both Todo View and Todo Edit):**
+  - **Checkbox/state icon hit region** (same ~40dp touch target around the icon): tap opens
+    the bottom-sheet Set state picker (20 variants) for that task. Tapping the square never
+    toggles check and never edits text. Choosing the same state is a no-op; choosing a
+    variant applies it (single task, or all selected tasks when multi-select is active and
+    the tapped row is selected, see multi-select below).
+  - **Task text hit region** (the task's painted text bounds, including wrapped/continuation
+    lines belonging to the task; excluding the checkbox region and blank row whitespace):
+    - Todo View: tap toggles unchecked ↔ checked (checked → space, any custom state →
+      dominant checked char, empty → dominant checked char preserving existing `x`/`X`
+      casing). Optimistic repaint + conflict-safe write.
+    - Todo Edit: tap starts inline text editing for that task.
+    - Todo View **and** Todo Edit: long-press on task text enters multi-select and selects
+      that task (see below). Long-press does not open the variant picker in Todo mode.
+    - Tapping blank row whitespace/outside the text/checkbox does nothing.
+  - **Multi-select (Todo View and Todo Edit):** long-press task text selects that task and
+    enters selection mode; headings can never be selected. While active:
+    - Tapping task text toggles that task's selection (adds/removes); this is the only
+      gesture that changes the selection set.
+    - Tapping a square/state icon opens the variant picker: if that task is selected, the
+      chosen variant applies to all selected tasks; if it is unselected, the chosen variant
+      applies only to that task and the existing selection is unchanged.
+    - The ribbon switches to the selection ribbon (PLAN §7.1): close/exit, `N selected`,
+      Check/Uncheck all (smart toggle described there), Delete (selected task subtrees;
+      `Deleted · Undo`, then exits selection), Indent, Outdent. Multi-select Delete/Indent/
+      Outdent/Check/State work in both View and Edit; drag handles exist only in Edit mode.
+    - Selected rows get a clear theme-role highlight (e.g. accent/SURFACE1 tint/indicator)
+      and remain laid out/measure normally.
+    - In Todo Edit, dragging the `≡` handle of **any selected task** moves all selected items
+      together as one contiguous block in original document order (§7.3); handles remain on
+      rows for single-item drag too. Swipe-left delete is disabled while selection is active
+      (use Delete action); Back or close exits selection; any mode/file/content switch,
+      external reload or screen leave clears it.
+- **Todo View:** the clean filtered checklist: only headings (including heading-only
+  sections) and tasks/continuations, no non-todo content or placeholders. Task square tap =
+  state picker, text tap = toggle, text hold = multi-select; heading tap (title or chevron) =
+  collapse/expand with the collapse animation below; heading long-press = bottom-sheet H1–H6
+  level picker. No drag handles, swipe delete, inline text editing or FABs.
+- **Todo Edit:** Todo View plus `≡` drag handle at the right edge of every task/heading row
+  (subtext0 color); swipe-left on heading/task deletes (red backing + trash, `Deleted · Undo`;
+  heading swipe confirms when cascading tasks > 0); **task text tap edits it in place with an
+  inline styled `EditText` overlay**; **heading title tap edits the title inline**; chevron
+  tap collapses/expands; heading long-press opens the H1–H6 level picker; hold a drag handle
+  opens its context menu (task: set state, edit text, add task/heading below, move up/down,
+  indent/outdent, delete; heading: rename, change level, add below/after, move section up/
+  down, expand/collapse, delete section). Square/state icon tap opens the variant picker.
+  Task text hold enters multi-select. Inline editing and FABs:
   - Inline text editing: the overlay sits exactly over the row's text area (same color/
     size/bold styling and wrapping where practical), commits on IME Done or focus loss via
     the conflict-safe edit engine, cancels on Back, and keeps the checkbox/chevron and
     handle visible/operable. The window uses `SOFT_INPUT_ADJUST_RESIZE` and applies live
     **IME insets to the content bottom padding** so the list (and FABs/undo pill) resizes
-    above the on-screen keyboard and bottom rows are never covered by it.
-  - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, hidden in view mode)
-    sit in a **horizontal row: H+ to the LEFT of +**, both bottom-aligned at the content
-    bottom-right (`+` at the corner, `H+` immediately left): **+** (theme blue role
-    `#89b4fa`, or lavender when blue is the chosen accent; crust-colored glyph) immediately
-    appends an **empty task (`- [ ]`) at the very bottom of the list/document**,
-    scrolls/navigates to it if needed and opens the inline editor with the keyboard; **H+**
-    (main accent; Mocha default lavender `#b4befe`, crust-colored glyph) immediately appends
-    an **empty heading at default level H1 (the highest level) at the bottom of the
-    document** with blank-line separation, navigates to it and opens the inline editor with
-    the keyboard. **Holding H+ opens the bottom-sheet H1–H6 level picker first; choosing a
-    level appends the new empty heading at that level from the start** (then scrolls/opens
-    inline keyboard). No add-task/add-heading popup dialogs. **Edit-mode scroll list bottom
-    clearance:** because the FAB row overlays the list at bottom-right, edit-mode scroll
-    content gets bottom padding (FAB height + bottom margin + breathing room, ~88dp) so the
-    last rows and their `≡` handles can scroll fully above the FABs; view mode has no extra
-    padding, and auto-scroll/inline-edit `scrollBlockIntoView` accounts for this padding so
-    newly added/edited bottom rows stay visible above the FABs (and above IME).
-- Accessibility baseline: row content descriptions, checkbox click action names; deeper
-  TalkBack virtual-node support is a stretch goal (not required for v1).
+    above the on-screen keyboard and bottom rows are never covered by it. When the keyboard
+    closes, the editor commits/finishes and its cursor disappears. Any other interaction —
+    touching elsewhere (first outside touch finishes the editor and is consumed), scrolling,
+    dragging, swiping, collapsing/expanding, opening menus/dialogs/pickers, FABs, or top-bar
+    controls — finishes the inline editor and removes cursor/keyboard before proceeding.
+    Empty new items open straight into this inline editor.
+  - Bottom-right FABs (56dp rounded squares, 16dp radius, 12dp gap, hidden outside Todo
+    Edit) sit in a horizontal row: **H+ to the LEFT of +**, bottom-aligned at the content
+    bottom-right: **+** appends an empty task (`- [ ]`) at the very bottom of the
+    list/document, scrolls to it if needed and opens the inline editor with the keyboard
+    (absolute scroll target `row.bottom + margin − viewportHeight`, rerun on IME resize);
+    **H+** appends an empty H1 heading at the bottom with blank-line separation, scrolls and
+    opens inline editor; **hold H+** opens the H1–H6 level picker first and appends that
+    level at the bottom from the start. Edit-mode content gets bottom padding (FAB height +
+    margin + breathing room, ~88dp) so the last rows/handles scroll above the FABs; view
+    mode has no extra padding; auto-scroll and `scrollBlockIntoView` account for this and IME
+    so newly added/edited bottom rows stay visible.
+- **Full Markdown View (continuous rendered document):**
+  - Flattens all visible blocks in source order with no cards/chunks/chunk gaps; renders
+    headings/tasks with the same typography/icons as Todo mode, plus nested/ordered lists,
+    prose, fenced/indented code with optional syntax highlighting, blockquotes/callouts,
+    thematic breaks and **proper GFM tables** where text wraps inside each table cell
+    (PLAN §4.6).
+  - Task text tap toggles check/uncheck; square/state icon tap opens the variant picker;
+    **long-press on a task row/text also opens the variant picker** (no multi-select in Full
+    Markdown mode); heading tap (title/chevron) collapses/expands its cascading section;
+    heading long-press opens the H1–H6 level picker. Collapse animation/hit cancellation
+    rules below apply. No drag handles, swipe delete, inline editing, FABs or menus.
+  - Links (http/https/mailto) open externally via framework intent; callout `+`/`-` fold
+    markers toggle view-only; ordinary content rows are read-only here (edit them in Full
+    Markdown Edit raw editor). Unknown syntax falls back to visible raw prose.
+- **Full Markdown Edit (raw source editor):**
+  - A full-file monospace framework editor replaces the flattened view in the content area
+    below the ribbon (theme base/text/accent colors, no XML row layouts; scrolls vertically,
+    resizes above IME with live inset padding). Shows the exact Markdown source so all
+    headings, tasks, prose, tables, code fences and comment lines are directly editable with
+    native selection/cut/copy/paste and the on-screen keyboard; no handles/FABs/swipe/
+    structured gestures in this state. Unmodified text preserves exact bytes; BOM and every
+    untouched line's ending are preserved through edits, inserted newlines use the dominant
+    terminator, and trailing-newline behavior stays lossless (via `SourceFile`/`RawLine`).
+  - **Auto-save:** while typing, save 1.5 s after the last edit; if typing continues without
+    a 1.5 s pause, flush at most every 5 s. Always finalize/flush when leaving Edit mode
+    (tapping View or Content toggle, switching to Todo mode), opening/switching files,
+    opening Settings, pausing/stopping the Activity, or pressing Back in the raw editor
+    (Back finalizes the save and switches to Full Markdown View rather than leaving the
+    app). Each save goes through the single serialized write executor with full re-read/
+    full-byte precondition check; if changed externally, abort, keep draft, stop auto-save
+    and show a conflict banner (never clobber). Unchanged content performs no write.
+  - **Session Undo pill:** capture the exact pre-session `SourceFile` bytes before the first
+    edit; after autosaves, the last saved bytes are the session's "after" snapshot. On
+    exiting Edit with changes, show a bottom-left `Edited · Undo` pill (~5 s, same styling as
+    existing Undo); tapping restores pre-session bytes through the same precondition check
+    (refuses if the file changed externally since last save). No changes → no write/pill.
+    This is one snapshot for the whole raw-editor session; Todo Edit keeps its existing
+    per-action `Moved/Deleted · Undo` pill behavior.
+- **Collapse animation:** heading collapse/expansion animate in both directions (~180ms
+  framework `ValueAnimator`) for expanded↔collapsed document updates: collapse slides visible
+  descendant rows toward the heading (clipped below heading bottom, fading as they enter)
+  while following rows slide up to new layout; expansion reverses it with rows emerging from
+  under the heading while following rows slide down; view height animates each frame so the
+  clipping region never collapses to zero (expansion still animates when last). Temporary
+  collapse/restore while dragging a heading animates the same way. Animations are visual over
+  already-updated rows (file bytes unchanged); a new touch `ACTION_DOWN` (not the drag's own
+  MOVE/UP/CANCEL), theme/mode change or newer update finishes/cancels immediately; system
+  animation scale respected. **Scrolling/touch cancellation cancels any pending long-press**
+  so holding while a scroll starts never opens pickers/menus or enters multi-select.
+- **Scroll anchoring across all mode switches:** switching any of the four combinations
+  (Todo/Full Markdown content mode or View/Edit interaction) or between Full Markdown View
+  and raw editor captures the top visible source line + pixel offset before rebuilding and
+  restores that line at the same offset after layout (falling back to the next visible row
+  at/after that source line when the old line is hidden in the new mode, e.g. content lines
+  switching to Todo View); raw editor line/scroll maps to the same source-line anchor;
+  heading collapse/expand, edit-mode handle/chrome changes and theme switches preserve the
+  anchor where practical. Applying a successful edit re-parses and scrolls to keep the
+  edited/anchored block visible.
+- Accessibility baseline: row content descriptions, checkbox/state picker action names;
+  deeper TalkBack virtual-node support is a stretch goal (not required for v1).
 
 ### 7.3 Edit-mode gestures
 
-**Drag to reorder** (edit mode only): touching the `≡` handle starts a block drag (parent
-`ScrollView` interception is disabled for the gesture). **All-view cards (Phase 15):** pressing and holding any card (todo or content chunk, in
-view or edit mode) starts a whole-card drag, floats the card rows with the finger, shows a
-2dp accent gap at valid before/after card boundaries (never inside a card), auto-scrolls
-with the same edge-ramp rules, and on drop moves the entire contiguous chunk line range
-byte-for-byte with `moveChunk` (Undo pill "Moved · Undo"; no-op releasing at original slot).
-Card mode does not allow todo-item interaction: no item drag handles, swipe delete, inline
-editing, toggle/state picker, heading collapse, or menus on todo rows. Item/heading
-reordering via row handles exists only in Todo view (heading/task rows; content chunks are
-hidden there). The detailed row-drag rules below apply only to Todo-view reorderable
-heading/task rows and their valid drop targets. The dragged row floats with the
-finger; other rows stay put while a 2dp accent gap line marks the drop position (before or
+**Drag to reorder** (Todo Edit only; card drag/chunk move removed): touching/dragging the
+`≡` handle starts a block drag (parent `ScrollView` interception is disabled for the
+gesture). The detailed single-row drag rules below apply to reorderable heading/task rows
+and their valid drop targets. The dragged row floats with the finger; other rows stay put while a 2dp accent gap line marks the drop position (before or
 after a row of the same heading section, or inside a parent when horizontal position/indent
 target indicates nesting). Auto-scroll when the drag pointer is within ~48dp of the
 top/bottom viewport edge, continuously each animation frame while held near the edge; the
@@ -843,13 +855,10 @@ remainders are accumulated between frames so slow speeds still scroll smoothly. 
 the whole
 subtree (children + continuation lines) is moved as one block to the drop position; indent is
 adopted from the new siblings (or nests under the preceding task), and the edit is written.
-**Reordering todo items has full placement freedom within the document/cards:** a dragged
-task (or heading) can drop before/after headings or tasks (including across different
-heading sections) in the active view, or as a child of eligible list items where nesting
-applies, adopting destination indentation/structure; in All view, card-level drops target
-card boundaries so a task/card can be placed between any two chunk cards without modifying
-content-card internals. Plain Markdown lines/blocks inside content cards are never
-individually reordered. **Returning a dragged block to
+**Reordering todo items has full placement freedom within the document:** a dragged task
+(or heading) can drop before/after headings or tasks (including across different heading
+sections), or as a child of eligible list items where nesting applies, adopting destination
+indentation/structure. **Returning a dragged block to
 its original slot is always a valid no-op drop:** while the floating row is back over its
 own original position a 2dp accent indicator marks that original slot, and releasing there
 leaves the document byte-for-byte unchanged (no write, no "Moved · Undo" pill); releasing on
@@ -887,26 +896,42 @@ place the heading there. Dropping "after" a heading or onto a parent targets the
 that heading's section, so the 2dp line matches the actual insertion point. Moving/deleting a heading section cascades through nested
 subheadings/content until the next heading of the same or higher level.
 
-**Swipe to delete** (edit mode only): dragging a row left past ~35% of the view width (or
-96dp) with a quick release deletes that block. A live translation/alpha fade follows the
-finger while a **`RED` row backing with a `CRUST` trash/delete icon on the right** is
-revealed behind the moving row (the row content carries an opaque `BASE` backing so only
-the uncovered right strip shows red + trash); releasing short snaps back. Task delete
+**Multi-select group drag (Todo Edit only):** while multi-select is active, pressing/dragging
+the `≡` handle of **any selected task** starts a group drag of all selected task blocks.
+Selected tasks move together as **one contiguous block** in their original document order
+(for `a,b,c,d` with `b,d` selected, moving up one produces `b,d,a,c`), removing them from
+their original positions and inserting the block at the resolved drop position. Each selected
+task block keeps its exact raw lines/subtree bytes and relative indentation; a selected
+ancestor covers its subtree once (selected descendants are not duplicated). Drop targets are
+before/after unselected task or heading rows (same target snapping and a 2dp accent drop
+indicator; no nesting drop in group drag — use Indent/Outdent ribbon actions for
+indentation). Auto-scroll uses the same edge-ramp rules; releasing at the original effective
+order is a no-op with no write/pill; invalid drops snap back; successful move writes
+atomically with `moveTaskGroup` and shows `Moved · Undo`. Handles remain visible on selected
+rows in Edit mode; View-mode multi-select has no handles (use ribbon Indent/Outdent/Delete/
+Check). Swipe-left delete is disabled during multi-select.
+
+**Swipe to delete** (Todo Edit, not during multi-select): dragging a row left past ~35% of
+the view width (or 96dp) with a quick release deletes that block. A live translation/alpha
+fade follows the finger while a **`RED` row backing with a `CRUST` trash/delete icon on the
+right** is revealed behind the moving row (the row content carries an opaque `BASE` backing
+so only the uncovered right strip shows red + trash); releasing short snaps back. Task delete
 removes the subtree; a heading swipe asks for confirmation when the section contains tasks.
-Content cards / ordinary Markdown lines are protected from swipe delete in v1 (whole-card
-move only). After deletion a small "Deleted · Undo" pill appears bottom-left for ~5 s (or until
-the next edit) and restores the exact original bytes.
+Ordinary Markdown lines are not present in Todo Edit; content changes happen only through
+Full Markdown Edit's raw editor. After deletion a small "Deleted · Undo" pill appears
+bottom-left for ~5 s (or until the next edit) and restores the exact original bytes.
 
 ### 7.4 Menus & dialogs
 
 **Edit-mode task menu (hold `≡` handle):** `AlertDialog` with items (title = task text
 preview): Set state… · Edit text (starts inline editing) · Add task below · Add heading
-below · Move up · Move down · Indent · Outdent · Delete. (View-mode hold on a task opens
-the state bottom sheet. In card mode todo items/headings have no menus (read-only); regular
-Markdown lines have no item handle/menu in v1. Whole-card move is press-and-hold; content
-cards collapse/expand by tapping their header.)
+below · Move up · Move down · Indent · Outdent · Delete. (In Todo View task square tap opens
+the state bottom sheet; task text hold enters multi-select. In Full Markdown View no handles/
+menus exist: task text toggles, square tap or task long-press opens the variant picker;
+heading long-press opens the H1–H6 picker.)
 
-**Heading level picker (hold a heading row/title/chevron):** a framework bottom-sheet
+**Heading level picker (long-press a heading row/title in Todo View, Todo Edit or Full
+Markdown View; also in Edit-mode heading handle menu):** a framework bottom-sheet
 `Dialog` matching the variant sheet (transparent window, `Gravity.BOTTOM`, slide
 animations, dark compact `MANTLE` sheet with 16dp top radius, 40×4dp `SURFACE2` handle,
 ≤50% screen height, bottom nav-inset padding) containing just a **vertical list of H1–H6
@@ -919,7 +944,12 @@ highlighted (`SURFACE1` + accent stroke or accent text). Tapping a row applies
 Change level… (opens the heading level picker) · Add task below heading · Add heading after
 · Move section up/down · Expand/Collapse · Delete section (confirm when it contains tasks).
 
-**Set state picker (bottom sheet, not centered dialog):** opened by holding a task row.
+**Set state picker (bottom sheet, not centered dialog):** opened by tapping a task's
+square/state icon (Todo View/Edit and Full Markdown View), long-pressing a task row/text in
+Full Markdown View, or via the Edit-mode task handle menu "Set state…"; while multi-select is
+active, tapping the square of a selected task applies the chosen variant to all selected
+tasks, and tapping the square of an unselected task applies it only to that task without
+changing selection.
 Implemented as a framework `Dialog` with a transparent window, `Gravity.BOTTOM`, full width,
 and slide-up/slide-down window animations. It uses the reference app's **dark compact**
 sheet palette: sheet background `MANTLE` (`#181825`) with 16dp rounded top corners, side
@@ -955,9 +985,8 @@ CHECKED, no tile is marked selected. Tapping a tile applies that state and dismi
 sheet; tapping outside or Back cancels; external reload/pause dismisses it. Holding does not
 write until a variant is chosen.
 
-**In-place text editing:** no text-edit popup dialogs. Tapping task text or a heading
-title in edit mode (content-card lines are read-only) mounts a styled `EditText` exactly
-over that row's text (same
+**In-place text editing:** no text-edit popup dialogs. In Todo Edit, tapping task text (or a
+heading title) mounts a styled `EditText` exactly over that row's text (same
 color/size/bold, transparent background, no border, text cursor accent), hides the row's
 painted text while editing, and opens the keyboard with the cursor at the end. IME Done or
 losing focus commits the raw inline Markdown (line breaks sanitized to spaces) through
@@ -969,7 +998,8 @@ consumed), scrolling, dragging/reordering, swiping, collapsing/expanding heading
 menus/dialogs/pickers, FABs, or top-bar/file/settings controls — finishes the inline editor,
 removes its cursor and hides the keyboard before the interaction proceeds**, preventing
 cursor/keyboard overlap with other gestures. Empty new items open straight into this inline
-editor.
+editor. Full Markdown Edit uses the full-file raw source editor (§7.2) instead of row
+inline editors.
 
 **Add task (`+` FAB):** immediately appends an **empty task (`- [ ]`) at the very bottom of
 the list/document**, scrolls to the new row if needed, and opens its inline editor with the
@@ -987,21 +1017,36 @@ at the bottom.** "Add heading after / below" add with H1 default next to the cho
 section/task; level can be changed afterward from the heading handle menu or by holding the
 heading to open the level picker.
 
+**Multi-select mode:** long-press task text in Todo View or Todo Edit selects it and swaps
+the ribbon for the selection toolbar (§7.1): close/exit, `N selected`, Check/Uncheck (smart
+toggle: all selected checked → uncheck all to space, else check all using dominant checked
+casing), Delete, Indent, Outdent. Only tapping task text adds/removes selection; heading rows
+cannot be selected; tapping a selected task's square opens the variant picker applying to
+all selected tasks, while an unselected task's square opens it for that task alone without
+changing selection. Check/State/Indent/Outdent apply atomically to the selected task blocks
+(each valid subtree shifted one indent step; outdent stops at column 0; invalid boundary
+items are skipped), keep selection active, and update the ribbon count as needed. Delete
+removes selected task subtrees with a `Deleted · Undo` pill and exits selection. In Todo Edit,
+dragging any selected item's handle group-moves all selected items (§7.3). Back/close exits
+selection; mode/content/file changes or reload clear it.
+
 **Delete:** from menu removes the whole subtree (confirmation states how many tasks are
 included; **heading deletion confirmation counts every task in the cascading section,
 including nested subheadings, and must show the confirm dialog whenever that count is > 0**);
 swipe-delete uses the Undo pill instead (heading swipe also confirms when any cascaded task
-exists).
+exists). Multi-select Delete uses the same Undo pill for the atomic group deletion.
 
 ### 7.5 Edit feedback
 
 - Optimistic local apply, then write; on failure (precondition mismatch, I/O) reload and show
   a short `Toast`.
-- Undo: swipe/delete, drag-reorder, and menu move operations push the pre-edit snapshot to
-  the Undo pill; the pill label reflects the action — **"Deleted · Undo"** for deletions and
-  **"Moved · Undo"** for reorder/move operations — and writes the previous content back
-  (subject to the same file-changed precondition check). At most one-level pill undo; deeper
-  undo is not needed in v1.
+- Undo: swipe/delete, drag-reorder, multi-select actions and menu move operations push the
+  pre-edit snapshot to the Undo pill; the pill label reflects the action — **"Deleted ·
+  Undo"** for deletions and **"Moved · Undo"** for reorder/move operations — and writes the
+  previous content back (subject to the same file-changed precondition check). Full
+  Markdown Edit auto-save keeps one session snapshot and shows **"Edited · Undo"** on exiting
+  Edit when anything changed (PLAN §6.3/§7.2). At most one-level pill undo; deeper undo is
+  not needed.
 
 ### 7.6 Settings: themes & main accent
 
@@ -1067,8 +1112,8 @@ value readout such as `0 dp`/`8 dp`, accent progress/thumb) bound to pref `corne
 (default 0dp = square; range clamped 0–24). Changing it applies live to the Settings screen
 and immediately persists; returning to the main screen/opening dialogs/popups/editors uses
 the new radius everywhere. It drives **all rounded-edge rectangle radii in app UI**:
-cards in card mode, code/table/quote containers, top-bar popup/dropdown/file-selector
-backgrounds, FABs/Undo pill/title ripple mask, buttons/options/rows in Settings,
+callout/table/code/quote containers, raw editor container/selection surfaces, top-bar
+popup/file-selector backgrounds, FABs/Undo pill/title ripple mask, buttons/options/rows in Settings,
 WidgetConfigActivity, WidgetBackgroundEditor, bottom-sheet surfaces/rows/tiles, theme
 preview tiles/icon tiles and editor preview/channel tracks (ellipses/circles, state/action
 vector icon artwork, and the home-screen widget card drawable remain unchanged). At 0dp all
@@ -1294,9 +1339,9 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   changes the global default for widgets without overrides. Theme-color backgrounds resolve
   against that widget's effective theme base.
 - **Widget is complete for its scope — todo-only:** the widget never needs to show more
-  than todo items/headings/categories and ignores full-document content chunks (prose,
-  ordinary bullets, code, tables, quotes, callouts, cards, full-Markdown rendering). It
-  reads the document in Todo view and shows **all visible tasks in exact document order**, including checked tasks
+  than todo items/headings/categories and ignores full-document content and Full Markdown
+  rendering (prose, ordinary bullets, code, tables, quotes, callouts). It
+  reads the document in Todo mode and shows **all visible tasks in exact document order**, including checked tasks
   (`x`/`X`) and every other state, with **no filtering, no reordering, and no item cap**.
   Categories are the document's headings. **The widget respects the document's collapsed
   (`# >`) headings exactly like the app:** a heading collapsed in the file/app renders as a
@@ -1394,8 +1439,9 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
 | Parse, 1 MB pathological file | < 100 ms | Linear-time scanner; tested |
 | Row measure/layout, 1,000 visible rows | < 100 ms; draw only visible rows | StaticLayout caching; clip-bounds draw loop |
 | Continuous work while idle | Poll metadata 1×/s only while resumed; 0 in background | No background services, no alarms, no observers beyond system widget updates; bound RemoteViewsService runs only on host request |
-| Full Markdown chunk projection | Linear O(n) over parsed blocks; < 5 ms typical, < 100 ms 1 MB | Pure single-pass classification/coalescing in `:core`; no per-line copies; content-card collapse skips hidden rows during layout/draw |
+| Full Markdown rendering + table layout | Linear row flattening < 5 ms typical; table cell wrap/layout only for visible tables; scrolling smooth | Continuous flattened rows in `:core` (no chunk/card projection); per-table column widths + cell `StaticLayout`s cached until width/document change; only visible rows/tables draw |
 | Extended Markdown/code highlighting | Highlight only visible code rows; negligible APK growth; no heavy dependency | Tiny built-in token tables/tokenizer in `:core`; cache highlighted spans per visible row; fallback plain monospace if APK/latency budget is threatened |
+| Raw Markdown auto-save | No per-keystroke disk writes; 1.5 s idle debounce, ≤5 s continuous flush | Serialized background writer with full-byte precondition; flush on exit/pause; single session snapshot |
 | Widget update work | < 50 ms, one file read | Category-collapsible RemoteViews tree; all tasks in order including checked |
 | Memory | No bitmaps; vectors only; layouts for visible doc rows | Avoid duplicate document copies except undo stack (bounded) |
 | App icon variants | ~1–2 KB vector XML per variant; no PNG mipmaps | Adaptive icon XML + vector foregrounds sharing Mocha roles |
@@ -1415,10 +1461,12 @@ overhead is pending; no background services/alarms/polling are present.
 **Todo fixtures use task items; full Markdown content is welcome:** device/manual QA
 documents and documentation examples representing actual checklist/todo rows use
 `- [ ] ...` tasks, never plain bullet rows in place of tasks. Now that full Markdown
-reading (Todo/Card modes) is supported, QA fixtures/examples may and should also include
-ordinary Markdown content — plain bullet and numbered/nested lists, prose, tables, code
-blocks, blockquotes, GitHub alerts/Obsidian callouts, links, thematic breaks, comments —
-to exercise full-Markdown rendering; bullets are allowed as regular Markdown content.
+reading (Todo mode and continuous Full Markdown View) is supported, QA fixtures/examples
+may and should also include ordinary Markdown content — plain bullet and numbered/nested
+lists, prose, tables, code blocks, blockquotes, GitHub alerts/Obsidian callouts, links,
+thematic breaks, comments — to exercise full-Markdown rendering; bullets are allowed as
+regular Markdown content. Include a table with long cell text to verify per-cell wrapping
+and GFM alignment.
 
 ### Automated (JVM, `:core`, run with `./gradlew test`)
 
@@ -1438,75 +1486,80 @@ to exercise full-Markdown rendering; bullets are allowed as regular Markdown con
 - **Theme tables:** every built-in theme defines every base role and all 14 accent roles as
   valid `#rrggbb` colors; its default accent role exists; Catppuccin Mocha defaults equal the
   documented hex values; role keys are identical across themes so accent choices carry over.
-- **Full Markdown chunks/cards (Phase 15):** chunk detection over the owner example and
-  messy full documents (headings before content vs immediately before tasks, heading-only
-  chunks, blank-line coalescing, todo/content alternation, nested list trees with/without
-  tasks, task continuations, code fences, comments, tables, blockquotes, thematic breaks,
-  CRLF/BOM/unicode); Todo-view vs All-view row projections; content-card collapse is
-  view-only and leaves bytes unchanged; `moveChunk` surgical diff assertions (only the moved
-  chunk line range changes; move A→B then B→A restores identical bytes); item reorder inside
-  todo cards only headings/tasks; content-card Markdown lines refused individual
-  move/edit/delete; heading `# >` collapse hides cascading content chunks; widget snapshot
-  ignores content chunks. **Extended Markdown tests:** nested/ordered/indented lists and
-  loose lists, links/autolinks/inline code spans, GitHub alerts and all Obsidian callout
-  types/aliases plus `+`/`-` fold markers, nested blockquotes/tables, syntax-highlighter
-  token categories for each supported language and plain fallback, unknown syntax falling
-  back to visible prose.
-
+- **View modes / content-interaction matrix (v0.2.0):** content-mode and edit-mode prefs
+  (`content_mode`, `edit_mode`) produce the four independent combinations; schema-version
+  mismatch clears all prefs and writes current defaults; no Card/chunk projections remain
+  (`MarkdownChunks`/`moveChunk` absent); Todo mode row projection hides every non-todo
+  block while Full Markdown View includes all visible blocks in exact source order; heading
+  `# >` collapse hides cascading headings/content identically across modes; widget snapshot
+  ignores content.
+- **Full Markdown rendering + tables:** nested/ordered/indented lists and loose lists,
+  links/autolinks/inline code spans, GitHub alerts and all Obsidian callout types/aliases
+  plus `+`/`-` fold markers, nested blockquotes, syntax-highlighter token categories for each
+  supported language with plain monospace fallback, unknown syntax falling back to visible
+  prose. Pure table layout tests: header + body cell parsing, GFM alignment left/center/right,
+  column width fitting/distribution at phone widths, per-cell wrapping (long cell text wraps
+  inside its column, not the whole row), row height = tallest cell, empty cells, inline spans
+  in cells, very wide/many-column tables stay within page bounds.
+- **Raw Markdown editor / writes:** 1.5 s idle debounce, max 5 s continuous flush, final flush
+  on edit/mode exit/pause; full-byte precondition rejects stale writes without clobber;
+  BOM + CRLF/LF per untouched line preserved; inserted newlines use dominant terminator;
+  unchanged session no write/pill; session `Edited · Undo` snapshot restores exact
+  pre-session bytes and refuses when file changed externally.
+- **Task gestures / multi-select / group operations:** square tap opens picker (never toggles);
+  text tap toggles in View / inline edits in Edit; text long-press enters/extends selection;
+  only text tap changes selection; selected square applies variant to all selected, unselected
+  square applies only to that task; headings unselectable; heading tap collapse/expand in
+  View, inline edit in Edit, long-press H1–H6 in all rendered modes; Full Markdown View
+  task long-press opens picker and has no multi-select. Ribbon actions smart check/uncheck
+  casing, atomic delete + Undo, group indent/outdent; `moveTaskGroup` surgical-diff tests
+  including `a,b,c,d` selecting `b,d` moved up one → `b,d,a,c`, subtree/selected-descendant
+  dedupe, no-op original order, move back restores exact bytes; scroll-anchor capture/restore
+  across all four mode switches and raw-editor line mapping with hidden-line fallback.
 ### Manual QA checklist (run in ROADMAP Phase 12)
 
 SAF pick + persist across reboot; top-left title shows `select file` with no file and the
 open file's name after picking; title tap with empty history opens the picker; title tap with
 history opens the quick-switch popup anchored at the top-left (not centered) showing each
 file's name plus its full path in small text; tap switches files, long-press forgets a
-non-current entry, current cannot be forgotten, old v1 history entries decode with derived
-paths; no clock/history icon on the ribbon; revoked permission handling; Syncthing edit while app open
-and while closed; widget toggle/edit/conflict; widget after 30-min update; widget categories/collapse+show
-(expand/collapse persists locally, no file write), all checked tasks shown in exact document
-order with no filtering/reordering, checkbox check/uncheck direct, refresh direct, every
-other press opens the app (including heading chevron/empty space and blank card/list
-areas; only heading text toggles collapse), widget background theme/any custom color with
-continuous transparency and sample-widget preview/swatches/colored channel controls
-(invalid color rejected, persists, re-renders live, no outline/border), built-in widget
-config hook screen (APPWIDGET_CONFIGURE Save/Cancel) with per-widget file selection among
-recent items and per-widget theme selection (Follow app theme or any of 22 themes), larger
-color-coded category headings, header row in list, and adapter-only in-place row updates
-that keep the list/scroll visible on toggle/collapse; permission revoked; file deleted;
-rotation; large file scrolling; tap anywhere on a task toggles empty ↔ checked
-(rounded-square checkbox icons, H1 red with no H1–H6 badge before titles; scheduler `<` briefcase, `f` flame, `l` compass, `u`/`d` zigzag stock lines, `w` birthday cake, cancelled gray circle-minus); hold a task opens
-the slide-up dark compact bottom-sheet variant picker as a perfect 5×4 grid of the 20
-variants (unchecked/checked omitted because tap toggles them; row 1 circular badges,
-rows 2–3 right block positive/negative pairs with the positive on the right, remaining cells
-miscellaneous with regular bookmark left of check-bookmark at bottom right; 44dp tiles with
-only the single symbol letter below, no descriptions; sheet `MANTLE`/tiles `SURFACE0`,
-selected tile `SURFACE1` + accent stroke; sheet at most half the screen height; tap sets
-state and dismisses, outside/Back cancels without writing); tap heading collapses; hold
-heading opens the vertical H1–H6 level bottom sheet; view ↔ edit mode toggle; inline
-text editing of task/bullet/heading text (no popup; commits on Done/focus loss, Back
-cancels; keyboard resizes list above IME so bottom rows stay visible and closing the
-keyboard removes the editor cursor; any other touch/gesture/collapse/move/menu/FAB action
-finishes inline editing and hides keyboard/cursor first); landscape header ribbon spans
-full width behind side insets; title tap feedback bounded rounded rect spanning full title bounds from left content edge
-(not a partial circle or into notification area); bottom-appended item scrolled fully into
-view above IME with absolute target + re-scroll on IME resize; + appends empty task at bottom
-of list and opens inline keyboard; H+ appends empty H1 heading at bottom and opens inline
-keyboard, hold H+ picks H1–H6 level to add at bottom; drag-handle reorder
-(including nested subtrees and auto-scroll; "Moved · Undo" pill; items may move before/after any visible heading/task/bullet/prose/code row
-across all sections; grabbing a heading keeps all normal document items/rows visible in
-place and collapses only the dragged heading's own cascading descendant section (child
-headings/content) so only that single heading floats without layout jump, allowing heading
-sections to move among headings across parents or under higher-level parents); heading
-deletion cascades through nested subheadings and counts nested tasks for its confirm
-dialog; swipe-left delete with revealed red backing
-+ trash icon ("Deleted · Undo" pill); holding during scroll never opens the variant
-picker; H+ / + FABs;
-revert via Syncthing; settings: switch every theme live (app, dialogs, widget), pick each
-accent, reset to default, verify persistence after restart and that Mocha + lavender is the
-first-run default; light themes (Latte, Gruvbox Light, Solarized Light) readable; app icon:
-switch each variant from Settings, verify the default matches `art/icons/todo-md-default.svg`,
-launcher updates after refresh, choice survives restart/reboot, no duplicate launcher entries,
-document untouched; airplane mode (everything works); system bars themed.
-
+non-current entry, current cannot be forgotten; no clock/history icon on the ribbon; revoked
+permission handling; Syncthing edit while app open and while closed; widget toggle/edit/
+conflict; widget after 30-min update; widget categories/collapse+show, all checked tasks in
+exact document order, checkbox check/uncheck direct, refresh direct, every other press opens
+the app; widget background theme/custom color/continuous transparency + preview/swatches/
+channel controls; built-in widget config hook (Save/Cancel, per-widget file/theme);
+permission revoked; file deleted; rotation; large file scrolling.
+v0.2.0 modes/UX: incompatible prefs reset clears prefs once and starts at defaults
+(Mocha/lavender, Todo View); content button toggles Todo ↔ Full Markdown and View/Edit
+toggle toggles View ↔ Edit with no long-press actions; all four combinations work and
+scroll-anchor the same source line (including hidden content fallback and raw-editor line
+mapping); Todo View hides all non-todo content; Full Markdown View renders continuous
+document with no card containers; tables have header + aligned columns, grid/header styling,
+and long cell text wraps inside its cell with row height matching the tallest cell; task
+square tap opens the 5×4 20-state sheet (selected state highlighted, no write until chosen,
+outside/Back cancels), task text tap toggles only in View, task text tap inline-edits in
+Todo Edit (no popup; commits Done/focus loss, Back cancels, IME resize/close behavior,
+any other touch finishes editor first); heading tap collapses/expands in View, edits title
+in Todo Edit, long-press opens H1–H6 picker in both Todo and Full Markdown views; Full
+Markdown View task text toggles, square tap and task long-press open state picker, no
+multi-select; task text long-press in Todo View/Edit enters multi-select and swaps ribbon
+(X, N selected, Check/Uncheck, Delete, Indent, Outdent — no Set variant); only text tap
+adds/removes selection; selected square opens picker applying to all selected while
+unselected square affects only that task; selected rows highlighted; headings cannot be
+selected; Check/Uncheck updates checked state/casing atomically, Delete removes selected
+subtrees with Deleted·Undo and exits selection, Indent/Outdent update selected groups
+atomically; dragging any selected handle in Todo Edit moves selection as one block (test
+`a,b,c,d` selecting `b,d` move up one → `b,d,a,c`, original-order no-op, Moved·Undo,
+auto-scroll); swipe delete/red backing/trash + Deleted·Undo still works outside
+multi-select; drag-handle reorder including heading collapse/animation still works; Full
+Markdown Edit raw monospace source editor edits headings/tasks/prose/tables/code; typing
+auto-saves ~1.5 s idle (and every ≤5 s continuous), flush on leaving Edit/mode/file/pause;
+no per-keystroke writes; external change conflict shows banner and does not clobber; exit
+Edit after changes shows one Edited·Undo pill restoring pre-session bytes (and refuses if
+disk changed), no changes → no write/pill; Back saves and returns to Full Markdown View;
+landscape header ribbon; title tap feedback; +/H+ FAB behavior and IME scroll clearance;
+settings theme/accent/roundness/icon/widget editor checks; airplane mode works; system bars
+themed.
 ### Device testing flow (adb, real phone)
 
 The application ID is `com.renderinguser.todomd`; it installs as a separate app from any old
@@ -1577,7 +1630,10 @@ QA is the adb scripts below plus the manual checklist above.
 ## 14. Publishing & GitHub releases
 
 - **Versioning:** tag/release `v0.1.0` for the first public release (`versionName = "0.1.0"`,
-  `versionCode = 1`); follow semantic versioning for later tags.
+  `versionCode = 1`); follow semantic versioning for later tags. The v0.2.0 redesign
+  (Phase 18) bumps to `versionName = "0.2.0"`, `versionCode = 2` and is released after its
+  roadmap completes (owner direction 2026-12-20). Release artifacts use the same
+  `todo.md-v<version>-...` naming/checksums/signing flow and README/CHANGELOG updates.
 - **License:** Apache License 2.0 (`LICENSE` at repo root; README license link).
 - **Release signing:** signed with a dedicated release keystore kept outside the repo
   (`$HOME/.config/todo-md/release.keystore`) and credentials/secrets in an untracked local
@@ -1666,6 +1722,10 @@ never push.
 | Gradle/AGP on NixOS (aapt2 binary) | SDK/build-tools come from nixpkgs `androidenv`; if AGP fetches its own aapt2, pin `android.aapt2FromMavenOverride` or set `android.builder.sdkDownload=false` in the devShell |
 | Kotlin stdlib bloating APK | R8 full mode, release minify + shrinkResources; check APK with `unzip -l` |
 | Extended Markdown/callout/syntax-highlighting parser bloating APK or slowing layout | Tiny pure-Kotlin tokenizer/tables in `:core`, no third-party dependency; highlight only visible rows, cache spans; check release APK/time budgets and fallback to plain code rendering if threatened |
+| Table layout cost/incorrect wrapping on narrow screens | Pure column-width algorithm + per-cell `StaticLayout` unit tests; cache measured tables; device-check long cell text, alignment, many columns |
+| Raw editor auto-save clobbering Syncthing changes or writing every keystroke | 1.5 s debounce + ≤5 s periodic + exit flush; full-byte precondition before each write; conflict banner aborts save; single session Undo snapshot |
+| Multi-select group drag corrupting nested lists or duplicating subtrees | Pure `moveTaskGroup` core operation with surgical-diff/property tests; drop targets only before/after unselected rows; no-op/restore verification; device gesture QA |
+| Prefs schema reset deleting needed settings unexpectedly | Documented v0.2.0 reset is accepted; reset all app prefs on schema mismatch; never touch Markdown files/storage permissions; widget fallback verified |
 | No physical phone attached during automated work | `dev-deploy.sh`/`device-smoke.sh` fail fast with device-list hints before building; device-only QA items stay unticked as "not run — no device"; smoke artifacts + manual checklist are recorded whenever a device is available |
 
 ---
@@ -1683,15 +1743,19 @@ never push.
 7. Placeholder glyphs for `S`/`w` (and any other state whose reference glyph is ambiguous)
    use the nearest sensible Material-style vector; state names can be adjusted later without
    touching the file format.
-8. Full Markdown view modes: **Todo view** is the default (headings/tasks only, content
-   chunks hidden); **All view** shows all chunks as cards, content cards expanded by default
-   and collapsible as view-only session state; headings always count as todo-relevant with
-   the special grouping rule in §4.6; All-view cards and todo items/headings reorder in edit
-   mode, ordinary Markdown content lines are read-only in v1 — defaults recorded from owner
-   direction 2026-12-18, change later if desired.
+8. v0.2.0 modes (owner direction 2026-12-20): Card view/chunks removed; independent content
+   toggle (Todo mode default ↔ Full Markdown mode) and View/Edit toggle; Full Markdown View
+   is continuous rendered Markdown with proper table-cell wrapping and no cards/chunk moves;
+   Full Markdown Edit is a raw source editor with 1.5 s idle auto-save (≤5 s continuous
+   flush), full-byte precondition conflict handling, and one `Edited · Undo` session snapshot
+   on exit; prefs schema reset (no migration); task UX: square opens variant picker, text
+   tap toggles (View) or inline-edits (Todo Edit), text hold multi-selects in Todo View/Edit
+   with ribbon actions (Check/Uncheck, Delete, Indent, Outdent) and group handle drag, heading
+   tap collapses in View/edits in Todo Edit/long-press H1–H6; Full Markdown View has no
+   multi-select and task long-press opens the picker; widget remains todo-only. Release as
+   v0.2.0 after roadmap completion.
 9. Full Markdown reading scope: full Markdown + extended Markdown including Obsidian and
    GitHub callouts/alerts, nested/indented unordered and ordered lists, links/autolinks,
-   inline code and fenced code syntax highlighting via a lightweight built-in tokenizer
-   (fallback to plain monospace if budget-threatened); full-Markdown toggle is its own
-   dedicated ribbon button; widget is complete and remains todo-only — recorded from owner
-   direction 2026-12-18.
+   inline code, GFM tables with proper cell wrapping/alignment, and fenced code syntax
+   highlighting via a lightweight built-in tokenizer (fallback to plain monospace if
+   budget-threatened).
