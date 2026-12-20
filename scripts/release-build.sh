@@ -17,7 +17,7 @@ Build signed release APKs for todo.md and verify them:
   - loads signing vars from ~/.config/todo-md/release.env (or existing env)
   - runs ./gradlew test assembleRelease
   - copies universal + armeabi-v7a/arm64-v8a/x86/x86_64 APKs into dist/ as
-    todo.md-v<version>-<variant>.apk
+    todo.md-v<version>-android-<abi>.apk and todo.md-v<version>-universal.apk
   - checks signatures, size budget and permissions, writes SHA256SUMS.txt
 USAGE
 }
@@ -78,7 +78,12 @@ find_apk() {
 declare -a VARIANTS=("universal" "armeabi-v7a" "arm64-v8a" "x86" "x86_64")
 for variant in "${VARIANTS[@]}"; do
   src="$(find_apk "$variant")"
-  dest="$DIST/todo.md-$TAG-$variant.apk"
+  if [ "$variant" = "universal" ]; then
+    name="todo.md-$TAG-universal.apk"
+  else
+    name="todo.md-$TAG-android-$variant.apk"
+  fi
+  dest="$DIST/$name"
   cp "$src" "$dest"
   echo "==> Verifying $(basename "$dest")"
   "$APKSIGNER" verify --verbose "$dest" >/dev/null

@@ -18,10 +18,10 @@ Download the latest APK from the
 | File | Notes |
 |---|---|
 | `todo.md-v0.1.0-universal.apk` | **Recommended** — works on all Android architectures (arm64-v8a, armeabi-v7a, x86, x86_64) |
-| `todo.md-v0.1.0-arm64-v8a.apk` | Architecture-tagged build (64-bit ARM) |
-| `todo.md-v0.1.0-armeabi-v7a.apk` | Architecture-tagged build (32-bit ARM) |
-| `todo.md-v0.1.0-x86_64.apk` | Architecture-tagged build (x86_64) |
-| `todo.md-v0.1.0-x86.apk` | Architecture-tagged build (x86) |
+| `todo.md-v0.1.0-android-arm64-v8a.apk` | Architecture-tagged build (64-bit ARM) |
+| `todo.md-v0.1.0-android-armeabi-v7a.apk` | Architecture-tagged build (32-bit ARM) |
+| `todo.md-v0.1.0-android-x86_64.apk` | Architecture-tagged build (x86_64) |
+| `todo.md-v0.1.0-android-x86.apk` | Architecture-tagged build (x86) |
 
 - Requires **Android 8.0 or newer** (API 26+).
 - Sideload by opening the downloaded APK and allowing installation from your browser/file
