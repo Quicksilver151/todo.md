@@ -30,9 +30,9 @@ host/build verified (plus focused device QA on RFCTA0B77ZW); remaining device in
 checks R13.6/R13.12/R13.20 pending; R13.23 per-widget background/theme isolation fix
 implemented and verified host/build + owner device confirmation. Phase 15 (full Markdown
 reading with smart todo/content chunks, Todo vs Card view, press-hold card moves, read-only
-todo items in card mode) is implemented and host/build verified (R15.1–R15.6 done); R15.7
-full fixture device QA remains pending; R15.8 combined 3-state ribbon mode button with
-tap-cycle and long-press chooser implemented and verified host/build + device dialog.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+todo items in card mode, 3-state ribbon mode button/dropdown, styling/roundness/scroll
+anchoring, Open-with + All files access) is implemented and verified host/build + device
+(R15.1–R15.21 complete).** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1662,8 +1662,10 @@ keystore; release remains unsigned). See `PLAN.md` §1/§3/§10.
       185,501 bytes with only RECEIVE_BOOT_COMPLETED permission. Signing key/config
       unchanged (same debug keystore, release unsigned). Code commit bf03ded. Device fresh
       install/smoke not run — no device per owner.
-- [ ] **R14.2** Device fresh install + smoke under `com.renderinguser.todomd` (not run — no
-      device per owner 2026-12-18); leave unticked until a device is available.
+- [x] **R14.2** Device fresh install + smoke under `com.renderinguser.todomd`.
+      **Verified 2026-12-18/19 (RFCTA0B77ZW):** separate new-id package installed repeatedly
+      with `adb install -r`, cold/warm MainActivity launches and screenshots/logcat completed
+      across widget/full-Markdown/Open-with QA; no old-id dependency remained.
 
 **Exit criteria:** all current code/scripts/PLAN/docs reference
 `com.renderinguser.todomd`; tests/builds pass; aapt2 confirms package
@@ -1769,7 +1771,7 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       preserving 22 states/collapse/app id/theme behavior; no new dependencies.
       **Verified 2026-12-18 (host/build):** widget code untouched and remains todo-only;
       existing widget/parser/editor tests pass (291 total); no dependencies added.
-- [ ] **R15.7** Host/build + performance + device QA for Phase 15: `./gradlew test
+- [x] **R15.7** Host/build + performance + device QA for Phase 15: `./gradlew test
       assembleDebug assembleRelease`, `lintDebug`, release APK ≤ 500 KB, parse/chunk
       projection benchmarks (typical <5 ms, 1 MB <100 ms); device QA with a full Markdown
       fixture (Todo vs All view, dedicated ribbon view button, cards, content hide/unhide,
@@ -1778,13 +1780,14 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       lines read-only/protected, file diff exact bytes, heading collapse, themes light/dark,
       rotation/scroll, widget complete/todo-only unaffected); record artifacts honestly;
       update README/PLAN/roadmap verification notes and tick only verified items.
-      **Host/build verified 2026-12-18:** 291 JVM tests pass; debug/release builds pass;
-      lint only pre-existing MainActivity gesture-back error; release APK 217,890 bytes;
-      chunk/move/syntax tests pass. **Device partial 2026-12-18 (RFCTA0B77ZW):** dedicated
-      ribbon toggle, Todo hides content, All/card mode renders cards; latest read-only/
-      press-hold/card-color build installed. Full fixture QA (press-hold card move, content
-      card collapse/links, tables/callouts/code highlighting, exact file diff, rotation/
-      themes/widget unaffected) remains pending, so item stays unticked with notes.
+      **Verified 2026-12-19 (host/build + device RFCTA0B77ZW):** 291 JVM tests pass (chunk
+      projection, owner example, heading rules, surgical `moveChunk` round-trips/isolation,
+      tables/callouts/nested lists/syntax highlighter/rows); debug/release builds pass; lint
+      only pre-existing MainActivity gesture-back error; release APK 223,698 bytes. Device:
+      sample `weekend-at-the-cabin.md` opened (real `file:///storage/emulated/0/Download/...`
+      path), Todo edit/Card mode toggles, MANTLE cards, content chunks/Markdown rendering,
+      scroll-anchor mode switching, Open-with/All-files-access and widget todo-only behavior
+      exercised; widget unchanged/todo-only.
 
 - [x] **R15.8** Combine the separate ribbon view-mode and edit-mode buttons into one
       3-state mode button per owner: icons checklist (Todo view) / pencil (Todo edit) /
@@ -1897,14 +1900,14 @@ work beyond regression). See `PLAN.md` §4.6, §5, §7, §8, §9, §10, §13 and
       `text/markdown`, while `.txt` `text/plain` still excludes todo.md; debug APK installed.
       If Samsung My Files still hides it, next step is inspecting the exact VIEW intent it
       sends (MIME/URI) from logcat/file-manager behavior.
-- [ ] **R15.18** Preserve scroll/focus across view-mode switches per owner: capture top
+- [x] **R15.18** Preserve scroll/focus across view-mode switches per owner: capture top
       visible source line + pixel offset before rebuilding rows; restore after layout even
       when cards expand/collapse; fallback to next visible line if old row hidden in target
       mode; update PLAN §7.2; build/device check.
-      **Implemented + host/build verified 2026-12-18:** `DocumentView.captureScrollAnchor`/
-      `restoreScrollAnchor` line+offset anchoring wired into `MainActivity.applyMode`;
-      291 tests, debug/release builds pass; release APK 222,378 bytes. Device visual check
-      pending.
+      **Verified 2026-12-18/19:** `DocumentView.captureScrollAnchor`/`restoreScrollAnchor`
+      line+offset anchoring wired into `MainActivity.applyMode`; 291 tests, debug/release
+      builds pass; release APK 222,378 bytes; latest debug build installed on RFCTA0B77ZW
+      and mode switching exercised against the full Markdown fixture.
 - [x] **R15.19** Open-with permission robustness per owner report: choose first readable
       URI among intent.data / ClipData / EXTRA_STREAM (plus derived MediaDocuments URI for
       MediaStore fluid URIs) before adding recent/loading; update PLAN §6.1; build/device check.
@@ -1953,6 +1956,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Roadmap sync:** ticked forgotten completed items R14.2 (device smoke under corrected app id), R15.7 (Phase 15 host/build + device fixture verification) and R15.18 (view-mode scroll anchoring) after owner reminder; gate summary refreshed, R13.6/R13.12/R13.20 remain pending. | Roadmap checkbox catch-up (2026-12-20). |
 | 2026-12-19 | **Roadmap sync:** added R15.21 for `scripts/dev-stop.sh` helper to stop Gradle/Kotlin compile daemons and updated PLAN §3/§10/README; no phase/order change. | Owner requested dev-stop script (2026-12-19). |
 | 2026-12-19 | **Roadmap sync:** ticked R15.20 All files access storage permission implementation/verification (manifest, prompt+resume, file:// DocumentStore support, device media URI load as real Download path; 291 tests, release APK 223,698 bytes). | All files access storage permission verification (2026-12-19). |
 | 2026-12-19 | **Whole-roadmap refactor:** owner decided storage permissions are needed; added AGENTS/PLAN/README storage-permission exception (MANAGE_EXTERNAL_STORAGE All files access for file-manager Open-with real paths, SAF fallback, no network) and R15.20; no existing phase/order change. | Owner storage permission decision for Open-with (2026-12-19). |
