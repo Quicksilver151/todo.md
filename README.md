@@ -8,7 +8,36 @@ No account, no cloud, no network.
 
 ## Repository availability
 
+Source and releases live at **https://github.com/Quicksilver151/todo.md**.
+
 ## Installation
+
+Download the latest APK from the
+[Releases page](https://github.com/Quicksilver151/todo.md/releases/latest):
+
+| File | Notes |
+|---|---|
+| `todo.md-v0.1.0-universal.apk` | **Recommended** — works on all Android architectures (arm64-v8a, armeabi-v7a, x86, x86_64) |
+| `todo.md-v0.1.0-arm64-v8a.apk` | Architecture-tagged build (64-bit ARM) |
+| `todo.md-v0.1.0-armeabi-v7a.apk` | Architecture-tagged build (32-bit ARM) |
+| `todo.md-v0.1.0-x86_64.apk` | Architecture-tagged build (x86_64) |
+| `todo.md-v0.1.0-x86.apk` | Architecture-tagged build (x86) |
+
+- Requires **Android 8.0 or newer** (API 26+).
+- Sideload by opening the downloaded APK and allowing installation from your browser/file
+  manager, or install over USB:
+  ```sh
+  adb install -r todo.md-v0.1.0-universal.apk
+  ```
+- Releases are signed with the project release key; install updates over an existing release
+  build normally. Keep the existing app installed when updating.
+- **Permissions / privacy:** no internet or network permission; files opened through the
+  system picker use persisted SAF permissions. `MANAGE_EXTERNAL_STORAGE` ("All files access")
+  is optional and only requested when opening Markdown files from a file manager whose
+  temporary URI permission cannot be used; you can decline and pick files via SAF instead.
+  `RECEIVE_BOOT_COMPLETED` refreshes the home-screen widget after reboot.
+- Verify downloads with `todo.md-v0.1.0-SHA256SUMS.txt` on the release page.
+- License: [Apache License 2.0](LICENSE). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Build and run
 
@@ -24,8 +53,8 @@ platform-tools) — no Android Studio required. From the repository root:
 ```sh
 ./gradlew test             # JVM tests for :core and :app
 ./gradlew assembleDebug    # build app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease  # minified, shrunk release build
-                           # (app/build/outputs/apk/release/app-release-unsigned.apk; sign before installing)
+./gradlew assembleRelease  # minified, shrunk release build (signed if release env vars set)
+scripts/release-build.sh   # sign, build universal + ABI APKs, verify, checksums in dist/
 
 # On a phone with USB debugging (or after `adb connect <ip>:<port>` for wireless):
 scripts/dev-deploy.sh      # quick debug deploy: build, adb install -r, launch on the phone

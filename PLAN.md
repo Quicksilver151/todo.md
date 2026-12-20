@@ -96,6 +96,8 @@ Rejected alternatives:
 
 ```
 todo-md/
+├── LICENSE                     # Apache License 2.0
+├── CHANGELOG.md                # user-facing release notes / version history
 ├── PLAN.md                     # full app specification (source of truth for WHAT)
 ├── ROADMAP.md                  # phased, checkbox-driven integration process (see §11)
 ├── AGENTS.md                   # agent workflow, testing rules, commit format
@@ -105,7 +107,8 @@ todo-md/
 ├── scripts/
 │   ├── dev-deploy.sh           # quick debug build → adb install -r → launch MainActivity
 │   ├── device-smoke.sh         # adb smoke: launch/resumed/crash/pid/screenshot + logs
-│   └── dev-stop.sh             # stop lingering host Gradle/Kotlin compile daemons
+│   ├── dev-stop.sh             # stop lingering host Gradle/Kotlin compile daemons
+│   └── release-build.sh        # signed universal + ABI APKs + checksums in dist/
 ├── flake.nix                   # devShell: JDK 21, Gradle, Android SDK 36, platform-tools
 ├── flake.lock
 ├── .envrc                      # `use flake` (direnv, optional)
@@ -1565,6 +1568,45 @@ QA is the adb scripts below plus the manual checklist above.
   not happen. Host tests (`./gradlew test`) still run and pass without a device.
 - If instrumentation tests are ever wanted, propose a framework-only runner + test-only JUnit
   in this plan with owner approval first.
+
+---
+
+## 14. Publishing & GitHub releases
+
+- **Versioning:** tag/release `v0.1.0` for the first public release (`versionName = "0.1.0"`,
+  `versionCode = 1`); follow semantic versioning for later tags.
+- **License:** Apache License 2.0 (`LICENSE` at repo root; README license link).
+- **Release signing:** signed with a dedicated release keystore kept outside the repo
+  (`$HOME/.config/todo-md/release.keystore`) and credentials/secrets in an untracked local
+  env file (`$HOME/.config/todo-md/release.env`, chmod 600); Gradle reads
+  `TODO_MD_KEYSTORE_PATH`, `TODO_MD_KEYSTORE_PASSWORD`, `TODO_MD_KEY_ALIAS`,
+  `TODO_MD_KEY_PASSWORD`. Never commit keystores/passwords; `.gitignore` covers
+  `keystore.properties`, `*.jks`, `*.keystore`, `dist/`. Release builds without env vars stay
+  unsigned (dev-only). Verify signatures/cert SHA-256 with `apksigner`.
+- **APK formats:** configure Gradle ABI splits for `armeabi-v7a`, `arm64-v8a`, `x86`,
+  `x86_64` plus `isUniversalApk = true`. Even though the app has no native libs, publish the
+  per-ABI APKs and the universal APK. Standard artifact naming (app name `todo.md` followed
+  by version + standard ABI/variant):
+  - `todo.md-v0.1.0-universal.apk` (recommended for most users)
+  - `todo.md-v0.1.0-arm64-v8a.apk`
+  - `todo.md-v0.1.0-armeabi-v7a.apk`
+  - `todo.md-v0.1.0-x86_64.apk`
+  - `todo.md-v0.1.0-x86.apk`
+  - `todo.md-v0.1.0-SHA256SUMS.txt` (generated in `dist/`, gitignored)
+- **Release build script:** `scripts/release-build.sh` runs the full host gate
+  (`test`, `assembleRelease` with signing env loaded from `~/.config/todo-md/release.env`),
+  checks APK signatures/cert, size ≤500 KB, manifest permissions, copies/renames outputs into
+  `dist/`, and writes SHA-256 checksums. `--help` supported; re-execs inside Nix devShell
+  when Java is missing.
+- **GitHub release (simpler local flow):** commit release docs/version, tag `v0.1.0`, push
+  branch + tag only when the owner explicitly asks, then `gh release create v0.1.0
+  dist/todo.md-v0.1.0-*.apk dist/todo.md-v0.1.0-SHA256SUMS.txt --title "todo.md v0.1.0"
+  --notes-file <release-notes>`. Release notes include supported Android version, permission
+  disclosure (offline/no INTERNET; optional All files access), asset table, checksums and
+  signing cert fingerprint. Re-download assets and verify checksums/signatures after publish.
+- **Docs:** README `Repository availability` + `Installation`, permissions/privacy, license;
+  CHANGELOG entries; release signing/process rules also recorded in `AGENTS.md` and
+  `ROADMAP.md`.
 
 ---
 

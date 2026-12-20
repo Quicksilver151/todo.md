@@ -32,7 +32,8 @@ implemented and verified host/build + owner device confirmation. Phase 15 (full 
 reading with smart todo/content chunks, Todo vs Card view, press-hold card moves, read-only
 todo items in card mode, 3-state ribbon mode button/dropdown, styling/roundness/scroll
 anchoring, Open-with + All files access) is implemented and verified host/build + device
-(R15.1–R15.21 complete).** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+(R15.1–R15.21 complete). Phase 16 (GitHub v0.1.0 signed APK release, Apache-2.0, ABI +
+universal naming/checksums) is in progress.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1950,12 +1951,44 @@ artifacts recorded or honestly marked not run.
 
 ---
 
+## Phase 16 — Publishing & GitHub APK release (owner request)
+
+Goal: publish signed `v0.1.0` GitHub release APKs with Apache-2.0 license, standard
+`todo.md` asset naming, per-ABI + universal APKs and SHA-256 checksums using the local
+signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
+
+- [ ] **R16.1** Release metadata/docs: Apache-2.0 `LICENSE`, `CHANGELOG.md` v0.1.0, README
+      Repository availability/Installation/permissions/privacy/license, PLAN §3/§14, AGENTS
+      release rules, ROADMAP Phase 16; confirm version `0.1.0`/versionCode 1.
+- [ ] **R16.2** Release signing: generate dedicated keystore + credentials outside repo
+      (`~/.config/todo-md/release.keystore`, `release.env` chmod 600), configure Gradle
+      signing from env vars (`TODO_MD_KEYSTORE_PATH/PASSWORD`, `TODO_MD_KEY_ALIAS`,
+      `TODO_MD_KEY_PASSWORD`), keep unsigned dev fallback, update `.gitignore` for
+      keystores/dist, verify signed APK with `apksigner`.
+- [ ] **R16.3** ABI + universal outputs: Gradle `splits.abi` for `armeabi-v7a`, `arm64-v8a`,
+      `x86`, `x86_64` with `isUniversalApk=true`; add `scripts/release-build.sh` to build,
+      verify size/signature/manifest/no secrets, rename to
+      `todo.md-v0.1.0-<abi|universal>.apk`, emit `todo.md-v0.1.0-SHA256SUMS.txt` in `dist/`.
+- [ ] **R16.4** Host/device verification: full tests/debug/release/lint/APK size;
+      `apksigner verify` + cert fingerprint; `aapt2` permissions; install signed universal
+      APK on device/smoke if available; verify all 5 APK assets + checksums.
+- [ ] **R16.5** Prepare local release commit + annotated tag `v0.1.0`; publish push/tag and
+      `gh release create` only after explicit owner go-ahead; re-download assets and verify
+      checksums/signature; record release URL/hashes in roadmap notes.
+
+**Exit criteria:** signed `v0.1.0` APKs (universal + 4 ABIs) and SHA256SUMS built/verified,
+docs/license/license metadata complete, local release tag prepared; GitHub push/release
+executed only when owner explicitly asks.
+
+---
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Whole-roadmap refactor:** owner approved publishing decisions: tag `v0.1.0`, Apache License 2.0, simpler local signing + `gh release create`, emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) + universal APKs named `todo.md-...` with SHA256SUMS. Added Phase 16 R16.1–R16.5 and updated PLAN §3/§14/AGENTS/README/CHANGELOG; no existing phase/order change. | Owner GitHub APK release decisions (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked forgotten completed items R14.2 (device smoke under corrected app id), R15.7 (Phase 15 host/build + device fixture verification) and R15.18 (view-mode scroll anchoring) after owner reminder; gate summary refreshed, R13.6/R13.12/R13.20 remain pending. | Roadmap checkbox catch-up (2026-12-20). |
 | 2026-12-19 | **Roadmap sync:** added R15.21 for `scripts/dev-stop.sh` helper to stop Gradle/Kotlin compile daemons and updated PLAN §3/§10/README; no phase/order change. | Owner requested dev-stop script (2026-12-19). |
 | 2026-12-19 | **Roadmap sync:** ticked R15.20 All files access storage permission implementation/verification (manifest, prompt+resume, file:// DocumentStore support, device media URI load as real Download path; 291 tests, release APK 223,698 bytes). | All files access storage permission verification (2026-12-19). |

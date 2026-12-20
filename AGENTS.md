@@ -50,7 +50,14 @@ to plan sections when useful.
   permission use scoped to opening/reading/writing the user's Markdown files; add no other
   storage/unrelated permissions and record any change here and in `PLAN.md`.
 - **Never commit generated or local files** (`build/`, `.gradle/`, `local.properties`,
-  `*.apk`, IDE files); `.gitignore` covers them. Do not commit APKs/binaries.
+  `*.apk`, `dist/`, keystores, signing properties, IDE files); `.gitignore` covers them. Do
+  not commit APKs/binaries or release secrets.
+- **Release signing/publishing:** release keystore + credentials live outside the repo
+  (`~/.config/todo-md/`); Gradle reads `TODO_MD_KEYSTORE_*` env vars via
+  `scripts/release-build.sh`. Verify signed APKs with `apksigner`, check permissions/size,
+  generate SHA-256 checksums in `dist/`, and publish only from explicit owner instruction
+  (never push/tag or run `gh release create` without that explicit ask in the current
+  message). Release artifacts use `todo.md-v<version>-<abi|universal>.apk` naming.
 - **Do not edit the Markdown document format out of the spec.** Byte-preservation is the
   product; see section 6.
 
@@ -274,6 +281,7 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 - `ROADMAP.md` — the phased checklist; work top-down and only on unticked items.
 - `PLAN.md` §10 — test requirements, manual QA checklist and the adb device testing flow.
 - `scripts/dev-deploy.sh`, `scripts/device-smoke.sh` — quick phone deploy and adb smoke gate.
+- `scripts/dev-stop.sh`, `scripts/release-build.sh` — stop dev daemons; signed release APKs/checksums.
 - `flake.nix` / `flake.lock` — pinned devShell (JDK 21, Gradle, Android SDK 36).
 - `README.md` — user-facing docs; keep its feature list in sync with user-visible changes.
 
