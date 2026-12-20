@@ -33,7 +33,8 @@ reading with smart todo/content chunks, Todo vs Card view, press-hold card moves
 todo items in card mode, 3-state ribbon mode button/dropdown, styling/roundness/scroll
 anchoring, Open-with + All files access) is implemented and verified host/build + device
 (R15.1–R15.21 complete). Phase 16 (GitHub v0.1.0 signed APK release, Apache-2.0, ABI +
-universal naming/checksums) is in progress.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+universal naming/checksums) is complete and published at
+https://github.com/Quicksilver151/todo.md/releases/tag/v0.1.0.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -1992,9 +1993,18 @@ signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
       SHA-256SUMS generated; lint only pre-existing MainActivity gesture-back error. No
       Android device attached at publish time, so signed-APK device smoke not rerun here
       (owner QA previously confirmed build behavior).
-- [ ] **R16.5** Prepare local release commit + annotated tag `v0.1.0`; publish push/tag and
+- [x] **R16.5** Prepare local release commit + annotated tag `v0.1.0`; publish push/tag and
       `gh release create` only after explicit owner go-ahead; re-download assets and verify
       checksums/signature; record release URL/hashes in roadmap notes.
+      **Verified 2026-12-20:** annotated tag `v0.1.0` pushed and GitHub release published at
+      https://github.com/Quicksilver151/todo.md/releases/tag/v0.1.0 with six assets
+      (`todo.md-v0.1.0-universal.apk`, `-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`,
+      `-x86.apk`, `-SHA256SUMS.txt`; APKs 227,794 bytes each). Re-downloaded all assets:
+      `sha256sum -c` all OK (SHA-256
+      `43edf9aeb345abdff6b4eec0ed3e16b5ccf1d86ddf318731c83bebd509118302`), apksigner
+      verifies `CN=todo.md` cert SHA-256
+      `8e2244455c2a262120eb5aba6129bc474d7af5fbe0cfc3b6d766eb11ead8951e`; release is
+      published (not draft/prerelease).
 
 **Exit criteria:** signed `v0.1.0` APKs (universal + 4 ABIs) and SHA256SUMS built/verified,
 docs/license/license metadata complete, local release tag prepared; GitHub push/release
@@ -2008,6 +2018,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Roadmap sync:** ticked R16.5 after publishing GitHub release v0.1.0 (six assets, SHA256SUMS all verified, apksigner cert verified; release URL recorded). Phase 16 complete. | GitHub release v0.1.0 publication verification (2026-12-20). |
 | 2026-12-20 | **Whole-roadmap refactor:** owner approved publishing decisions: tag `v0.1.0`, Apache License 2.0, simpler local signing + `gh release create`, emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) + universal APKs named `todo.md-...` with SHA256SUMS. Added Phase 16 R16.1–R16.5 and updated PLAN §3/§14/AGENTS/README/CHANGELOG; no existing phase/order change. | Owner GitHub APK release decisions (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked forgotten completed items R14.2 (device smoke under corrected app id), R15.7 (Phase 15 host/build + device fixture verification) and R15.18 (view-mode scroll anchoring) after owner reminder; gate summary refreshed, R13.6/R13.12/R13.20 remain pending. | Roadmap checkbox catch-up (2026-12-20). |
 | 2026-12-19 | **Roadmap sync:** added R15.21 for `scripts/dev-stop.sh` helper to stop Gradle/Kotlin compile daemons and updated PLAN §3/§10/README; no phase/order change. | Owner requested dev-stop script (2026-12-19). |
