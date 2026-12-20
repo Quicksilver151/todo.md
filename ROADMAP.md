@@ -1957,21 +1957,41 @@ Goal: publish signed `v0.1.0` GitHub release APKs with Apache-2.0 license, stand
 `todo.md` asset naming, per-ABI + universal APKs and SHA-256 checksums using the local
 signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
 
-- [ ] **R16.1** Release metadata/docs: Apache-2.0 `LICENSE`, `CHANGELOG.md` v0.1.0, README
+- [x] **R16.1** Release metadata/docs: Apache-2.0 `LICENSE`, `CHANGELOG.md` v0.1.0, README
       Repository availability/Installation/permissions/privacy/license, PLAN §3/§14, AGENTS
       release rules, ROADMAP Phase 16; confirm version `0.1.0`/versionCode 1.
-- [ ] **R16.2** Release signing: generate dedicated keystore + credentials outside repo
+      **Verified 2026-12-20:** docs commit 9f0b3c4 with Apache LICENSE, CHANGELOG v0.1.0,
+      README Repository availability/Installation/permissions/license, PLAN §3/§14,
+      AGENTS release rules and Phase 16 roadmap; `versionName=0.1.0`, `versionCode=1`.
+- [x] **R16.2** Release signing: generate dedicated keystore + credentials outside repo
       (`~/.config/todo-md/release.keystore`, `release.env` chmod 600), configure Gradle
       signing from env vars (`TODO_MD_KEYSTORE_PATH/PASSWORD`, `TODO_MD_KEY_ALIAS`,
       `TODO_MD_KEY_PASSWORD`), keep unsigned dev fallback, update `.gitignore` for
       keystores/dist, verify signed APK with `apksigner`.
-- [ ] **R16.3** ABI + universal outputs: Gradle `splits.abi` for `armeabi-v7a`, `arm64-v8a`,
+      **Verified 2026-12-20:** dedicated RSA-4096 release keystore + chmod-600
+      `~/.config/todo-md/release.env` created outside repo; `app/build.gradle.kts` signing
+      config reads `TODO_MD_KEYSTORE_*` env vars; `.gitignore` covers `dist/`,
+      `keystore.properties`, `*.jks`, `*.keystore`; apksigner verifies release APK
+      (cert SHA-256 `8e2244455c2a262120eb5aba6129bc474d7af5fbe0cfc3b6d766eb11ead8951e`,
+      DN `CN=todo.md, OU=Release, O=todo.md, C=MY`).
+- [x] **R16.3** ABI + universal outputs: Gradle `splits.abi` for `armeabi-v7a`, `arm64-v8a`,
       `x86`, `x86_64` with `isUniversalApk=true`; add `scripts/release-build.sh` to build,
       verify size/signature/manifest/no secrets, rename to
       `todo.md-v0.1.0-<abi|universal>.apk`, emit `todo.md-v0.1.0-SHA256SUMS.txt` in `dist/`.
-- [ ] **R16.4** Host/device verification: full tests/debug/release/lint/APK size;
+      **Verified 2026-12-20:** Gradle emits universal + `armeabi-v7a`, `arm64-v8a`, `x86`,
+      `x86_64` signed release APKs (all 227,794 bytes since no native libs);
+      `scripts/release-build.sh` builds/verifies/copies all five to `dist/` as
+      `todo.md-v0.1.0-<variant>.apk` and writes `todo.md-v0.1.0-SHA256SUMS.txt` (SHA-256
+      `43edf9aeb345abdff6b4eec0ed3e16b5ccf1d86ddf318731c83bebd509118302` each).
+- [x] **R16.4** Host/device verification: full tests/debug/release/lint/APK size;
       `apksigner verify` + cert fingerprint; `aapt2` permissions; install signed universal
       APK on device/smoke if available; verify all 5 APK assets + checksums.
+      **Verified 2026-12-20 (host/build):** 291 JVM tests pass; release script built/signed
+      all five APKs; `apksigner verify` passes; `aapt2 dump permissions` shows only
+      `RECEIVE_BOOT_COMPLETED` + `MANAGE_EXTERNAL_STORAGE`; sizes 227,794 B (≤500 KB);
+      SHA-256SUMS generated; lint only pre-existing MainActivity gesture-back error. No
+      Android device attached at publish time, so signed-APK device smoke not rerun here
+      (owner QA previously confirmed build behavior).
 - [ ] **R16.5** Prepare local release commit + annotated tag `v0.1.0`; publish push/tag and
       `gh release create` only after explicit owner go-ahead; re-download assets and verify
       checksums/signature; record release URL/hashes in roadmap notes.
