@@ -34,7 +34,9 @@ todo items in card mode, 3-state ribbon mode button/dropdown, styling/roundness/
 anchoring, Open-with + All files access) is implemented and verified host/build + device
 (R15.1–R15.21 complete). Phase 16 (GitHub v0.1.0 signed APK release, Apache-2.0, ABI +
 universal naming/checksums) is complete and published at
-https://github.com/Quicksilver151/todo.md/releases/tag/v0.1.0.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+https://github.com/Quicksilver151/todo.md/releases/tag/v0.1.0. Phase 17 (README media
+showcase: selected screenshots/GIFs, stitched groups, transparent theme/transparency sheets
+and Showcase section) is complete and integrated into README.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2014,6 +2016,103 @@ signing/gh-release flow. See `PLAN.md` §14, README and CHANGELOG.
       dist (`todo.md-v0.1.0-universal.apk` + four `todo.md-v0.1.0-android-<abi>.apk` +
       `todo.md-v0.1.0-SHA256SUMS.txt`); old four ABI assets removed and new assets uploaded to
       the published v0.1.0 release; downloaded all six assets and `sha256sum -c` all OK.
+---
+
+## Phase 17 — README media showcase (owner request)
+
+Goal: capture clean README screenshots/GIFs in three focuses: **App** (reminders/groceries/
+projects demo fixtures), **Widget + Editor**, **Themes** (screenshots); cropped app-only,
+720px low-fps GIFs <5MB, default Mocha/lavender/roundness 0; owner selects media before any
+images/GIFs are committed. See `PLAN.md` §14, `art/demo/`, `scripts/demo-capture.sh`.
+
+- [x] **R17.1** Create polished demo fixtures `art/demo/reminders.md`, `groceries.md`,
+      `projects.md` (tasks + full/extended Markdown content) and README capture helper
+      `scripts/demo-capture.sh` (backup/restore prefs, defaults, push/open fixtures, cropped
+      screenshot, 720px low-fps palette GIF conversion); document PLAN §3/§14/AGENTS.
+- [x] **R17.2** App focus captures: Todo view reminders/groceries/projects screenshots, Card
+      view Markdown content screenshots/GIF, edit-mode workflow GIFs (add task + type + drag
+      place + state picker; heading level picker + heading drag move; swipe-delete item +
+      Undo; complete tasks under heading + delete section confirmation), mode switch and file
+      switcher GIFs (cropped, low-fps 720px <5MB), generated into `art/readme/` (untracked
+      pending owner selection); restore device prefs/fixture bytes afterward.
+      **Verified 2026-12-20 (revised per owner storyboard):** generated untracked
+      `art/readme/app-todo-reminders.png`, `app-todo-groceries.png`, `app-todo-projects.png`,
+      `app-card-projects.png`, `app-card-projects-content.png` (1080x2278 cropped app-only);
+      `app-todo-add-move-state.gif` (720x1518, 8fps, 6.76s, 2,655,546 B: + task inline typed
+      "Pretzel bites", dragged into Snack ideas before Wipe the bottom shelf, state picker →
+      Important); `app-todo-heading-level-move.gif` (8fps, 5.51s, 2,633,566 B: Today H2→H3
+      picker, This week heading dragged above Today, Moved·Undo); `app-todo-swipe-delete.gif`
+      (8fps, 3.63s, 962,456 B: swipe-delete first task, Deleted·Undo, tap Undo → Restored);
+      `app-todo-check-delete-section.gif` (8fps, 6.63s, 1,486,182 B: checked all 5 Home tasks,
+      swipe heading shows red delete backing, confirmation dialog, delete section,
+      Deleted·Undo); `app-card-scroll.gif` (5fps, 3.00s, 4,675,096 B: Card view scrolls
+      table, callout, JSON/bash/Python/Kotlin code, nested quote); `app-file-switch.gif`
+      (8fps, 4.63s, 770,021 B: tap title → quick-switch popup → groceries.md loads);
+      `app-mode-switch.gif` retained (8fps, 4.88s, 4,709,085 B). Old card-reorder GIF removed.
+      Helper hardened: record-finish polls PID, optional GIF_FPS/GIF_START/GIF_DURATION,
+      capture defaults clear recents for demo-only switcher media. Device prefs restored to
+      backup (md5 match), fixture bytes restored, demo files removed from device;
+      `/sdcard/Sync/todo.md` untouched. Media intentionally uncommitted pending owner
+      selection.
+- [x] **R17.3** Widget + Editor focus captures: widget home/per-widget theme/widget-config
+      screenshots (+ optional widget toggle GIF), inline-edit GIF, state-picker PNG,
+      reorder/swipe GIF; restore widget config/fixture bytes; leave media untracked.
+      **Verified 2026-12-20:** widget captures use **home-screen page 1 only** (widget id 55,
+      4×4 large size) per owner instruction: `widget-home.png` (1080x1240 crop of page1 widget
+      showing demo reminders.md, Mocha/theme background 60%, 3/27 progress, color-coded
+      Today/This week headings, mixed states); `widget-per-widget.png` (2048x1248 side-by-side
+      composite of two page1 widget renders: Mocha reminders.md vs Catppuccin Latte
+      groceries.md at 90% background — per-widget file/theme/background isolation);
+      `widget-config.png` (1080x2278 WidgetConfigActivity with demo-only file list, Theme row
+      and background sample preview/swatches) and `widget-config-background.png` (hex, RGB and
+      Transparency 40% slider controls); `widget-toggle.gif` (720x840, 8fps, 4.13s, 368,485 B:
+      page1 widget toggles two tasks in place 3/27→4/27→5/27 with scroll preserved).
+      Editor captures: `editor-inline-edit.gif` (720x1518, 8fps, 3.88s, 1,523,110 B: tap task
+      text, append " before 5" with keyboard, commit); `editor-state-picker.png` (1080x2278
+      5×4 state sheet with Important selected over demo task); `editor-reorder.gif` (720x1518,
+      8fps, 3.51s, 843,092 B: drag Pick up the parcel handle before Call the dentist, drop
+      indicator, Moved·Undo); existing `app-todo-swipe-delete.gif` reused for swipe-delete
+      (no duplicate). Helper supports GIF_CROP override. Device prefs restored to backup
+      (md5 match), original widgets refreshed to user file (9/35), demo fixture bytes restored,
+      `/sdcard/Download/todo-md-demo` removed, `/sdcard/Sync/todo.md` untouched. Media
+      intentionally uncommitted pending owner selection.
+- [x] **R17.4** Themes focus captures: labeled contact sheet + Settings theme picker
+      screenshot (screenshots only), restore Mocha/lavender; leave media untracked.
+      **Verified 2026-12-20 (stitched images per owner):** `themes-picker.png` (1080x2278
+      Settings screen with accent swatches, corner roundness and Catppuccin + Nord theme
+      preview cards); `themes-dark.png` (2256x854 transparent-background 1×4 row: Catppuccin
+      Mocha, Nord, Tokyo Night, Dracula) and `themes-light.png` (2256x854 transparent 1×4
+      row: Catppuccin Latte, Gruvbox Light, Rosé Pine Dawn, GitHub Light), each panel same
+      demo reminders.md fixture/top scroll with theme-default accent (accent_role cleared);
+      additionally `widget-transparency.png` (1780x603 transparent 1×4 row of page-1 widget
+      id 55 over the same wallpaper at 100/70/40/0% transparency — 100% fill hidden, 40% app
+      default, 0% opaque; demo reminders.md, Mocha). Stitched sheets have no solid
+      canvas/label-bar background: gaps and captions are transparent RGBA with white captions
+      outlined dark for visibility on both light/dark README backgrounds; widget-per-widget
+      gaps also transparent. Restored default Mocha/lavender prefs (backup md5 match), original
+      widgets refreshed to user file (9/35), demo files removed, `/sdcard/Sync/todo.md`
+      untouched. Media intentionally untracked pending owner selection.
+- [x] **R17.5** Owner media selection + README integration: choose assets, compress/size
+      check, add README showcase sections and commit selected media + docs/roadmap notes
+      (not before owner selection).
+      **Verified 2026-12-20:** owner selected final 7 assets under `art/readme/`:
+      `app/overview.png` (2232x2326, transparent-background stitched Todo view + 5×4 state
+      picker), `app/todo-and-card-workflows.gif` (1440x759, 8fps, 6.63s, 3,400,894 B),
+      `app/editing-and-widget-workflows.gif` (1440x759, 8fps, 6.63s, 2,367,291 B; includes
+      widget-editor scroll/theme/color/transparency), `widget/toggle.gif` (720x840, 8fps,
+      4.13s, 368,485 B), `themes/dark-sheet.png` / `themes/light-sheet.png` (2256x854,
+      transparent backgrounds with Catppuccin `#cdd6f4` outlined small captions) and
+      `themes/picker.png` (1080x2278). README opening paragraph rewritten (ultra-lightweight
+      Android todo app for plain Markdown, fully local, Syncthing-friendly), Showcase section
+      added in order overview → Todo/Card workflows → Editing/files/widget → widget toggle →
+      themes; single-line paragraphs/captions and demo fixture link. Verified all referenced
+      media paths exist; selected media + README committed. Device state restored (prefs md5
+      match, widget 9/35, demo files removed, `/sdcard/Sync/todo.md` untouched).
+
+**Exit criteria:** requested screenshots/GIFs generated and presented for owner selection,
+device state restored, helper/docs committed; selected media integrated into README only
+after owner picks.
+
 **Exit criteria:** signed `v0.1.0` APKs (universal + 4 ABIs) and SHA256SUMS built/verified,
 docs/license/license metadata complete, local release tag prepared; GitHub push/release
 executed only when owner explicitly asks.
@@ -2026,6 +2125,12 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-20 | **Roadmap sync:** ticked R17.5 after owner selected the final 7 media assets, README Showcase/opening paragraph written, and selected media committed; Phase 17 complete. | Final README showcase selection/integration (2026-12-20). |
+| 2026-12-20 | **Roadmap sync:** recorded R17.5 progress: stitched g1.gif/g2.gif 1×4 tall GIF groups with last-frame hold, added g2/widget-editor-scroll.gif (light Latte theme + pink/opacity changes), smaller Catppuccin-text captions; device restored. | Grouped GIF + widget editor demo request (2026-12-20). |
+| 2026-12-20 | **Roadmap sync:** ticked R17.4 Themes stitched captures (transparent-background 1×4 dark/light labeled sheets with white outlined captions, Settings picker) plus transparent 1×4 page-1 widget transparency showcase (100/70/40/0%); recorded restore and untracked-media note. | Themes + widget transparency showcase verification (2026-12-20). |
+| 2026-12-20 | **Roadmap sync:** ticked R17.3 Widget + Editor captures (page 1 widget home/variants/config/toggle GIF, inline-edit GIF, state-picker PNG, reorder GIF) and recorded device/widget restore + untracked-media note. | Widget + Editor showcase capture verification (2026-12-20). |
+| 2026-12-20 | **Roadmap sync:** revised R17.2 App focus captures per owner storyboard — edit-mode add/move/state, heading level/move, swipe-delete item + Undo, check-all/delete section, card Markdown scroll, file-switcher GIF (old card-reorder removed); device prefs/fixture restored; owner media selection still pending R17.5. | Owner-directed app showcase storyboard (2026-12-20). |
+| 2026-12-20 | **Whole-roadmap refactor:** owner requested README screenshots/GIFs in three focuses (App → Widget+Editor → Themes) with polished reminders/groceries/projects fixtures, cropped app-only 720px low-fps <5MB GIFs, capture helper script, and no image/GIF commits until owner selection. Added Phase 17 R17.1–R17.5 and updated PLAN §3/§14/AGENTS; no existing phase/order change. | README media showcase request (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R16.6 standard `todo.md-v0.1.0-android-<abi>.apk` + universal asset naming; release assets/checksums replaced and verified on v0.1.0. | Standard release naming verification (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R16.5 after publishing GitHub release v0.1.0 (six assets, SHA256SUMS all verified, apksigner cert verified; release URL recorded). Phase 16 complete. | GitHub release v0.1.0 publication verification (2026-12-20). |
 | 2026-12-20 | **Whole-roadmap refactor:** owner approved publishing decisions: tag `v0.1.0`, Apache License 2.0, simpler local signing + `gh release create`, emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) + universal APKs named `todo.md-...` with SHA256SUMS. Added Phase 16 R16.1–R16.5 and updated PLAN §3/§14/AGENTS/README/CHANGELOG; no existing phase/order change. | Owner GitHub APK release decisions (2026-12-20). |
