@@ -2212,15 +2212,18 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
 - [x] **R18.8** Todo task/heading gesture UX update (View and Edit): checkbox/state-icon
       hit region opens variant picker (never toggles/edits); task text tap toggles in Todo
       View and inline-edits in Todo Edit; task text long-press enters multi-select in both;
-      blank row space no-op; heading title tap collapse/expand in View, inline edit in Todo
-      Edit, chevron collapse/expand preserved, heading long-press opens H1–H6 picker in both;
-      keep inline-edit IME/commit/cancel/touch-cancel rules, handles, swipe-delete, FABs.
-      **Verified 2026-12-21 (host):** DocumentView checkbox vs actual text line/extent hit
-      regions; square always opens picker; text tap toggles (View) or inline-edits (Edit);
-      text long-press enters multi-select; heading rules updated; blank-space no-op; existing
-      inline edit/handle/swipe/FAB flows retained; device gesture QA pending R18.12.
+      whole task row (text or empty row space) is the task tap/hold hit region except the
+      square and Edit handle; blank space outside task rows no-op; heading title tap
+      collapse/expand in View, inline edit in Todo Edit, chevron collapse/expand preserved,
+      heading long-press opens H1–H6 picker in both; keep inline-edit IME/commit/cancel/
+      touch-cancel rules, handles, swipe-delete, FABs.
+      **Verified 2026-12-21 (host + device):** DocumentView checkbox vs whole task-row hit
+      region (owner clarification: empty row space selects/toggles too, blank space outside
+      rows is no-op); square always opens picker; row tap toggles (View) or inline-edits
+      (Edit); row long-press enters multi-select; heading rules updated; existing inline
+      edit/handle/swipe/FAB flows retained; device RFCTA0B77ZW gestures verified.
 - [x] **R18.9** Multi-select mode + ribbon + group operations: selection state/visual
-      highlight; only task text toggles selection; selected square opens picker applying to
+      highlight; task row tap (including empty row space) toggles selection; selected square opens picker applying to
       all selected, unselected square affects only that task (selection unchanged); headings
       unselectable; ribbon switches to X · N selected · Check/Uncheck (smart casing) · Delete
       (Deleted·Undo, exits) · Indent · Outdent; actions atomic; Edit-mode group drag from any
@@ -2228,12 +2231,14 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       `a,b,c,d` `b,d` up one → `b,d,a,c`, no-op/invalid snap-back, Moved·Undo, auto-scroll,
       swipe disabled during selection); Back/X/mode/file/reload clears selection; core
       operations + surgical-diff/property tests.
-      **Verified 2026-12-21 (host):** selection highlight/ribbon (close/count/check/delete/
-      indent/outdent) in Todo View/Edit; selected/unselected square picker semantics; group
-      drag via `EditGestureLogic.resolveGroupDrop` + `moveTaskGroup`/`pendingMoveTaskGroup`;
+      **Verified 2026-12-21 (host + device):** selection highlight/ribbon (close/count/check/
+      delete/indent/outdent) in Todo View/Edit; selected/unselected square picker semantics;
+      group drag via `EditGestureLogic.resolveGroupDrop` + `moveTaskGroup`/`pendingMoveTaskGroup`;
       `setTasksState`/`deleteTasks`/`indentTasks`/`outdentTasks`; `EditEngineGroupTest`
       covers owner `b,d`→`b,d,a,c` example, ancestor dedupe, atomic state/delete/indent/
-      outdent, pending stale; `EditGestureLogicGroupTest`; device QA pending R18.12.
+      outdent, pending stale; `EditGestureLogicGroupTest`; device RFCTA0B77ZW verified
+      multi-select ribbon/picker semantics, group drag `b,d,a,c` + Moved·Undo, Delete +
+      Deleted·Undo restore md5, Indent/Outdent restore md5, whole-row hit target.
 - [x] **R18.10** Full Markdown Edit raw source editor: full-file monospace framework editor
       with theme colors, IME insets, native selection/cut/copy/paste; preserve BOM/each
       untouched line EOL/dominant newline/trailing newline via SourceFile/RawLine; auto-save
@@ -2290,6 +2295,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **Owner clarification + roadmap sync:** task hit region covers the whole task row (text and empty row space), excluding the square/state icon and Edit handle; only blank space outside task rows is no-op. Updated PLAN hit-region/multi-select/Full Markdown wording, R18.8/R18.9 descriptions and verified notes; phase order/scope unchanged. | Owner device feedback: empty row space should also participate in task selection/taps (2026-12-21). |
 | 2026-12-20 | **Whole-roadmap refactor:** owner v0.2.0 redesign: remove Card view/chunks; independent content toggle (Todo ↔ Full Markdown) + View/Edit toggle; continuous Full Markdown View with proper GFM table cell wrapping; raw Markdown editor with 1.5 s/≤5 s auto-save + session Edited·Undo; prefs schema reset (no migration); new task square/text/hold multi-select UX, selection ribbon/actions and group handle drag; heading view/edit/long-press rules; scroll anchoring. Added Phase 18 R18.1–R18.13; Phase 15 card/chunk behavior superseded; Phase 17 media refresh noted; whole roadmap re-read, phase order unchanged; v0.2.0 release planned after completion. | Owner v0.2.0 mode/editor/task UX redesign direction (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R17.5 after owner selected the final 7 media assets, README Showcase/opening paragraph written, and selected media committed; Phase 17 complete. | Final README showcase selection/integration (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** recorded R17.5 progress: stitched g1.gif/g2.gif 1×4 tall GIF groups with last-frame hold, added g2/widget-editor-scroll.gif (light Latte theme + pink/opacity changes), smaller Catppuccin-text captions; device restored. | Grouped GIF + widget editor demo request (2026-12-20). |

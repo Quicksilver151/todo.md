@@ -710,19 +710,22 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     toggles check and never edits text. Choosing the same state is a no-op; choosing a
     variant applies it (single task, or all selected tasks when multi-select is active and
     the tapped row is selected, see multi-select below).
-  - **Task text hit region** (the task's painted text bounds, including wrapped/continuation
-    lines belonging to the task; excluding the checkbox region and blank row whitespace):
+  - **Task row hit region** (the whole task row across the content width, including the
+    painted text, wrapped/continuation lines and the empty space to the right of the text;
+    only the checkbox/state icon region and the Edit-mode `≡` handle are excluded):
     - Todo View: tap toggles unchecked ↔ checked (checked → space, any custom state →
       dominant checked char, empty → dominant checked char preserving existing `x`/`X`
       casing). Optimistic repaint + conflict-safe write.
     - Todo Edit: tap starts inline text editing for that task.
-    - Todo View **and** Todo Edit: long-press on task text enters multi-select and selects
-      that task (see below). Long-press does not open the variant picker in Todo mode.
-    - Tapping blank row whitespace/outside the text/checkbox does nothing.
-  - **Multi-select (Todo View and Todo Edit):** long-press task text selects that task and
+    - Todo View **and** Todo Edit: long-press anywhere on the task row (text or empty row
+      space) enters multi-select and selects that task (see below). Long-press does not
+      open the variant picker in Todo mode.
+    - Truly blank space outside any task row (gaps, below the last row) does nothing.
+  - **Multi-select (Todo View and Todo Edit):** long-press a task row selects that task and
     enters selection mode; headings can never be selected. While active:
-    - Tapping task text toggles that task's selection (adds/removes); this is the only
-      gesture that changes the selection set.
+    - Tapping a task row (its text or empty row space, excluding the square/state icon)
+      toggles that task's selection (adds/removes); this is the only gesture that changes
+      the selection set.
     - Tapping a square/state icon opens the variant picker: if that task is selected, the
       chosen variant applies to all selected tasks; if it is unselected, the chosen variant
       applies only to that task and the existing selection is unchanged.
@@ -739,7 +742,7 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
       external reload or screen leave clears it.
 - **Todo View:** the clean filtered checklist: only headings (including heading-only
   sections) and tasks/continuations, no non-todo content or placeholders. Task square tap =
-  state picker, text tap = toggle, text hold = multi-select; heading tap (title or chevron) =
+  state picker, row tap = toggle, row hold = multi-select; heading tap (title or chevron) =
   collapse/expand with the collapse animation below; heading long-press = bottom-sheet H1–H6
   level picker. No drag handles, swipe delete, inline text editing or FABs.
 - **Todo Edit:** Todo View plus `≡` drag handle at the right edge of every task/heading row
@@ -779,9 +782,10 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     prose, fenced/indented code with optional syntax highlighting, blockquotes/callouts,
     thematic breaks and **proper GFM tables** where text wraps inside each table cell
     (PLAN §4.6).
-  - Task text tap toggles check/uncheck; square/state icon tap opens the variant picker;
-    **long-press on a task row/text also opens the variant picker** (no multi-select in Full
-    Markdown mode); heading tap (title/chevron) collapses/expands its cascading section;
+  - Task row tap (text or empty row space) toggles check/uncheck; square/state icon tap
+    opens the variant picker; **long-press anywhere on a task row also opens the variant
+    picker** (no multi-select in Full Markdown mode); heading tap (title/chevron)
+    collapses/expands its cascading section;
     heading long-press opens the H1–H6 level picker. Collapse animation/hit cancellation
     rules below apply. No drag handles, swipe delete, inline editing, FABs or menus.
   - Links (http/https/mailto) open externally via framework intent; callout `+`/`-` fold
@@ -1017,11 +1021,12 @@ at the bottom.** "Add heading after / below" add with H1 default next to the cho
 section/task; level can be changed afterward from the heading handle menu or by holding the
 heading to open the level picker.
 
-**Multi-select mode:** long-press task text in Todo View or Todo Edit selects it and swaps
-the ribbon for the selection toolbar (§7.1): close/exit, `N selected`, Check/Uncheck (smart
-toggle: all selected checked → uncheck all to space, else check all using dominant checked
-casing), Delete, Indent, Outdent. Only tapping task text adds/removes selection; heading rows
-cannot be selected; tapping a selected task's square opens the variant picker applying to
+**Multi-select mode:** long-press any task row in Todo View or Todo Edit selects it and
+swaps the ribbon for the selection toolbar (§7.1): close/exit, `N selected`, Check/Uncheck
+(smart toggle: all selected checked → uncheck all to space, else check all using dominant
+checked casing), Delete, Indent, Outdent. Tapping a task row (including its empty row space,
+not the square) adds/removes selection; heading rows cannot be selected; tapping a selected
+task's square opens the variant picker applying to
 all selected tasks, while an unselected task's square opens it for that task alone without
 changing selection. Check/State/Indent/Outdent apply atomically to the selected task blocks
 (each valid subtree shifted one indent step; outdent stops at column 0; invalid boundary
@@ -1507,8 +1512,9 @@ and GFM alignment.
   unchanged session no write/pill; session `Edited · Undo` snapshot restores exact
   pre-session bytes and refuses when file changed externally.
 - **Task gestures / multi-select / group operations:** square tap opens picker (never toggles);
-  text tap toggles in View / inline edits in Edit; text long-press enters/extends selection;
-  only text tap changes selection; selected square applies variant to all selected, unselected
+  task row tap toggles in View / inline edits in Edit; row long-press enters/extends selection;
+  only task row tap changes selection (empty row space included); selected square applies
+  variant to all selected, unselected
   square applies only to that task; headings unselectable; heading tap collapse/expand in
   View, inline edit in Edit, long-press H1–H6 in all rendered modes; Full Markdown View
   task long-press opens picker and has no multi-select. Ribbon actions smart check/uncheck
@@ -1541,10 +1547,10 @@ outside/Back cancels), task text tap toggles only in View, task text tap inline-
 Todo Edit (no popup; commits Done/focus loss, Back cancels, IME resize/close behavior,
 any other touch finishes editor first); heading tap collapses/expands in View, edits title
 in Todo Edit, long-press opens H1–H6 picker in both Todo and Full Markdown views; Full
-Markdown View task text toggles, square tap and task long-press open state picker, no
-multi-select; task text long-press in Todo View/Edit enters multi-select and swaps ribbon
-(X, N selected, Check/Uncheck, Delete, Indent, Outdent — no Set variant); only text tap
-adds/removes selection; selected square opens picker applying to all selected while
+Markdown View task row tap toggles, square tap and task row long-press open state picker, no
+multi-select; task row long-press in Todo View/Edit enters multi-select and swaps ribbon
+(X, N selected, Check/Uncheck, Delete, Indent, Outdent — no Set variant); tapping a task row
+(text or empty row space) adds/removes selection; selected square opens picker applying to all selected while
 unselected square affects only that task; selected rows highlighted; headings cannot be
 selected; Check/Uncheck updates checked state/casing atomically, Delete removes selected
 subtrees with Deleted·Undo and exits selection, Indent/Outdent update selected groups
