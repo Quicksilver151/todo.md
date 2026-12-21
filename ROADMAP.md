@@ -67,7 +67,9 @@ files list (all complete and device-verified locally); R19.17 fixes widget edito
 follow the app theme while preview content and aligned background+accent swatches follow
 the widget theme and checkerboard stays constant (complete and device-verified locally);
 Phase 20 v0.2.1 showcase media is approved and integrated into `art/readme/` + README
-(R20.1/R20.2 complete); v0.2.1 release prep/publish pending (R20.3); not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+(R20.1/R20.2 complete) and the signed v0.2.1 release is published at
+https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.1 (R20.3 complete); v0.2.0
+remains immutable.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2714,12 +2716,27 @@ v0.2.0 immutable and not publishing until media is approved.
       rewrote README Showcase sections/captions/links for the v0.2.1 deliverables; all GIFs
       <5 MB, theme sheets 2256x854; committed selected media + README (`docs(readme): refresh
       v0.2.1 showcase media`).
-- [ ] **R20.3** v0.2.1 release: bump `versionName="0.2.1"` / `versionCode=3`, update
+- [x] **R20.3** v0.2.1 release: bump `versionName="0.2.1"` / `versionCode=3`, update
       CHANGELOG + README installation/checksum names + release notes, full host checks,
       build signed universal+ABI APKs + SHA256SUMS via `scripts/release-build.sh`, verify
       signatures/permissions/size, tag `v0.2.1`, push and publish GitHub release only with
       owner approval; re-download assets and verify checksums/cert; record URL/hashes.
-      **Progress 2026-12-21:** pending media approval and release execution.
+      **Verified 2026-12-21:** bumped `versionName="0.2.1"` / `versionCode=3`
+      (`4b28356`), added CHANGELOG v0.2.1 + README install/checksum v0.2.1 (`75ef2c6`),
+      recaptured clip 6 Settings/About with the 0.2.1 debug build so it shows Version 0.2.1
+      (`0c1fa7f`); 338 JVM test executions pass, lint clean, debug/release builds pass;
+      `scripts/release-build.sh` built five signed APKs (universal + 4 ABIs, 255,166 B each,
+      ≤500 KB budget) + `todo.md-v0.2.1-SHA256SUMS.txt`; all APKs SHA-256
+      `822ec5dc059995f76f81d8ed1cdfce472c5f6af54824f9a1351657067196fe1c`; apksigner cert
+      `CN=todo.md, OU=Release, O=todo.md, C=MY` SHA-256
+      `8e2244455c2a262120eb5aba6129bc474d7af5fbe0cfc3b6d766eb11ead8951e`; permissions
+      `RECEIVE_BOOT_COMPLETED` + `MANAGE_EXTERNAL_STORAGE`; aapt2 badging versionCode 3 /
+      versionName 0.2.1; device smoke artifact `build/device-qa/20261221-172314` (PASS).
+      Annotated tag `v0.2.1` at `0c1fa7f` pushed and GitHub release published (not
+      draft/prerelease):
+      https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.1 with six assets;
+      re-downloaded assets `sha256sum -c` all OK and `apksigner verify` confirmed the cert.
+      README media links verified; v0.2.0 tag/release untouched.
 
 ---
 
@@ -2729,6 +2746,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **v0.2.1 publication sync:** ticked R20.3, recorded v0.2.1 signed APKs/SHA256SUMS, cert/checksum verification, smoke artifact, tag `v0.2.1` and published GitHub release URL; updated current gate summary. | v0.2.1 released after owner approval (2026-12-21). |
 | 2026-12-21 | **Owner media approval + roadmap sync:** ticked R20.1/R20.2 after moving the approved v0.2.1 showcase set into `art/readme/` (two 1440x759 stitched workflow GIFs, widget usage GIF, refreshed dark/light 4-theme sheets) and updating README Showcase; removed old v0.2.0 media and theme picker page; R20.3 v0.2.1 release prep/publish remains pending explicit push go-ahead. | Owner approved new showcase media and asked to move it to art/ (2026-12-21). |
 | 2026-12-21 | **v0.2.1 media/release plan + roadmap sync:** added Phase 20 (R20.1–R20.3) for the owner-storyboard showcase refresh (two 1×4 stitched workflow GIFs, page-4 widget usage GIF, 4-theme dark/light sheets, no theme editor page), media review/README integration, and v0.2.1 version bump/signed release/publish after approval; updated PLAN §14 versioning/showcase specs. | Owner requested v0.2.1 showcase media refresh and release preparation (2026-12-21). |
 | 2026-12-21 | **Roadmap sync:** ticked R19.17 with host + RFCTA0B77ZW checks for app-theme editor chrome, aligned background+accent swatch grid, constant checkerboard and smoke artifact; ticked R13.6/R13.12/R13.20 after completing remaining Phase 13 widget device QA (backgrounds/transparency, categories, scroll, checkbox+stale conflict, refresh, open-app surfaces, fallbacks, resize 2x1↔3x2, hook add/reconfigure, per-widget independence, picker preview) and restoring device state; noted local/unpushed. | Widget editor bug fix + remaining Phase 13 device QA completed (2026-12-21). |
