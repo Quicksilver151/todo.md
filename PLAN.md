@@ -1789,7 +1789,9 @@ QA is the adb scripts below plus the manual checklist above.
 - **Versioning:** tag/release `v0.1.0` for the first public release (`versionName = "0.1.0"`,
   `versionCode = 1`); follow semantic versioning for later tags. The v0.2.0 redesign
   (Phase 18) bumps to `versionName = "0.2.0"`, `versionCode = 2` and is released after its
-  roadmap completes (owner direction 2026-12-20). Release artifacts use the same
+  roadmap completes (owner direction 2026-12-20). The v0.2.x follow-up release (Phase 19)
+  bumps to `versionName = "0.2.1"`, `versionCode = 3` and is released after the v0.2.1
+  showcase media refresh and owner approval (owner direction 2026-12-21). Release artifacts use the same
   `todo.md-v<version>-...` naming/checksums/signing flow and README/CHANGELOG updates.
 - **License:** Apache License 2.0 (`LICENSE` at repo root; README license link).
 - **Release signing:** signed with a dedicated release keystore kept outside the repo
@@ -1834,7 +1836,15 @@ QA is the adb scripts below plus the manual checklist above.
   page-1 widget transparency checker sheet (including 100% transparent/no fill). Grouped showcase
   GIFs stitch four tall clips 1×4 horizontally at 8fps, holding shorter clips on their last
   frame until the longest finishes; the widget-editor clip scrolls WidgetConfigActivity and
-  demonstrates per-widget light theme + color swatch + transparency changes. Capture
+  demonstrates per-widget theme + background color swatch + transparency changes. **v0.2.1
+  showcase refresh (owner storyboard 2026-12-21):** two 1×4 stitched 1440×759 workflow GIFs
+  — first: multi-select variant/delete, swipe-delete+Undo → file switch/forget, check all in
+  category + delete category, heading level + move with content; second: selected/multi
+  clumped move, add task + rename heading → Settings scroll bottom, edit table + add
+  paragraph (Full Markdown Edit → View), full widget editor usage (theme, background color,
+  transparency) — plus one widget-usage GIF on page 4 (items checked + heading
+  uncollapsed), a 4-theme dark stitched sheet, and a 4-theme light stitched sheet; no theme
+  editor/picker page in the showcase; generated media stays untracked until owner approval. Capture
   defaults also clear recent files
   so file-switcher media contains demo fixtures only (the original recents are restored from
   backup afterwards). Capture work is staged by focus: app first, then widget + editor, then

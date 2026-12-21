@@ -2676,12 +2676,44 @@ pass; device QA recorded.
 
 ---
 
+## Phase 20 — v0.2.1 showcase media & release
+
+Goal: prepare the v0.2.1 release with new owner-storyboard showcase media while keeping
+v0.2.0 immutable and not publishing until media is approved.
+
+- [ ] **R20.1** Capture v0.2.1 showcase media from the latest debug build on RFCTA0B77ZW:
+      two 1×4 stitched 1440×759 workflow GIFs (first four clips: check item → multi-select
+      specific variant → select one more → delete; swipe-delete + Undo → Todo Edit→View →
+      switch file/forget file; check all items in category + delete category; heading level
+      + move heading with content. Second four clips: move selected item → multi-select
+      non-adjacent items and move clumped; add task + edit heading text → Todo View →
+      Settings scroll to bottom; Full Markdown Edit table edit + add paragraph → View;
+      full widget editor theme/background color/transparency usage), one widget-usage GIF
+      on home page 4 (check items + uncollapse a heading; widget id 58), and 4-theme dark and
+      4-theme light stitched static sheets (no theme editor/picker page); back up/restore
+      device prefs and widgets, never touch `/sdcard/Sync/todo.md`, keep generated media
+      out of commits until owner selects.
+      **Progress 2026-12-21:** owner storyboard received; capture pending.
+- [ ] **R20.2** Integrate owner-selected v0.2.1 media into `art/readme/` and README Showcase
+      (remove obsolete v0.2.0 media/links/theme-picker page), update capture helper if needed,
+      verify all README media links/sizes (<5 MB each GIF), commit selected media + docs.
+      **Progress 2026-12-21:** pending owner media review.
+- [ ] **R20.3** v0.2.1 release: bump `versionName="0.2.1"` / `versionCode=3`, update
+      CHANGELOG + README installation/checksum names + release notes, full host checks,
+      build signed universal+ABI APKs + SHA256SUMS via `scripts/release-build.sh`, verify
+      signatures/permissions/size, tag `v0.2.1`, push and publish GitHub release only with
+      owner approval; re-download assets and verify checksums/cert; record URL/hashes.
+      **Progress 2026-12-21:** pending media approval and release execution.
+
+---
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **v0.2.1 media/release plan + roadmap sync:** added Phase 20 (R20.1–R20.3) for the owner-storyboard showcase refresh (two 1×4 stitched workflow GIFs, page-4 widget usage GIF, 4-theme dark/light sheets, no theme editor page), media review/README integration, and v0.2.1 version bump/signed release/publish after approval; updated PLAN §14 versioning/showcase specs. | Owner requested v0.2.1 showcase media refresh and release preparation (2026-12-21). |
 | 2026-12-21 | **Roadmap sync:** ticked R19.17 with host + RFCTA0B77ZW checks for app-theme editor chrome, aligned background+accent swatch grid, constant checkerboard and smoke artifact; ticked R13.6/R13.12/R13.20 after completing remaining Phase 13 widget device QA (backgrounds/transparency, categories, scroll, checkbox+stale conflict, refresh, open-app surfaces, fallbacks, resize 2x1↔3x2, hook add/reconfigure, per-widget independence, picker preview) and restoring device state; noted local/unpushed. | Widget editor bug fix + remaining Phase 13 device QA completed (2026-12-21). |
 | 2026-12-21 | **Owner checkerboard tweak + doc sync:** transparency checkerboard cells in the sample preview and transparency slider now stay a fixed theme-independent neutral gray instead of following app or widget theme; updated PLAN §8/§10, README and R19.17. | Owner: don't change the color of the transparency checkerboard grid; keep it constant (2026-12-21). |
 | 2026-12-21 | **Owner swatch grid tweak + doc sync:** added Overlay 0 to the background-role swatches so the palette is a uniform aligned 7-column, 3-row grid (Crust/Mantle/Base/Surface 0–2/Overlay 0 + 14 accents); updated PLAN §8/§10, README and R19.17. | Owner: don't misalign the swatches grid (2026-12-21). |
