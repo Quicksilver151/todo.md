@@ -1597,16 +1597,6 @@ class DocumentView(context: Context) : View(context) {
         return true
     }
 
-    private fun isTaskTextHit(info: RowLayout, x: Float, y: Float): Boolean {
-        val layout = info.textLayout ?: return false
-        if (x < info.textX - dp(2f)) return false
-        val localY = (y - info.textTop).toInt().coerceIn(0, layout.height - 1)
-        val line = layout.getLineForVertical(localY)
-        val left = info.textX + layout.getLineLeft(line) - dp(2f)
-        val right = info.textX + layout.getLineRight(line) + dp(2f)
-        return x in left..right
-    }
-
     private fun handleTap(x: Float, y: Float) {
         val info = findRowAt(y) ?: return
         if (editMode && isHandleTouch(info, x)) return
@@ -1623,12 +1613,10 @@ class DocumentView(context: Context) : View(context) {
                 val checkboxHit = x <= info.indentLeft + dp(36f)
                 if (checkboxHit) {
                     listener?.onTaskCheckboxClick(row.task)
-                } else if (isTaskTextHit(info, x, y)) {
-                    if (contentMode == ContentMode.TODO && editMode) {
-                        listener?.onItemTextClick(row.task)
-                    } else {
-                        listener?.onTaskClick(row.task)
-                    }
+                } else if (contentMode == ContentMode.TODO && editMode) {
+                    listener?.onItemTextClick(row.task)
+                } else {
+                    listener?.onTaskClick(row.task)
                 }
             }
             is BlockQuoteRow -> {
@@ -1663,7 +1651,7 @@ class DocumentView(context: Context) : View(context) {
                 val checkboxHit = x <= info.indentLeft + dp(36f)
                 if (contentMode == ContentMode.TODO) {
                     if (checkboxHit) listener?.onTaskCheckboxClick(row.task)
-                    else if (isTaskTextHit(info, x, y)) listener?.onTaskTextLongPress(row.task)
+                    else listener?.onTaskTextLongPress(row.task)
                 } else {
                     listener?.onRowLongPress(row, x, y)
                 }
