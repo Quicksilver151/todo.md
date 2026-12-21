@@ -99,8 +99,10 @@ def set_bool(xml, key, val):
 s=set_str(s,'theme_id','catppuccin-mocha')
 s=re.sub(r'\s*<string name="accent_role">.*?</string>', '', s, flags=re.S)
 s=set_int(s,'corner_radius_dp',0)
-s=set_str(s,'view_mode','todo')
+s=set_int(s,'prefs_schema',2)
+s=set_str(s,'content_mode','todo')
 s=set_bool(s,'edit_mode','false')
+s=re.sub(r'\s*<string name="view_mode">.*?</string>', '', s, flags=re.S)
 # Keep capture recents demo-only (restored from backup afterwards).
 s=re.sub(r'\s*<string name="recent_files">.*?</string>', '', s, flags=re.S)
 open(p,'w',encoding='utf-8').write(s)
