@@ -2195,20 +2195,21 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       header row + theme grid/separators, inline spans/links/code/empty cells handled; unit
       tests for width distribution/cell wrapping/alignment/row heights; device check with
       long-cell and wide tables.
-      **Verified 2026-12-21 (host):** `TableColumnLayout` width distribution + tests;
-      `DocumentView.layoutTable` builds per-cell wrapped/aligned StaticLayouts with row height
-      = tallest cell, header surface/bold accent, theme grid lines and link hit-testing.
-      Device long-cell/wide-table visual check pending R18.12 (no device attached).
+      **Verified 2026-12-21 (host + device):** `TableColumnLayout` width distribution with
+      per-column word-width minimums + tests; `DocumentView.layoutTable` builds per-cell
+      wrapped/aligned StaticLayouts with row height = tallest cell, header surface/bold
+      accent, theme grid lines and link hit-testing; device RFCTA0B77ZW verified long-cell
+      wrapping and word-boundary header widths on projects/qa tables.
 - [x] **R18.7** Full Markdown View interaction + scroll anchoring across all four modes:
       task text tap toggles, square tap and task long-press open variant picker (no
       multi-select), heading tap collapse/expand + long-press H1–H6 picker; task/heading
       interactions in Todo mode follow R18.8; capture/restore top visible source line +
       offset across content-mode/View-Edit switches (incl. hidden-line fallback and raw
       editor line mapping) with tests.
-      **Verified 2026-12-21 (host):** DocumentView Full Markdown task/heading hit handling;
-      source-line scroll anchors captured on content/edit switches with `ScrollAnchorLogic`
-      next-visible fallback tests; raw editor top-line mapping + restore implemented; device
-      gesture/anchor QA pending R18.12.
+      **Verified 2026-12-21 (host + device):** DocumentView Full Markdown task/heading hit
+      handling; source-line scroll anchors captured on content/edit switches with
+      `ScrollAnchorLogic` next-visible fallback tests; raw editor top-line mapping + restore
+      verified on RFCTA0B77ZW across Todo↔Full Markdown↔raw editor (same source line).
 - [x] **R18.8** Todo task/heading gesture UX update (View and Edit): checkbox/state-icon
       hit region opens variant picker (never toggles/edits); task text tap toggles in Todo
       View and inline-edits in Todo Edit; task text long-press enters multi-select in both;
@@ -2251,8 +2252,9 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       selection/copy/paste), 1.5 s/5 s timers + final flush paths, DocumentStore.saveRawText
       full-byte precondition/conflict result, conflict-discard dialog, session snapshot +
       Edited·Undo pill on exit; `RawEditorText` + `RawEditorTextTest` cover BOM/CRLF/no-final-
-      newline roundtrips and edits. Timer/conflict/undo device interaction QA pending R18.12
-      (no device attached).
+      newline roundtrips and edits. Device RFCTA0B77ZW verified colored highlighting,
+      1.5 s autosave, conflict banner/no clobber + discard dialog, `Edited · Undo` restore
+      md5 on Back/View exit.
 - [x] **R18.11** Docs + README + showcase media refresh: update README features/Showcase
       captions for v0.2.0 (remove Card view/chunk references; document modes, raw editor,
       tables, new gestures/multi-select; refresh `art/readme/` still/GIF groups incl.
@@ -2270,18 +2272,31 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       with 4 themes each and Mocha-text captions; old `todo-and-card-workflows.gif` removed;
       `widget/toggle.gif` and `themes/picker.png` remain current. All README media links
       verified present.
-- [ ] **R18.12** Host/device verification: full JVM tests, lint, debug+release builds,
+- [x] **R18.12** Host/device verification: full JVM tests, lint, debug+release builds,
       APK ≤500 KB, performance spot-checks (typical/large parse, table layout, raw-editor
       debounce no per-keystroke writes); device QA on RFCTA0B77ZW covering prefs reset, all
       four mode combinations/buttons, continuous Full Markdown + cell-wrapped/aligned tables,
       task square/text/hold/heading gestures, multi-select ribbon/actions/group drag
       `b,d` example, raw editor autosave/conflict/Edited·Undo, scroll anchoring; record
       artifacts.
-      **Progress 2026-12-21 (host PASS, device NOT RUN — no device attached):**
-      310 JVM tests pass (136 core + 174 app); lint shows only pre-existing
-      `GestureBackNavigation` error; debug and unsigned release builds succeed; universal
-      unsigned release APK 233,210 B (≤500 KB); adb `devices` empty (RFCTA0B77ZW not
-      connected) — device QA still required before release.
+      **Verified 2026-12-21 (host + device):** 315 JVM tests pass (139 core + 176 app),
+      including parse budget tests (typical <5 ms, 1 MB <100 ms) and table layout/group/raw
+      tests; `lintDebug` clean (warnings only pre-existing); debug and unsigned release
+      builds succeed; universal unsigned release APK 240,222 B (≤500 KB). Device
+      RFCTA0B77ZW QA: prefs schema reset; two ribbon toggles all four modes; continuous Full
+      Markdown continuous doc + aligned/wrapped table cells (word-boundary columns); task
+      square→picker / row tap→toggle(V)/inline-edit(Edit) / row long-press→multi-select for
+      both text and empty row space, blank gaps no-op; heading View tap collapse/Edit title
+      inline/chevron collapse/hold H1–H6; Full Markdown task long-press picker no
+      multi-select; selected square applies variant to all selected, unselected square only
+      that task with selection kept; Check/Uncheck, Delete→`Deleted · Undo` restore md5,
+      Indent/Outdent restore md5; Edit group drag `b,d` up one → `b,d,a,c` + `Moved · Undo`;
+      raw editor colors, autosave ~1.5 s, Back/View exit `Edited · Undo` restore md5, external
+      change conflict banner/no clobber + discard dialog; scroll anchors preserved
+      Todo↔Full Markdown↔raw editor (same source line). Device smoke artifacts:
+      `build/device-qa/20261221-125522` (PASS). Demo/test files removed, prefs cleaned and
+      reopened `/sdcard/Sync/todo.md` read-only (md5 unchanged
+      `fed04f9fd96276faf4f9f118f5d04d67`).
 - [ ] **R18.13** v0.2.0 release: bump `versionName="0.2.0"` / `versionCode=2`, final
       CHANGELOG/README/ROADMAP sync, build signed release APKs + SHA256SUMS via
       `scripts/release-build.sh`, verify signatures/permissions/size, tag `v0.2.0` and
