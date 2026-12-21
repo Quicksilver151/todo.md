@@ -7,7 +7,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPLICATION_ID="com.renderinguser.todomd"
 MAIN_ACTIVITY="com.renderinguser.todomd/.MainActivity"
-APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+APK="$ROOT/app/build/outputs/apk/debug/app-universal-debug.apk"
+if [ ! -f "$APK" ]; then
+  APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+fi
 
 usage() {
   cat <<'EOF'
