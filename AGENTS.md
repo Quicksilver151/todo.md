@@ -242,9 +242,10 @@ the shell with `nix develop`; never rely on host Java/Gradle/Android tooling.
 **UI and gestures**
 - Framework-only views: no XML row layouts, no AndroidX/RecyclerView/Compose. One main
   Activity + one Settings Activity. Only visible rows are laid out/drawn.
-- Do not break the reference layout: title left; history, mode toggle (eye/pencil), folder,
-  gear right; view mode clean; edit mode has `≡` handles, swipe-delete + Undo pill, H+ and +
-  FABs.
+- Do not break the reference layout: title left; content toggle (list/folded page), mode
+  toggle (open-book/pencil), settings gear right; the open/create file actions are the final
+  two-column `+ select file` | `+ create file` row in the file list, not ribbon icons; view
+  mode clean; edit mode has `≡` handles, swipe-delete + Undo pill, H+ and + FABs.
 - Drag/swipe gestures must work with `ScrollView`: start drags only from the handle,
   `requestDisallowInterceptTouchEvent` while dragging, clear slop thresholds, snap-back on
   invalid drops, auto-scroll near edges.

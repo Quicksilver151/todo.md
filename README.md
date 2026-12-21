@@ -111,8 +111,12 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 - The top-left title shows the open file's name (or `select file` before anything is open)
   and doubles as the file switcher: tap it to open the picker when there is no history, or
   to open a full-width square quick-switch rectangle expanding down from the ribbon (same
-  MANTLE color) listing up to 10 recent files with their names and full paths in small text.
-  Tap to switch, long-press a non-current entry to forget it. There
+  MANTLE color) listing up to 10 recent files with their names and full paths in small text,
+  ending with a two-column footer: `+ select file` opens the system picker at internal-storage
+  root (not the Documents folder), and `+ create file` opens the system create-document
+  picker at root with the suggested name `untitled.md`, creating and opening a new empty
+  Markdown file. Tap a file to switch, long-press a non-current entry to forget it. The
+  ribbon has no folder icon; it keeps the content, View/Edit and settings buttons, and there
   is no separate history/clock icon.
 - Detects external changes while the app is open (on resume and by a lightweight 1-second
   metadata poll) and reloads automatically.
@@ -148,8 +152,9 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 ### Full Markdown, raw editor & modes
 
 - Two independent top-bar toggles (persisted): the **content toggle** switches **Todo** ↔
-  **Full Markdown** (checklist ↔ document icon), and the **View/Edit toggle** switches
-  **View** ↔ **Edit** (eye ↔ pencil). There is no mode dropdown or long-press menu; all
+  **Full Markdown** (checklist ↔ folded-page document icon), and the **View/Edit toggle**
+  switches **View** ↔ **Edit** (filled open-book ↔ pencil). There is no mode dropdown or
+  long-press menu; all
   four combinations work, and switching mode/editor keeps the same source line anchored.
 - **Todo view/edit** shows only headings and tasks/continuations (plus task continuation
   lines), hiding all other Markdown content. **Full Markdown view** renders the whole
@@ -165,6 +170,16 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   resize, and native selection/cut/copy/paste. Edits preserve BOM and untouched line
   endings; inserted newlines use the dominant terminator and final-newline state stays
   lossless.
+- Both the rendered document and the raw editor have a slim **auto-dimming themed
+  scrollbar**: invisible at rest, dim while scrolling, and fully visible while the
+  scrollbar itself is pressed/held/dragged; it fades back out about half a second after
+  scrolling stops. Press or drag in
+  the right-edge lane to scrub the whole document (a horizontal right-edge Back swipe is
+  ignored by the scrollbar). Each file remembers its last scroll position (rendered view or
+  raw editor) when you switch files or leave the app, and restores it when you open that
+  file again. In Todo Edit the `≡` reorder grabber and
+  its hit area sit immediately left of the scrollbar lane, so the scrollbar never gets in
+  the way of row reordering.
 - Raw-editor **auto-save** writes 1.5 s after the last edit and at most every 5 s during
   continuous typing, and flushes on leaving Edit/Content/Files/Settings/pause/Back. Every
   save re-reads the file and compares full bytes first; if the file changed externally it
@@ -172,6 +187,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   clobbering the file. Back in the raw editor saves and returns to Full Markdown view.
   Leaving with changes shows a single-session **Edited · Undo** pill that restores the exact
   pre-session bytes (subject to the same stale-file check); no changes means no write/pill.
+- **Touch feedback:** pressing and holding any task or heading row in Todo View, Todo Edit
+  or Full Markdown View spreads a light ripple from the touch point across the full row and
+  keeps it lit until release (then fades out), just like holding a recent file; scrolling,
+  swiping or dragging cancels it.
 - **Full Markdown View interactions:** tap a task row to toggle its state; tap the
   square/state icon (or long-press a task row) to open the 5×4 state picker (no multi-select
   here); tap a heading to collapse/expand it; long-press a heading for H1–H6. There are no
@@ -203,25 +222,33 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   (no popup dialog; the list resizes above the on-screen keyboard; closing it or starting
   any other touch/gesture/move/collapse/menu action finishes editing). Tap a heading title
   to edit it inline; tap the chevron to collapse/expand; long-press a heading for H1–H6.
-  Hold a handle for its context menu (set state, edit text, add task/heading below, change
-  heading level, move up/down, indent/outdent, expand/collapse, delete). Floating **H+** and
-  **+** buttons sit side by side bottom-right (**H+** left of **+**), with extra bottom
+  Hold a handle for its themed ribbon-colored context menu with an icon on every row
+  (set state, edit text, add task/heading below, change heading level, move up/down,
+  indent/outdent, expand/collapse, red delete icon). All popups, menus and confirmations
+  (including file-forget, delete/conflict dialogs and the widget-configuration theme picker)
+  follow the active theme and accent with `MANTLE` backgrounds; the file switcher casts
+  the same soft shadow below its lower edge as the ribbon. Floating **H+** and
+  **+** buttons sit side by side bottom-right (**H+** left of **+**) in the same active
+  accent color, with extra bottom
   scroll padding so rows/handles scroll above them. **+** appends an empty task and opens
   the inline editor/keyboard; **H+** appends an empty H1 heading and opens the inline
   editor; hold **H+** to pick a level and add it from the start.
 - **Multi-select (Todo View and Todo Edit):** long-press any task row to select it and swap
-  the ribbon for selection controls: close/exit, `N selected`, Check/Uncheck (smart toggle:
-  all selected checked → uncheck all, else check all with dominant casing), Delete, Indent
-  and Outdent. Tapping a task row (including its empty row space) adds/removes selection;
+  the ribbon for selection controls: close/exit, `N selected`, Check/Uncheck (a square
+  checkbox icon — check-in-square when it will check all, empty-square when it will uncheck;
+  smart toggle: all selected checked → uncheck all, else check all with dominant casing),
+  Indent and Outdent (bold arrow + three-line indent icons), plus Delete **only in Todo Edit** (hidden in Todo View). Tapping a task row
+  (including its empty row space) adds/removes selection;
   headings cannot be selected. Tapping a selected task's square opens the variant picker
   and applies the chosen variant to all selected tasks; tapping an unselected task's square
-  applies only to that task without changing the selection. Delete removes selected
+  applies only to that task without changing the selection. Edit-mode Delete removes selected
   subtrees with a `Deleted · Undo` pill and exits selection; Indent/Outdent update the
   selected task blocks atomically. In Todo Edit, dragging the handle of any selected task
   moves the whole selection as one contiguous block in original document order (with
-  `Moved · Undo`, no-op snapping back when unchanged); swipe-delete is disabled while
-  selecting. Back/close, mode/content/file switches, external reloads or leaving the screen
-  clear the selection.
+  `Moved · Undo`, no-op snapping back when unchanged) and keeps the moved tasks selected
+  afterward so the group can be moved or acted on again; Undo clears the selection.
+  Swipe-delete is disabled while selecting. Back/close, mode/content/file switches,
+  external reloads or leaving the screen clear the selection.
 - Drag a handle to reorder whole subtrees with a drop-position indicator and edge
   auto-scroll whose speed ramps up the closer/past the viewport edge you drag; indentation
   follows the new siblings. Tasks/bullets have full placement freedom — drop them
@@ -268,33 +295,34 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   Material glyphs, each with both dark Mocha and light Latte tile variants. Switch from
   Settings while the app stays open (launcher aliases go through a no-display trampoline so
   the task isn't closed); the choice persists and leaves document data untouched.
-- Widget editor (Settings → Widget and the Android widget configuration hook screen):
-  choose theme color or **any custom color** (color swatches, colored RGB channel controls
-  and `#RRGGBB` hex) and continuously adjust **transparency from 0–100%** with a **sample
-  widget preview** (header/category/task rows over the chosen background), no outline/border.
-  The hook-screen preview uses the selected widget theme. The built-in
-  `APPWIDGET_CONFIGURE` hook (`WidgetConfigActivity`, reconfigurable) lets each widget
-  independently select its own file (Follow current app file or any recent-file entry by
-  name + path), its own theme (Follow app theme or any of the 22 built-in themes), and its
-  own background color/opacity; Settings → Widget edits the global default background for
-  widgets without a per-widget override. Picking a per-widget theme also adopts that
-  theme's background color (preserving opacity) unless you have customized the background.
-  Every widget refreshes immediately.
-- **Corner roundness setting** in Settings (0–24dp slider, default 0 = square) adjusts all
+- Widget editor (per-widget, accessed from the widget on the home screen via the Android
+  widget configuration hook screen): choose theme color or **any custom color** (color
+  swatches, colored RGB channel controls and `#RRGGBB` hex) and continuously adjust
+  **transparency from 0–100%** with a **sample widget preview** (header/category/task rows
+  over the chosen background), no outline/border. The preview uses the selected widget
+  theme. The built-in `APPWIDGET_CONFIGURE` hook (`WidgetConfigActivity`, reconfigurable)
+  lets each widget independently select its own file (Follow current app file or any
+  recent-file entry by name + path), its own theme (Follow app theme or any of the 22
+  built-in themes), and its own background color/opacity. Picking a per-widget theme also
+  adopts that theme's background color (preserving opacity) unless you have customized the
+  background. Every widget refreshes immediately. App Settings has no widget controls; it
+  shows a note pointing you to the widget's own settings on the home screen.
+- **Corner roundness setting** in Settings (0–24dp slider, default 8dp) adjusts all
   rounded-edge rectangles in the app — cards, popups/dropdowns, buttons, sheets/tiles,
   previews and controls — live and persistently.
 - Edge-to-edge themed chrome, including a full-width mantle header ribbon in landscape
   (with shadow onto content).
-- Default look: **Catppuccin Mocha with a lavender accent**. All themes recolor the document,
+- Default look: **Catppuccin Mocha with a lavender accent and 8dp corner roundness**. All themes recolor the document,
   icons, dialogs, system bars, and widget consistently; settings persist across launches.
 
 ### Home-screen widget
 
 - Resizable card (minimum **2×1 cells**) with a sample todo-list preview in the Android
   widget browser, **no outline/border**, a theme or **any custom `#RRGGBB` color**
-  background, and continuous **0–100% transparency**; configure it from Settings → Widget
-  or the built-in Android widget settings hook screen (`WidgetConfigActivity`). Text and
-  state icons always resolve through the active theme/accent.
+  background, and continuous **0–100% transparency**; configure each widget from its own
+  settings on the home screen (built-in Android widget settings hook screen
+  `WidgetConfigActivity`). Text and state icons always resolve through the active
+  theme/accent.
 - Shows all **visible** tasks in exact document order — checked and unchecked (and custom
   states) — with no filtering, reordering, or item cap, and respects headings already
   collapsed (`# >`) in the app/file. Tasks are grouped under large color-coded heading
@@ -304,8 +332,8 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   the same collapse state, while the chevron/empty row space and other blank areas open the
   app. Each widget can independently show a different file (Follow current app file or any
   recent entry), use its own theme (Follow app theme or any built-in theme), and have its
-  own background color/opacity (falling back to the Settings default), selected in the
-  widget settings hook screen; widgets no longer share one background.
+  own background color/opacity (falling back to the app fallback default), selected in the
+  widget settings hook screen; widgets do not share one background.
   The item list (header row + categories + tasks) is **scrollable** inside the widget
   (framework `ListView` collection widget; no background polling/alarms/network); checkbox,
   category, refresh and progress updates go through `notifyAppWidgetViewDataChanged` only

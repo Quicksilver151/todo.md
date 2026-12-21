@@ -45,17 +45,19 @@ Reference UI (from the user's earlier Flutter app screenshots, to be reproduced 
 
 - Top bar: clickable file-switcher title on the left (open file's name, or `select file` when
   nothing is open); **content toggle** (Todo mode ↔ Full Markdown mode), **view/edit toggle**
-  (View ↔ Edit), **open file** (folder), and **settings** (gear) icons on the right. No
+  (View ↔ Edit), and **settings** (gear) icons on the right (three icons; no folder icon). No
   clock/history icon.
 - View mode: clean list (or continuous Full Markdown document), no handles/FABs; completed
   items dimmed and struck through; headings big and colored (H1 red, H2 peach, …); checkbox
   icons in their state colors.
 - Edit mode: drag-handle (`≡`) on the right of every row, swipe-left to delete a row,
   bottom-right floating **H+** (add heading) and **+** (add task) buttons.
-- Tapping the title with no history opens the system picker (same as folder); once files have
-  been opened it opens a quick-switch popup expanding from the top-left listing recent files
-  (file name + full path in small text; tap to switch, long-press to forget). Folder button
-  opens a Markdown file via the system picker; gear button opens Settings.
+- Tapping the title with no history opens the system picker; once files have been opened it
+  opens a quick-switch popup expanding from the top-left listing recent files (file name +
+  full path in small text; tap to switch, long-press to forget), ending with one final
+  two-column button row `+ select file` | `+ create file`; select opens the system picker at
+  internal-storage root, create opens the system create-document picker for a new `.md`
+  file. Gear button opens Settings.
 - Settings: switch between popular themes (Catppuccin family, Nord, Gruvbox, …) and pick one
   main accent color. Default: **Catppuccin Mocha with lavender accent**.
 - App icon: the app ships multiple switchable launcher icon variants, changeable from
@@ -255,10 +257,17 @@ Glyph mapping (Flutter `Icons.*` names from the old app where present): ` ` →
 `trending_down_baseline`, `w` → `cake_outlined`, `"` → `format_quote_outlined`, `S` →
 `bookmark_added_outlined`, `I` → `lightbulb_outlined`. Toolbar/action icons use the
 matching baseline Material glyphs (`add`, `arrow_back`, `expand_more`, `chevron_right`,
-`close`, `delete`, `drag_handle`, `visibility`, `folder_open`, `history`, `edit`, `refresh`,
-`settings`, `undo`). Alternate launcher variants use their state glyph: `check` →
+`close`, `delete`, `drag_handle`, `visibility`, `history`, `edit`, `refresh`, `settings`,
+`undo`). Alternate launcher variants use their state glyph: `check` →
 `check_box_baseline`, `star` → `star_baseline`, `question` → `help_outline_baseline`,
 `in-progress` → `timelapse_baseline`, `important` → `priority_high_baseline`.
+
+**Owner-approved top-bar icon exception (2026-12-21):** the Full Markdown content-mode icon
+is a custom folded-corner page glyph (rounded page with a clipped top-right fold seam and
+two text lines, the second shorter), and the View-mode interaction icon is a custom filled
+open-book glyph (two solid pages split at the spine, no page lines). The Edit-mode pencil
+stays the existing pencil glyph. These two custom 24×24 vectors are not Material font glyph
+outlines.
 
 | Char | State name | Meaning | markview glyph | Android vector (reference app icon list) | Mocha role |
 |---|---|---|---|---|---|
@@ -479,9 +488,16 @@ Preconditions & conflict safety:
 
 - First launch / empty state: "Open a Markdown file" button → `ACTION_OPEN_DOCUMENT` with
   `CATEGORY_OPENABLE`, MIME `text/*` plus fallback `*/*` (Syncthing/other providers may report
-  `.md` as `application/octet-stream`), initial URI hint to `Documents`/`Download`.
-- On result: `takePersistableUriPermission(uri, READ | WRITE)`; store URI string and display
-  name in `SharedPreferences` (`com.renderinguser.todomd.prefs`). Display name via
+  `.md` as `application/octet-stream`), initial URI hint to internal-storage root
+  (`com.android.externalstorage.documents` document `primary:`), not `Documents`/`Download`.
+- **Create a new Markdown file:** the `+ create file` button in the file-list footer launches
+  `ACTION_CREATE_DOCUMENT` with `CATEGORY_OPENABLE`, MIME `text/markdown`, suggested title
+  `untitled.md`, and the same internal-storage-root initial URI hint. On result the returned
+  URI is persisted with read/write permission, added to recent history as the new current
+  file, and opened like any picked file (initially empty; editing/writing uses the normal
+  lossless document path). Cancel leaves the current document/history unchanged.
+- On open/create result: `takePersistableUriPermission(uri, READ | WRITE)`; store URI string
+  and display name in `SharedPreferences` (`com.renderinguser.todomd.prefs`). Display name via
   `OpenableColumns.DISPLAY_NAME`. No storage permissions in the manifest.
 - **Recent files (history):** every opened file is pushed onto a most-recent-first history
   list (max 10 entries), with one entry marked as current. Each entry stores:
@@ -501,9 +517,11 @@ Preconditions & conflict safety:
   released there). The current URI and history state are stored in `SharedPreferences`.
   Tapping the title with an empty history opens the picker; there is no separate history
   icon/button.
-- The folder icon re-opens the picker and adds the chosen URI to history as the new current
-  file (an already-present URI is moved to the top instead of duplicated, updating its name
-  and path).
+- The final two-column footer row of the quick-switch file list has `+ select file` |
+  `+ create file`: select opens the picker (at internal storage root) and adds the chosen URI
+  to history as the new current file (an already-present URI is moved to the top instead of
+  duplicated, updating its name and path); create opens the system create-document picker
+  for a new `.md` file and opens it in the same way.
 - **Open with Markdown files:** `MainActivity` is also registered as an `ACTION_VIEW` /
   `CATEGORY_DEFAULT` handler via **split intent filters**: one MIME-only filter for
   `text/markdown`, `text/x-markdown`, `application/x-markdown` with `content`/`file`
@@ -583,37 +601,42 @@ Preconditions & conflict safety:
 Single Activity (`MainActivity`), no fragments, no navigation library, no XML row layouts.
 Always Catppuccin Mocha (dark). Framework theme `Theme.Material.NoActionBar` overridden with
 Mocha window/status/navigation colors and dialog themes (surface0 background, text color,
-blue/mauve buttons). Layout mirrors the reference screenshots: file-switcher title + four
-icon buttons on top (content mode toggle, View/Edit toggle, folder, settings), document area
-in the middle (rendered list/document, or raw Markdown editor in Full Markdown Edit), and
-floating **H+** / **+** buttons only in Todo Edit.
+blue/mauve buttons). Layout mirrors the reference screenshots with a decluttered ribbon:
+file-switcher title + three icon buttons on top (content mode toggle, View/Edit toggle,
+settings), document area in the middle (rendered list/document, or raw Markdown editor in
+Full Markdown Edit), and floating **H+** / **+** buttons only in Todo Edit. The open/create
+file actions live as the final two-column `+ select file` | `+ create file` row in the
+quick-switch file list instead of a ribbon icon.
 
 ### 7.1 Top bar (programmatic horizontal `LinearLayout`, height ~56dp + top inset, mantle background)
 
 - Left: a clickable **file-switcher title**, bold, ~22sp, active main-accent color (lavender
   `#b4befe` by default), ellipsized, filling the ribbon's full remaining width up to the
-  four icon buttons with inner start padding (16dp + left inset) so the text aligns at the
+  three icon buttons with inner start padding (16dp + left inset) so the text aligns at the
   left page padding. **Tap feedback is a bounded rounded-rectangle ripple spanning the full
   title clickable bounds all the way from the left content edge (start inset) to the icon
   buttons — never a borderless/partial circle stopping after the first character — and is
   clipped to the title bounds so it never extends up into the status/notification-bar
   area.** Its text is the open document's display name; when no file is open it reads
   **`select file`** (not `todo.md`).
-  - No recent files yet → tapping performs the same action as the folder icon (opens the SAF
-    document picker).
+  - No recent files yet → tapping opens the SAF document picker directly (initial location
+    root).
   - Recent history non-empty → tapping opens the quick-switch popup anchored at the top-left
-    (below), not a centered dialog.
+    (below), not a centered dialog; its final row is a two-column `+ select file` |
+    `+ create file` footer: select opens the SAF document picker at internal-storage root,
+    create opens the SAF create-document picker at root with suggested name `untitled.md`.
   - The title updates on picker selection, history switch, and external restart restore.
-- Right, four icon buttons (~48dp touch targets, tinted with the active theme's main accent,
+- Right, three icon buttons (~48dp touch targets, tinted with the active theme's main accent,
   lavender `#b4befe` by default):
   1. **Content mode toggle** — switches **Todo mode** ↔ **Full Markdown mode** on single tap
      (no long-press action/dropdown). Icon indicates the current mode: checklist/list for
-     Todo mode, Markdown/document icon for Full Markdown mode; accessible content
-     description names the current mode and hints tapping switches to the other. Persisted
-     as `content_mode` (`todo`/`markdown`).
+     Todo mode, folded-corner page icon (two text lines, the second shorter) for Full
+     Markdown mode; accessible content description names the current mode and hints tapping
+     switches to the other. Persisted as `content_mode` (`todo`/`markdown`).
   2. **View/Edit toggle** — switches **View** ↔ **Edit** on single tap, independently of
-     content mode (no long-press action/dropdown). Eye icon for View, pencil icon for Edit;
-     accessible content description names the current mode and hints tapping switches.
+     content mode (no long-press action/dropdown). Filled open-book icon for View, pencil
+     icon for Edit (unchanged); accessible content description names the current mode and
+     hints tapping switches.
      Persisted as `edit_mode` (`false`/`true`).
      - **Todo mode:** View = clean checklist (square opens variant picker, task text toggles
        check/uncheck, text hold enters multi-select, heading tap collapse/expand, heading
@@ -626,14 +649,19 @@ floating **H+** / **+** buttons only in Todo Edit.
      - Tile/toggle styling follows the global ribbon/MANTLE/accent button rules; no 3-state
        cycle or dropdown popup remains. Old `view_mode=all` / legacy mode prefs are reset by
        the §6.4 preferences schema reset.
-  3. **Folder**: opens the SAF document picker and switches to the chosen file.
-  4. **Settings** (gear): opens Settings (see 7.6).
+  3. **Settings** (gear): opens Settings (see 7.6).
 - **Multi-select ribbon:** while one or more tasks are selected (Todo mode View or Edit), the
   entire ribbon is replaced by the selection ribbon until selection ends: close (`✕`) button
-  · `N selected` label · **Check/Uncheck** action (if all selected tasks are checked →
-  uncheck all to space; else check all using the document's dominant checked casing) ·
-  **Delete** action (removes selected task subtrees with a `Deleted · Undo` pill, then exits
-  selection) · **Indent** action · **Outdent** action (applied to selected tasks as one
+  · `N selected` label · **Check/Uncheck** action (uses a square-checkbox icon rather than
+  a bare check so it reads as a state toggle, not a confirm action: checked-square when
+  pressing will check all, empty-square when pressing will uncheck all; if all selected
+  tasks are checked → uncheck all to space; else check all using the document's dominant
+  checked casing) ·
+  **Delete** action (**Todo Edit only** — hidden in Todo View; removes selected task
+  subtrees with a `Deleted · Undo` pill, then exits selection) · **Indent** action · 
+  **Outdent** action (bold right/left arrow on the left plus a clean three-line indent glyph
+  — top/middle/bottom lines with the middle line shortened right of the arrow; applied to
+  selected tasks as one
   atomic group where valid; outdent stops at column 0). No Set-variant ribbon action —
   variant selection is via tapping the square/state icon of any selected task. Back and the
   close button exit selection; changing content mode, opening/switching files, external
@@ -654,19 +682,25 @@ floating **H+** / **+** buttons only in Todo Edit.
   "Open a Markdown file" button.
 - **Button/popup styling (owner directive 2026-12-18):** button/popup/card rectangle
   corner radii are controlled by the global **Corner roundness** setting (§7.6; default
-  0dp = square). Popups and action buttons that previously used `SURFACE0`/`CRUST` use the
-  ribbon color `MANTLE` with a subtle `SURFACE0` border (file quick-switch popup,
-  Settings reset-accent and Widget background buttons, WidgetConfigActivity
-  file/theme/action buttons, background editor "Use theme color" button, FABs/Undo pill/
-  title ripple); selected items use accent stroke/icon without a lighter fill.
+  8dp rounded). Popups, menus, dialogs and action buttons use the ribbon color `MANTLE`
+  as their background with a subtle `SURFACE0` border where a border is used, and resolve
+  all text/icon/button/check colors from the **active theme/accent at open time** (no
+  static Mocha XML colors for runtime dialogs/popups): file quick-switch popup, file-forget
+  confirmation, grabber context menus, delete/conflict confirmations, WidgetConfigActivity
+  theme dialog and action buttons, background editor controls, Settings reset-accent
+  button, FABs/Undo pill/title ripple; selected items use accent stroke/icon without a
+  lighter fill. Static XML color resources remain only as launch/fallback defaults and for
+  fixed launcher-icon/picker preview artwork.
 
 **Quick-switch file selector (ribbon dropdown, not centered):** opened by tapping the
 top-left title when history is non-empty. It is a framework `PopupWindow` that expands as a
 **full-width square (0dp corners) horizontal rectangle directly below the ribbon** (x=0,
 y=topBar.bottom, width=screen/ribbon width, no gap) using the **same `MANTLE` color as the
-ribbon**, with no rounded corners or border, and **casts an elevation shadow onto the content
-below it** — visually an extension of the ribbon. It is not a centered `AlertDialog`. It
-lists up to 10 opened files most-recent-first; each row shows:
+ribbon**, with no rounded corners or border; it **casts the same soft shadow below its
+lower edge as the ribbon elevation shadow** (a calibrated ~10dp bottom-only gradient inside
+the popup bounds, no shadow around the upper/side borders) — visually an extension of the
+ribbon. It is not a centered
+`AlertDialog`. It lists up to 10 opened files most-recent-first; each row shows:
 
 - the **file name** (15–16sp; current entry accent-colored, bold, with a `current` marker;
   other entries in normal `TEXT` color);
@@ -674,14 +708,22 @@ lists up to 10 opened files most-recent-first; each row shows:
   e.g. `/storage/emulated/0/Documents/todo.md`) in small 11sp `SUBTEXT0` text, wrapped so the
   whole path is readable, not just the basename.
 
-Tap a row to make it current, load it, and dismiss the popup. Long-press a non-current row to
-confirm forgetting it (removes it and releases its persisted URI permission; the current row
-shows a toast and is kept). Popup state lives in `SharedPreferences` together with the current
-URI; the popup is dismissed on pause and follows the active theme/accent.
+After the file rows, the last list entry is a single footer row tiled into two equal
+columns/buttons: `+ select file` on the left and `+ create file` on the right, in accent text
+with accent ripple touch feedback and ≥48dp touch targets (no vertical divider line). `+ select file` dismisses the popup
+and opens the SAF document picker at internal-storage root; `+ create file` dismisses the
+popup and launches `ACTION_CREATE_DOCUMENT` at internal-storage root with MIME
+`text/markdown` and suggested name `untitled.md` (saving creates/persists/opens the new empty
+Markdown file as current; cancelling changes nothing); long-press on the footer does nothing.
+Tap a file row to make it current, load it, and dismiss the popup. Long-press a non-current
+file row to confirm forgetting it (removes it and releases its persisted URI permission; the
+current row shows a toast and is kept). Popup state lives in `SharedPreferences` together
+with the current URI; the popup is dismissed on pause and follows the active theme/accent.
 
-### 7.2 Document view (`DocumentView : View` inside a `ScrollView`)
+### 7.2 Document view (`DocumentView : View` inside a `DocumentScrollView : ScrollView`)
 
-- Measures to total content height; `ScrollView` provides fling/scroll logic.
+- Measures to total content height; the custom `DocumentScrollView` provides fling/scroll
+  logic plus the themed vertical scrollbar described below.
 - Flattening produces visible rows only (collapsed headings hide their cascading section;
   Todo mode emits only heading/task/continuation rows and omits all non-todo content; Full
   Markdown View emits all visible rendered content blocks in exact source order). Raw
@@ -704,6 +746,43 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
 - **Checkbox icons:** rounded-edge rectangles, not circles — unchecked is a rounded-square
   `OVERLAY2` outline; checked is a filled `GREEN` rounded square with a transparent check
   cutout.
+- **Auto-dimming scrollbar (rendered document + raw editor):** both `DocumentScrollView` and
+  the raw Markdown `RawMarkdownEditText` draw the same slim framework-only vertical
+  scrollbar from their own scroll metrics (native platform scrollbars disabled): a rounded
+  accent-role thumb over a faint track (`SURFACE2`/`OVERLAY0`-family role, theme roles only).
+  It is **invisible at rest** and when content fits; it appears **dim** (~35% opacity) while
+  the document/code is scrolling (touch drag/fling/programmatic scroll), and becomes **fully
+  visible** (full accent opacity) only while the scrollbar lane itself is pressed or held
+  (thumb drag or track press). After scrolling/scrollbar release it fades smoothly (~220 ms)
+  to dim and then auto-hides (~500 ms idle) back to invisible; layout/content changes alone
+  do not flash it at rest. Thumb height is proportional to the viewport with a
+  ~48dp minimum and its travel maps linearly to the full scroll range. The right-edge
+  scrollbar lane (~24dp) is reserved: pressing/tapping/dragging the lane jumps the thumb to
+  the finger and scrubs the scroll position continuously (clamped), with a short press
+  activation delay and touch-slop direction check so a horizontal swipe starting at the
+  right edge (Android system Back gesture) aborts the scrollbar interaction without
+  showing, jumping or scrubbing it; touches in the lane are consumed and never
+  toggle/collapse/edit content. The lane is reserved in all rendered
+  modes (page content/table/code/prose right padding clears it), and in Todo Edit the `≡`
+  drag handle and its hit target sit immediately to the **left** of the lane, with text
+  padding clearing both handle and lane; touching the lane never starts a row drag,
+  selection, swipe or edit. FABs remain above the scrollbar and the Todo Edit track bottom
+  is inset above the FAB area so the full track stays reachable. The raw editor uses the
+  same lane/auto-dim/invisible-at-rest behavior with its right padding adjusted; its scrollbar follows IME
+  resizes, cursor auto-scroll and programmatic line-anchor jumps. Pure scrollbar geometry
+  (thumb size/top, no-overflow null, track/thumb offset mapping and clamping) lives in a
+  testable helper.
+- **Row press-hold ripple feedback:** pressing a task or heading row in any rendered view
+  (and a foldable callout row in Full Markdown View) works like the recent-files list
+  press feedback: a translucent 20% light overlay (white on dark themes, black on light
+  themes) spreads as a radial circle from the exact touch point clipped to that row's
+  bounds, reaches the full row within ~220ms, and **stays fully spread while the finger is
+  held** (including long-press), with no vibration and no separate static fill. On release
+  it fades out (~180ms); if released before expansion completes it finishes expanding then
+  fades. It is cancelled/cleared immediately on touch cancel, window-focus loss, or when a
+  scroll/swipe/drag begins; it is never shown for scrollbar-lane touches, edit-handle drag
+  touches, or while an inline editor consumes the touch; tap and long-press outcomes are
+  unchanged.
 - **Todo task hit regions and gestures (both Todo View and Todo Edit):**
   - **Checkbox/state icon hit region** (same ~40dp touch target around the icon): tap opens
     the bottom-sheet Set state picker (20 variants) for that task. Tapping the square never
@@ -712,7 +791,8 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     the tapped row is selected, see multi-select below).
   - **Task row hit region** (the whole task row across the content width, including the
     painted text, wrapped/continuation lines and the empty space to the right of the text;
-    only the checkbox/state icon region and the Edit-mode `≡` handle are excluded):
+    only the checkbox/state icon region, the Edit-mode `≡` handle and the reserved
+    right-edge scrollbar lane are excluded):
     - Todo View: tap toggles unchecked ↔ checked (checked → space, any custom state →
       dominant checked char, empty → dominant checked char preserving existing `x`/`X`
       casing). Optimistic repaint + conflict-safe write.
@@ -730,23 +810,29 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
       chosen variant applies to all selected tasks; if it is unselected, the chosen variant
       applies only to that task and the existing selection is unchanged.
     - The ribbon switches to the selection ribbon (PLAN §7.1): close/exit, `N selected`,
-      Check/Uncheck all (smart toggle described there), Delete (selected task subtrees;
-      `Deleted · Undo`, then exits selection), Indent, Outdent. Multi-select Delete/Indent/
-      Outdent/Check/State work in both View and Edit; drag handles exist only in Edit mode.
+      Check/Uncheck all (smart toggle described there with square-checkbox checked/empty
+      icon), Indent, Outdent, and—**only in Todo
+      Edit**—Delete (hidden in Todo View; selected task subtrees, `Deleted · Undo`, then
+      exits selection). Multi-select Indent/Outdent/Check/State work in both View and Edit;
+      Delete is Edit-mode only; drag handles exist only in Edit mode.
     - Selected rows get a clear theme-role highlight (e.g. accent/SURFACE1 tint/indicator)
       and remain laid out/measure normally.
     - In Todo Edit, dragging the `≡` handle of **any selected task** moves all selected items
       together as one contiguous block in original document order (§7.3); handles remain on
-      rows for single-item drag too. Swipe-left delete is disabled while selection is active
-      (use Delete action); Back or close exits selection; any mode/file/content switch,
-      external reload or screen leave clears it.
+      rows for single-item drag too. After a successful group drop the **same moved tasks
+      stay selected** (selection ids remapped to their new positions, highlight/ribbon count
+      preserved) so the group can be moved or acted on again; a no-op snap-back keeps the
+      selection unchanged. Swipe-left delete is disabled while selection is active (use
+      Delete action); Back or close exits selection; any mode/file/content switch, external
+      reload, Undo restore or screen leave clears it.
 - **Todo View:** the clean filtered checklist: only headings (including heading-only
   sections) and tasks/continuations, no non-todo content or placeholders. Task square tap =
   state picker, row tap = toggle, row hold = multi-select; heading tap (title or chevron) =
   collapse/expand with the collapse animation below; heading long-press = bottom-sheet H1–H6
   level picker. No drag handles, swipe delete, inline text editing or FABs.
-- **Todo Edit:** Todo View plus `≡` drag handle at the right edge of every task/heading row
-  (subtext0 color); swipe-left on heading/task deletes (red backing + trash, `Deleted · Undo`;
+- **Todo Edit:** Todo View plus `≡` drag handle immediately left of the scrollbar lane on
+  every task/heading row (subtext0 color; its touch target ends at the lane boundary);
+  swipe-left on heading/task deletes (red backing + trash, `Deleted · Undo`;
   heading swipe confirms when cascading tasks > 0); **task text tap edits it in place with an
   inline styled `EditText` overlay**; **heading title tap edits the title inline**; chevron
   tap collapses/expands; heading long-press opens the H1–H6 level picker; hold a drag handle
@@ -792,9 +878,11 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
     markers toggle view-only; ordinary content rows are read-only here (edit them in Full
     Markdown Edit raw editor). Unknown syntax falls back to visible raw prose.
 - **Full Markdown Edit (raw source editor):**
-  - A full-file monospace framework editor replaces the flattened view in the content area
-    below the ribbon (theme base/text/accent colors, no XML row layouts; scrolls vertically,
-    resizes above IME with live inset padding). Shows the exact Markdown source so all
+  - A full-file monospace framework editor (`RawMarkdownEditText : EditText`) replaces the
+    flattened view in the content area below the ribbon (theme base/text/accent colors, no
+    XML row layouts; scrolls vertically with the same tied/auto-dimming custom scrollbar lane
+    as the rendered document, resizes above IME with live inset padding). Shows the exact
+    Markdown source so all
     headings, tasks, prose, tables, code fences and comment lines are directly editable with
     native selection/cut/copy/paste and the on-screen keyboard; no handles/FABs/swipe/
     structured gestures in this state. Unmodified text preserves exact bytes; BOM and every
@@ -826,6 +914,13 @@ URI; the popup is dismissed on pause and follows the active theme/accent.
   MOVE/UP/CANCEL), theme/mode change or newer update finishes/cancels immediately; system
   animation scale respected. **Scrolling/touch cancellation cancels any pending long-press**
   so holding while a scroll starts never opens pickers/menus or enters multi-select.
+- **Per-file saved scroll position:** the app persists each file's last scroll anchor
+  (top visible source line + within-row pixel offset for rendered views; top source line for
+  the raw editor) keyed by the recent-file URI whenever switching files, opening another
+  file, or pausing/leaving the activity. Reopening that file (file switcher, Open with,
+  recents after app restart/rotation) restores that anchor after the document loads/lays
+  out (same source line fallback if mode/layout changed or file shrank); no stored anchor
+  starts at top; forgetting a file removes its stored scroll position.
 - **Scroll anchoring across all mode switches:** switching any of the four combinations
   (Todo/Full Markdown content mode or View/Edit interaction) or between Full Markdown View
   and raw editor captures the top visible source line + pixel offset before rebuilding and
@@ -912,8 +1007,8 @@ indicator; no nesting drop in group drag — use Indent/Outdent ribbon actions f
 indentation). Auto-scroll uses the same edge-ramp rules; releasing at the original effective
 order is a no-op with no write/pill; invalid drops snap back; successful move writes
 atomically with `moveTaskGroup` and shows `Moved · Undo`. Handles remain visible on selected
-rows in Edit mode; View-mode multi-select has no handles (use ribbon Indent/Outdent/Delete/
-Check). Swipe-left delete is disabled during multi-select.
+rows in Edit mode; View-mode multi-select has no handles (use ribbon Indent/Outdent/Check;
+Delete is available only in Todo Edit). Swipe-left delete is disabled during multi-select.
 
 **Swipe to delete** (Todo Edit, not during multi-select): dragging a row left past ~35% of
 the view width (or 96dp) with a quick release deletes that block. A live translation/alpha
@@ -927,12 +1022,15 @@ bottom-left for ~5 s (or until the next edit) and restores the exact original by
 
 ### 7.4 Menus & dialogs
 
-**Edit-mode task menu (hold `≡` handle):** `AlertDialog` with items (title = task text
-preview): Set state… · Edit text (starts inline editing) · Add task below · Add heading
-below · Move up · Move down · Indent · Outdent · Delete. (In Todo View task square tap opens
-the state bottom sheet; task text hold enters multi-select. In Full Markdown View no handles/
-menus exist: task text toggles, square tap or task long-press opens the variant picker;
-heading long-press opens the H1–H6 picker.)
+**Edit-mode task menu (hold `≡` handle):** themed `MANTLE` context dialog (title = task text
+preview) with an icon for every item: Set state… (state checkbox icon) · Edit text (pencil)
+· Add task below (add) · Add heading below (heading icon) · Move up (up arrow) · Move down
+(down arrow) · Indent (indent icon) · Outdent (outdent icon) · Delete (trash, red accent).
+Icons and label text follow the active theme; the dialog background matches the ribbon
+`MANTLE` with the global corner roundness. (In Todo View task square tap opens the state
+bottom sheet; task text hold enters multi-select. In Full Markdown View no handles/menus
+exist: task text toggles, square tap or task long-press opens the variant picker; heading
+long-press opens the H1–H6 picker.)
 
 **Heading level picker (long-press a heading row/title in Todo View, Todo Edit or Full
 Markdown View; also in Edit-mode heading handle menu):** a framework bottom-sheet
@@ -944,9 +1042,13 @@ preview in that level's heading accent color/bold type scale, with the current l
 highlighted (`SURFACE1` + accent stroke or accent text). Tapping a row applies
 `editHeading(level)` and dismisses; outside/Back cancels.
 
-**Heading handle menu (hold `≡` on a heading):** Rename heading (starts inline editing) ·
-Change level… (opens the heading level picker) · Add task below heading · Add heading after
-· Move section up/down · Expand/Collapse · Delete section (confirm when it contains tasks).
+**Heading handle menu (hold `≡` on a heading):** themed `MANTLE` context dialog with icons
+(Rename heading pencil · Change level heading icon · Add task below heading add · Add
+heading after heading icon · Move section up/down up/down arrows · Expand/Collapse chevron
+· Delete section red trash). The Bullet handle menu uses the same themed icon-row dialog.
+All file-forget/delete/conflict confirmations are themed dynamically (MANTLE background,
+theme text/title/buttons, global corner roundness) and never fall back to static Mocha XML
+colors.
 
 **Set state picker (bottom sheet, not centered dialog):** opened by tapping a task's
 square/state icon (Todo View/Edit and Full Markdown View), long-pressing a task row/text in
@@ -1024,7 +1126,8 @@ heading to open the level picker.
 **Multi-select mode:** long-press any task row in Todo View or Todo Edit selects it and
 swaps the ribbon for the selection toolbar (§7.1): close/exit, `N selected`, Check/Uncheck
 (smart toggle: all selected checked → uncheck all to space, else check all using dominant
-checked casing), Delete, Indent, Outdent. Tapping a task row (including its empty row space,
+checked casing), Indent, Outdent, and Edit-only Delete (hidden in Todo View). Tapping a task
+row (including its empty row space,
 not the square) adds/removes selection; heading rows cannot be selected; tapping a selected
 task's square opens the variant picker applying to
 all selected tasks, while an unselected task's square opens it for that task alone without
@@ -1032,7 +1135,9 @@ changing selection. Check/State/Indent/Outdent apply atomically to the selected 
 (each valid subtree shifted one indent step; outdent stops at column 0; invalid boundary
 items are skipped), keep selection active, and update the ribbon count as needed. Delete
 removes selected task subtrees with a `Deleted · Undo` pill and exits selection. In Todo Edit,
-dragging any selected item's handle group-moves all selected items (§7.3). Back/close exits
+dragging any selected item's handle group-moves all selected items (§7.3) and keeps those
+moved tasks selected afterward (including selected descendants of a moved ancestor; no-op
+snap-back leaves selection unchanged); Undo restore clears selection. Back/close exits
 selection; mode/content/file changes or reload clear it.
 
 **Delete:** from menu removes the whole subtree (confirmation states how many tasks are
@@ -1107,14 +1212,14 @@ check; content description = role name) plus a "Reset to theme default" action. 
 role key is stored (`accent_role`, default `lavender`), so the choice carries across themes
 that define the same role. It drives: title, top-bar icons, H+ FAB, dialog confirm buttons,
 selection highlights, settings controls, widget refresh icon, and focus/ripple colors. The
-`+` FAB and links use the theme's `blue` role (falls back to `lavender` when blue is the
-chosen accent). Defaults: **Catppuccin Mocha + lavender accent**. Each theme has its own
+Both the **H+** and **+** FABs use the same active accent color as the main UI (no separate
+blue fallback); links continue to use the theme's `blue` role. Defaults: **Catppuccin Mocha + lavender accent**. Each theme has its own
 default accent role used when the user has never picked one.
 
 **Corner roundness setting:** Settings includes a **Corner roundness** control immediately
 below the **Accent color** section (above Theme): a horizontal framework `SeekBar` 0–24dp (continuous integer dp,
 value readout such as `0 dp`/`8 dp`, accent progress/thumb) bound to pref `corner_radius_dp`
-(default 0dp = square; range clamped 0–24). Changing it applies live to the Settings screen
+(default 8dp; range clamped 0–24). Changing it applies live to the Settings screen
 and immediately persists; returning to the main screen/opening dialogs/popups/editors uses
 the new radius everywhere. It drives **all rounded-edge rectangle radii in app UI**:
 callout/table/code/quote containers, raw editor container/selection surfaces, top-bar
@@ -1151,14 +1256,14 @@ yellow, green, blue, mauve); bottom-right has a **checked rounded-square checkbo
 fill with check mark cutout). No single pink heading rectangle or lone checkmark; all
 sizes/positions scale proportionally with the thumbnail size (including the 4-variant
 Catppuccin row). Tapping a variant applies it immediately and persists the
-theme id. Below Theme comes section "App icon" (icon-only 4-column preview grid of launcher
-icon variants, see 7.7); then section "Widget" with the widget background summary/preview
-button opening the shared background editor (theme/custom arbitrary color via theme color
-swatches, colored gradient RGB/transparency channel controls, or `#RRGGBB` hex, with a
-sample-widget preview and continuous 0–100% transparency; see §8); then section "App icon"; **section "Corner roundness"** (slider 0–24dp, default 0) sits
-directly below Accent color and above Theme, and section "Widget" follows App icon; then
-section "About" (app name `todo.md`, version, note that files sync externally). Changes are
-saved on tap.
+theme id. **Section "Corner roundness"** (slider 0–24dp, default 8) sits directly below
+Accent color and above Theme. Below Theme comes section "App icon" (icon-only 4-column
+preview grid of launcher icon variants, see 7.7), followed by a note-only **"Widget"**
+section (no widget controls in app Settings: a short note tells the user widget file,
+theme, background and transparency settings are per widget and are accessed from the
+widget's own settings on the home screen/Android widget hook, see §8). Then section
+"About" (app name `todo.md`, version, note that files sync externally). Changes are saved
+on tap.
 
 ### 7.7 App icon variants & switching
 
@@ -1264,14 +1369,15 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   `previewImage="@drawable/widget_preview_image"` fallback (vector sample todo card for
   older hosts) so the Android widget browser shows a proper sample todo list instead of
   empty squares/blank card.
-- **Background (user-selectable, Settings → Widget AND Android widget settings hook):**
-  the card background is a rounded 16dp fill with **no outline/border at all** (the old
-  surface2 border is removed — no outline is drawn that could be clipped by the rounded
-  corners). It is controlled by persisted color + opacity preferences and re-renders
+- **Background (per-widget via Android widget settings hook; no app Settings widget
+  section):** the card background is a rounded 16dp fill with **no outline/border at all**
+  (the old surface2 border is removed — no outline is drawn that could be clipped by the
+  rounded corners). It is controlled by persisted color + opacity preferences and re-renders
   immediately when changed. Global prefs (`widget_background` / `widget_background_opacity`)
-  are the Settings → Widget default used by widgets without a per-widget background
-  override; each widget configured through the hook screen can store its own background
-  override (see per-widget background below):
+  remain only as an internal fallback default for widgets without a per-widget background
+  override (not exposed in app Settings; app Settings only shows a note directing users to
+  the widget's per-widget settings); each widget configured through the hook screen can
+  store its own background override (see per-widget background below):
   - Color: `theme` (default/missing/unknown = active theme `BASE`; default Mocha
     `#1e1e2e`) or **any custom RGB color** `#rrggbb` (validated case-insensitively,
     normalized to lowercase).
@@ -1288,12 +1394,13 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
     palette in a compact grid, selected swatch outlined), and **actually colored 4-channel
     controls**: gradient tracks/thumb for Red 0–255, Green 0–255, Blue 0–255, and
     Transparency 0–100% (checker behind alpha gradient), each with a value readout, plus a
-    hex field for any `#RRGGBB` (invalid rejected) and a "Use theme color" reset. Settings →
-    Widget shows the current summary/preview and opens this editor; the built-in hook screen
-    embeds the same editor using the widget's **effective theme** (its per-widget theme
-    override, or the app theme when following) for the preview header/category/task/state
-    colors and swatches, so changing the widget theme updates the preview/theme-color fill
-    immediately.
+    hex field for any `#RRGGBB` (invalid rejected) and a "Use theme color" reset. The
+    built-in hook screen embeds the editor using the widget's **effective theme** (its
+    per-widget theme override, or the app theme when following) for the preview
+    header/category/task/state colors and swatches, so changing the widget theme updates
+    the preview/theme-color fill immediately. App Settings has no widget controls and only
+    shows a note explaining that widget settings are per-widget and accessed from the
+    widget itself on the home screen.
 - **Built-in Android widget settings hook screen:** `WidgetConfigActivity` (themed,
   exported) is registered with `android.appwidget.action.APPWIDGET_CONFIGURE` and referenced
   by `android:configure` above, so Android/launchers launch it when the widget is added or
@@ -1303,8 +1410,8 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   per-widget background override + selected file + selected theme for this widget id only,
   refreshes widgets, sets `RESULT_OK` with the widget id and finishes; Cancel/Back leaves
   prefs unchanged and returns `RESULT_CANCELED` (so adding a widget can be aborted). The
-  expanded in-app Settings → Widget section remains available for the global default
-  background used by widgets without a per-widget background override.
+  app Settings screen does not duplicate per-widget controls; its Widget section is a note
+  telling users to access widget settings from the widget on the home screen.
 - **Per-widget file selection:** each widget instance can independently display a
   different file. The hook screen's File section lists "Follow current app file" (default
   when no override is stored) plus the recent-files entries with name + full path; tapping
@@ -1340,8 +1447,9 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   override for this widget id without changing global Settings prefs. Provider shell
   updates resolve each widget's background independently (override else global), so two
   widgets can have different theme and background colors/transparency at the same time;
-  changing one widget's background affects only that widget, while Settings → Widget
-  changes the global default for widgets without overrides. Theme-color backgrounds resolve
+  changing one widget's background affects only that widget (the legacy global default is
+  only a fallback for widgets without overrides and is not editable in app Settings).
+  Theme-color backgrounds resolve
   against that widget's effective theme base.
 - **Widget is complete for its scope — todo-only:** the widget never needs to show more
   than todo items/headings/categories and ignores full-document content and Full Markdown
@@ -1518,26 +1626,41 @@ and GFM alignment.
   square applies only to that task; headings unselectable; heading tap collapse/expand in
   View, inline edit in Edit, long-press H1–H6 in all rendered modes; Full Markdown View
   task long-press opens picker and has no multi-select. Ribbon actions smart check/uncheck
-  casing, atomic delete + Undo, group indent/outdent; `moveTaskGroup` surgical-diff tests
-  including `a,b,c,d` selecting `b,d` moved up one → `b,d,a,c`, subtree/selected-descendant
-  dedupe, no-op original order, move back restores exact bytes; scroll-anchor capture/restore
+  casing, atomic delete + Undo, group indent/outdent; group drag keeps moved tasks selected
+  after drop (remapped ids, including selected descendants), no-op keeps selection, Undo
+  clears selection; `moveTaskGroup` surgical-diff tests including `a,b,c,d` selecting `b,d`
+  moved up one → `b,d,a,c`, subtree/selected-descendant dedupe, no-op original order, move
+  back restores exact bytes; scroll-anchor capture/restore
   across all four mode switches and raw-editor line mapping with hidden-line fallback.
 ### Manual QA checklist (run in ROADMAP Phase 12)
 
 SAF pick + persist across reboot; top-left title shows `select file` with no file and the
-open file's name after picking; title tap with empty history opens the picker; title tap with
-history opens the quick-switch popup anchored at the top-left (not centered) showing each
-file's name plus its full path in small text; tap switches files, long-press forgets a
-non-current entry, current cannot be forgotten; no clock/history icon on the ribbon; revoked
+open file's name after picking; ribbon has three icon buttons (content, view/edit, settings;
+no folder icon); title tap with empty history opens the picker; title tap with history opens
+the quick-switch popup anchored at the top-left (not centered) showing each file's name plus
+its full path in small text and a final two-column footer `+ select file` | `+ create file`;
+select opens the picker at internal-storage root (not Documents/Download), create opens the
+create-document picker at root with suggested `untitled.md`, saving creates an empty `.md`
+file and opens it as current while cancel changes nothing; tap switches files, long-press
+forgets a non-current entry, current cannot be forgotten; no clock/history icon on the
+ribbon; revoked
 permission handling; Syncthing edit while app open and while closed; widget toggle/edit/
 conflict; widget after 30-min update; widget categories/collapse+show, all checked tasks in
 exact document order, checkbox check/uncheck direct, refresh direct, every other press opens
 the app; widget background theme/custom color/continuous transparency + preview/swatches/
 channel controls; built-in widget config hook (Save/Cancel, per-widget file/theme);
 permission revoked; file deleted; rotation; large file scrolling.
-v0.2.0 modes/UX: incompatible prefs reset clears prefs once and starts at defaults
-(Mocha/lavender, Todo View); content button toggles Todo ↔ Full Markdown and View/Edit
-toggle toggles View ↔ Edit with no long-press actions; all four combinations work and
+v0.2.0 modes/UX: file-forget confirm and grabber context menus follow the active theme with
+MANTLE backgrounds/theme text/buttons and global roundness; handle menus show leading icons
+for every action (red delete); file switcher shows shadow only below its lower edge; all
+other dialogs/popovers surveyed for dynamic theme roles; incompatible prefs reset clears
+prefs once and starts at defaults
+(Mocha/lavender, Todo View); content button toggles Todo ↔ Full Markdown (list ↔
+folded-page icon) and View/Edit toggle toggles View ↔ Edit (open-book ↔ pencil, pencil
+unchanged) with no long-press actions; pressing task/heading rows in Todo View/Edit and
+Full Markdown View shows a light radial ripple expanding from the touch point to fill the
+row and staying fully lit while held (fading on release, cancelling on cancel/scroll/swipe/
+drag) without changing tap/long-press behavior; all four combinations work and
 scroll-anchor the same source line (including hidden content fallback and raw-editor line
 mapping); Todo View hides all non-todo content; Full Markdown View renders continuous
 document with no card containers; tables have header + aligned columns, grid/header styling,
@@ -1548,14 +1671,22 @@ Todo Edit (no popup; commits Done/focus loss, Back cancels, IME resize/close beh
 any other touch finishes editor first); heading tap collapses/expands in View, edits title
 in Todo Edit, long-press opens H1–H6 picker in both Todo and Full Markdown views; Full
 Markdown View task row tap toggles, square tap and task row long-press open state picker, no
-multi-select; task row long-press in Todo View/Edit enters multi-select and swaps ribbon
+multi-select; opening a previously scrolled file restores its saved scroll anchor across
+file/app reopen; rendered and raw-editor scrollbars are invisible at rest, dim while scrolling,
+fully visible while the scrollbar lane is pressed/held, auto-hide after idle, drag/tap-scrub
+the full document, use theme roles, and their right-edge lane ignores horizontal edge
+swipes (system Back) without showing/scrubbing while never triggering task taps/drag
+handles and keeping Todo Edit handles easy to grab; task row
+long-press in Todo View/Edit enters multi-select and swaps ribbon
 (X, N selected, Check/Uncheck, Delete, Indent, Outdent — no Set variant); tapping a task row
 (text or empty row space) adds/removes selection; selected square opens picker applying to all selected while
 unselected square affects only that task; selected rows highlighted; headings cannot be
-selected; Check/Uncheck updates checked state/casing atomically, Delete removes selected
-subtrees with Deleted·Undo and exits selection, Indent/Outdent update selected groups
-atomically; dragging any selected handle in Todo Edit moves selection as one block (test
-`a,b,c,d` selecting `b,d` move up one → `b,d,a,c`, original-order no-op, Moved·Undo,
+selected; Check/Uncheck uses a square-checkbox icon (check-in-square / empty-square) and
+updates checked state/casing atomically, Delete (Todo Edit only;
+hidden in Todo View ribbon) removes selected subtrees with Deleted·Undo and exits selection,
+Indent/Outdent update selected groups atomically; dragging any selected handle in Todo Edit moves selection as one block and
+keeps the moved tasks selected afterward (test `a,b,c,d` selecting `b,d` move up one →
+`b,d,a,c`, original-order no-op keeps selection, Moved·Undo, Undo clears selection,
 auto-scroll); swipe delete/red backing/trash + Deleted·Undo still works outside
 multi-select; drag-handle reorder including heading collapse/animation still works; Full
 Markdown Edit raw monospace source editor edits headings/tasks/prose/tables/code; typing
@@ -1675,7 +1806,7 @@ QA is the adb scripts below plus the manual checklist above.
 - **README media showcase (Phase 17):** polished demo fixtures live in `art/demo/`
   (`reminders.md`, `groceries.md`, `projects.md`) covering reminders/groceries/projects with
   all Markdown/task features; generated screenshots/GIFs go to `art/readme/` (cropped
-  app-content only, default Mocha + lavender + corner roundness 0; GIFs 720px wide, low fps,
+  app-content only, default Mocha + lavender + corner roundness 8; GIFs 720px wide, low fps,
   <5MB each) via `scripts/demo-capture.sh` (backup/restore prefs, push/open fixtures,
   screenshot crop, screenrecord→GIF conversion; GIF crop/fps/trim overrides support widget
   and full-app clips). Themes focus uses stitched screenshots: dark/light labeled theme
