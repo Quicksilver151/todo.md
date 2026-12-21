@@ -949,7 +949,20 @@ class DocumentView(context: Context) : View(context) {
             }
             natural[c] = maxW.toInt() + padH * 2
         }
-        val widths = TableColumnLayout.computeWidths(natural, available, dpInt(52))
+        val minWidths = IntArray(cols) { c ->
+            var minW = 0
+            fun considerWords(inline: InlineText, paint: TextPaint) {
+                for (word in inline.text.split(Regex("\\s+"))) {
+                    if (word.isEmpty()) continue
+                    val w = paint.measureText(word).toInt() + padH * 2
+                    if (w > minW) minW = w
+                }
+            }
+            considerWords(headerInline[c], headerPaint)
+            for (r in bodyRows.indices) considerWords(bodyRows[r][c], bodyPaint)
+            maxOf(minW, dpInt(28))
+        }
+        val widths = TableColumnLayout.computeWidths(natural, available, minWidths)
         val colLefts = IntArray(cols)
         val colRights = IntArray(cols)
         var x = tableLeft

@@ -12,17 +12,30 @@ object TableColumnLayout {
         if (cols == 0) return IntArray(0)
         val available = availableWidth.coerceAtLeast(cols)
         val minW = minColumnWidth.coerceAtLeast(1).coerceAtMost(available / cols)
-        val widths = IntArray(cols) { minW }
-        var remaining = available - minW * cols
+        return computeWidths(naturalWidths, available, IntArray(cols) { minW })
+    }
+
+    fun computeWidths(naturalWidths: IntArray, availableWidth: Int, minimumWidths: IntArray): IntArray {
+        val cols = naturalWidths.size
+        if (cols == 0) return IntArray(0)
+        val available = availableWidth.coerceAtLeast(cols)
+        val mins = IntArray(cols) { (minimumWidths.getOrElse(it) { 1 }).coerceAtLeast(1) }
+        if (mins.sum() > available) {
+            // Not enough room for every column's preferred minimum; share evenly.
+            val uniform = (available / cols).coerceAtLeast(1)
+            return computeWidths(naturalWidths, available, uniform)
+        }
+        val widths = mins.copyOf()
+        var remaining = available - widths.sum()
         if (remaining <= 0) return widths
-        val extras = IntArray(cols) { (naturalWidths[it] - minW).coerceAtLeast(0) }
+        val extras = IntArray(cols) { (naturalWidths[it] - mins[it]).coerceAtLeast(0) }
         val totalExtra = extras.sum()
         if (totalExtra == 0) {
             distributeEvenly(widths, remaining)
             return widths
         }
         if (remaining >= totalExtra) {
-            for (i in 0 until cols) widths[i] = minW + extras[i]
+            for (i in 0 until cols) widths[i] += extras[i]
             remaining -= totalExtra
             distributeEvenly(widths, remaining)
             return widths

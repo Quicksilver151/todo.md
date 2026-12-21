@@ -27,6 +27,16 @@ class TableColumnLayoutTest {
     }
 
     @Test
+    fun preferredMinimumWidthsAvoidMidWordWrapping() {
+        // Wide col A + short col B whose header word needs 150px: B must not be squeezed below it.
+        val widths = TableColumnLayout.computeWidths(intArrayOf(900, 160), 900, intArrayOf(80, 150))
+        assertEquals(900, widths.sum())
+        assertTrue(widths[1] >= 150)
+        assertTrue(widths[0] >= 500)
+        assertEquals(900 - widths[1], widths[0])
+    }
+
+    @Test
     fun manyColumnsShareAvailableWidth() {
         val widths = TableColumnLayout.computeWidths(IntArray(8) { 300 }, 480, 64)
         assertEquals(480, widths.sum())
