@@ -2253,14 +2253,23 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       Edited·Undo pill on exit; `RawEditorText` + `RawEditorTextTest` cover BOM/CRLF/no-final-
       newline roundtrips and edits. Timer/conflict/undo device interaction QA pending R18.12
       (no device attached).
-- [ ] **R18.11** Docs + README + showcase media refresh: update README features/Showcase
+- [x] **R18.11** Docs + README + showcase media refresh: update README features/Showcase
       captions for v0.2.0 (remove Card view/chunk references; document modes, raw editor,
       tables, new gestures/multi-select; refresh `art/readme/` still/GIF groups incl.
       removing Card-view clip via demo-capture helper) and CHANGELOG v0.2.0; verify README
       links.
-      **Progress 2026-12-21:** `scripts/demo-capture.sh defaults` updated for prefs schema 2
-      and `content_mode=todo`; README/CHANGELOG/media refresh pending device capture for new
-      v0.2.0 UI (kept v0.1.0-aligned until v0.2.0 release).
+      **Verified 2026-12-21:** README features/Showcase updated for v0.2.0 (two toggles,
+      continuous Full Markdown with wrapped GFM tables, colored raw editor auto-save/conflict/
+      Edited·Undo, whole-row task gestures, multi-select ribbon/group drag, scroll anchoring,
+      v0.2.0 install/checksum names/prefs reset note); CHANGELOG v0.2.0 added. Showcase media
+      recaptured from v0.2.0 debug on RFCTA0B77ZW: `app/overview.png` 2232x2326 stitched
+      Todo View + Todo Edit state picker; `app/todo-and-markdown-workflows.gif` 720x1518
+      4,850,969 B (Todo→Full Markdown scroll of table/callouts/code→colored raw editor);
+      `app/editing-and-widget-workflows.gif` 720x1518 1,500,427 B (whole-row multi-select,
+      Check, Delete/Undo, quick file switch); dark/light theme sheets 2256x854 recaptured
+      with 4 themes each and Mocha-text captions; old `todo-and-card-workflows.gif` removed;
+      `widget/toggle.gif` and `themes/picker.png` remain current. All README media links
+      verified present.
 - [ ] **R18.12** Host/device verification: full JVM tests, lint, debug+release builds,
       APK ≤500 KB, performance spot-checks (typical/large parse, table layout, raw-editor
       debounce no per-keystroke writes); device QA on RFCTA0B77ZW covering prefs reset, all
