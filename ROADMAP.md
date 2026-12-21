@@ -66,7 +66,8 @@ press-hold radial ripple touch feedback on rendered task/heading rows matching t
 files list (all complete and device-verified locally); R19.17 fixes widget editor chrome to
 follow the app theme while preview content and aligned background+accent swatches follow
 the widget theme and checkerboard stays constant (complete and device-verified locally);
-not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+Phase 20 v0.2.1 showcase media is approved and integrated into `art/readme/` + README
+(R20.1/R20.2 complete); v0.2.1 release prep/publish pending (R20.3); not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2681,7 +2682,7 @@ pass; device QA recorded.
 Goal: prepare the v0.2.1 release with new owner-storyboard showcase media while keeping
 v0.2.0 immutable and not publishing until media is approved.
 
-- [ ] **R20.1** Capture v0.2.1 showcase media from the latest debug build on RFCTA0B77ZW:
+- [x] **R20.1** Capture v0.2.1 showcase media from the latest debug build on RFCTA0B77ZW:
       two 1×4 stitched 1440×759 workflow GIFs (first four clips: check item → multi-select
       specific variant → select one more → delete; swipe-delete + Undo → Todo Edit→View →
       switch file/forget file; check all items in category + delete category; heading level
@@ -2693,11 +2694,26 @@ v0.2.0 immutable and not publishing until media is approved.
       4-theme light stitched static sheets (no theme editor/picker page); back up/restore
       device prefs and widgets, never touch `/sdcard/Sync/todo.md`, keep generated media
       out of commits until owner selects.
-      **Progress 2026-12-21:** owner storyboard received; capture pending.
-- [ ] **R20.2** Integrate owner-selected v0.2.1 media into `art/readme/` and README Showcase
+      **Verified 2026-12-21 (host + device RFCTA0B77ZW, owner approved):** captured in
+      staging and iterated per owner review (top-row Mantle widget color instead of
+      unreadable orange; widget-editor clip starts already inside Widget settings with no
+      home screen): `art/readme/app/editing-and-files-workflows.gif` (1440x759, 8fps,
+      10.13s, 4,849,052 B) and `art/readme/app/markdown-and-widget-workflows.gif` (1440x759,
+      8fps, 10.01s, 4,207,095 B, 160-color palette) cover the eight requested clips;
+      `art/readme/widget/usage.gif` (720x840, 8fps, 6.01s, 2,868,225 B) shows page-4 widget 58
+      checking items and expanding Someday; `art/readme/themes/dark-sheet.png` /
+      `light-sheet.png` (2256x854) refresh the 4-theme sheets with current top-bar icons
+      (no theme editor page). Device prefs restored, demo fixtures removed,
+      `/sdcard/Sync/todo.md` untouched. Note: clip 6 Settings About shows Version 0.2.0 from
+      the current build; recapture after 0.2.1 version bump if needed.
+- [x] **R20.2** Integrate owner-selected v0.2.1 media into `art/readme/` and README Showcase
       (remove obsolete v0.2.0 media/links/theme-picker page), update capture helper if needed,
       verify all README media links/sizes (<5 MB each GIF), commit selected media + docs.
-      **Progress 2026-12-21:** pending owner media review.
+      **Verified 2026-12-21:** owner approved media ("looks good"); moved the five approved
+      assets into `art/readme/`, removed old v0.2.0 GIFs/overview/widget-toggle/theme-picker,
+      rewrote README Showcase sections/captions/links for the v0.2.1 deliverables; all GIFs
+      <5 MB, theme sheets 2256x854; committed selected media + README (`docs(readme): refresh
+      v0.2.1 showcase media`).
 - [ ] **R20.3** v0.2.1 release: bump `versionName="0.2.1"` / `versionCode=3`, update
       CHANGELOG + README installation/checksum names + release notes, full host checks,
       build signed universal+ABI APKs + SHA256SUMS via `scripts/release-build.sh`, verify
@@ -2713,6 +2729,7 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **Owner media approval + roadmap sync:** ticked R20.1/R20.2 after moving the approved v0.2.1 showcase set into `art/readme/` (two 1440x759 stitched workflow GIFs, widget usage GIF, refreshed dark/light 4-theme sheets) and updating README Showcase; removed old v0.2.0 media and theme picker page; R20.3 v0.2.1 release prep/publish remains pending explicit push go-ahead. | Owner approved new showcase media and asked to move it to art/ (2026-12-21). |
 | 2026-12-21 | **v0.2.1 media/release plan + roadmap sync:** added Phase 20 (R20.1–R20.3) for the owner-storyboard showcase refresh (two 1×4 stitched workflow GIFs, page-4 widget usage GIF, 4-theme dark/light sheets, no theme editor page), media review/README integration, and v0.2.1 version bump/signed release/publish after approval; updated PLAN §14 versioning/showcase specs. | Owner requested v0.2.1 showcase media refresh and release preparation (2026-12-21). |
 | 2026-12-21 | **Roadmap sync:** ticked R19.17 with host + RFCTA0B77ZW checks for app-theme editor chrome, aligned background+accent swatch grid, constant checkerboard and smoke artifact; ticked R13.6/R13.12/R13.20 after completing remaining Phase 13 widget device QA (backgrounds/transparency, categories, scroll, checkbox+stale conflict, refresh, open-app surfaces, fallbacks, resize 2x1↔3x2, hook add/reconfigure, per-widget independence, picker preview) and restoring device state; noted local/unpushed. | Widget editor bug fix + remaining Phase 13 device QA completed (2026-12-21). |
 | 2026-12-21 | **Owner checkerboard tweak + doc sync:** transparency checkerboard cells in the sample preview and transparency slider now stay a fixed theme-independent neutral gray instead of following app or widget theme; updated PLAN §8/§10, README and R19.17. | Owner: don't change the color of the transparency checkerboard grid; keep it constant (2026-12-21). |
