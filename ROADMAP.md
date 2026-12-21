@@ -40,10 +40,29 @@ and Showcase section) is complete and integrated into README. Phase 18 (v0.2.0 o
 redesign: remove Card view/chunks, independent Todo↔Full Markdown + View↔Edit toggles,
 continuous Full Markdown rendering with proper table-cell wrapping, raw Markdown source
 editor with auto-save/session undo, prefs schema reset, new task square/text/hold
-multi-select UX) is implemented and host-verified (R18.1–R18.10 complete; 310 JVM tests pass,
-lint only pre-existing gesture-back error, unsigned universal release APK 233,210 B);
-R18.11 README/media recapture, R18.12 device QA (no device currently attached) and R18.13
-v0.2.0 release remain pending.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+multi-select UX) is complete and published at
+https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.0 (R18.1–R18.13; 315 JVM tests,
+lint clean, signed release APKs 244,318 B). Phase 19 follow-up fixes: R19.1 keeps moved
+tasks selected after custom group drag (complete/device-verified locally); R19.2 adds an
+auto-dimming themed scrollbar to the rendered document and raw editor with a dedicated
+right-edge lane clear of the Todo Edit reorder grabber (implemented/verified locally); R19.3
+limits multi-select Delete to Todo Edit; R19.4 prevents right-edge system Back swipes from
+triggering the scrollbar; R19.5 changes the multi-select Check/Uncheck button to a
+square-checkbox icon; R19.6 sets the default corner roundness to 8dp (all complete and
+device-verified locally); R19.7 improves Indent/Outdent icons with a clearer bold arrow and
+fewer lines (complete/device-verified locally); R19.8 removes the app Settings widget
+settings section in favor of a note directing users to per-widget settings from the widget
+(complete/device-verified locally); R19.9 themes all runtime dialogs/popups and limits file
+switcher shadow to the bottom; R19.10 adds icons to grabber context menus; R19.11 makes both
+H+ and + FABs the same active accent color; R19.12 persists and restores each file's last
+scroll position across file/app reopen (all complete and device-verified locally); R19.13
+replaces the top-bar Full Markdown and View-mode icons (folded-corner page + filled open
+book, pencil unchanged; complete and device-verified locally); R19.14 declutters the ribbon
+to three icons and moves open/create actions to a final two-column `+ select file` |
+`+ create file` footer in the file list with the picker starting at internal-storage root;
+R19.15 adds Markdown file creation via the system create-document picker; R19.16 adds
+press-hold radial ripple touch feedback on rendered task/heading rows matching the recent
+files list (all complete and device-verified locally); not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2327,12 +2346,321 @@ built/verified/published with assets/checksums recorded.
 
 ---
 
+## Phase 19 — v0.2.x follow-up fixes (owner feedback)
+
+Goal: correct post-v0.2.0 UX issues reported by the owner while keeping the released v0.2.0
+history/tag immutable; follow-up releases happen only when the owner requests them.
+
+- [x] **R19.1** Keep multi-selected task blocks selected after custom group drag: remap
+      selected task ids (including selected descendants) to new block positions before the
+      document update prunes stale ids; no-op snap-back keeps selection; Undo restore clears
+      selection; update PLAN/README; add core remap tests; device-verify on RFCTA0B77ZW.
+      **Verified 2026-12-21:** `EditEngine.remapMovedTaskGroupSelection` maps selected tasks
+      (and selected descendants inside moved subtrees) by post-move line ranges;
+      `DocumentStore.applyPending` accepts an `onApplied(newDoc)` callback invoked before the
+      posted document update so `MainActivity.onGroupReorderDrop` remaps `selectedTaskIds`
+      before `pruneSelection`; removed `clearSelection()` on group drop, kept `Moved · Undo`,
+      and clear selection in `onUndoPillClick`. Core tests extended for moved group + nested
+      ancestor/descendant selection remap; 316 JVM tests pass, lint clean, debug/release
+      builds pass. Device RFCTA0B77ZW: moving selected `b,d` up one → `b,d,a,c` kept
+      `2 selected` ribbon with highlight on b,d; moving the same selection again → `a,c,b,d`
+      kept `2 selected` on b,d; Undo restored the previous snapshot and exited selection.
+      Device smoke artifacts `build/device-qa/20261221-130536` (PASS). Fix is local on
+      master (not pushed/released; v0.2.0 tag/release remain immutable).
+- [x] **R19.2** Auto-dimming scrollbar for rendered document and raw Markdown editor:
+      custom framework-only `DocumentScrollView` + `RawMarkdownEditText` scrollbar (theme
+      accent thumb/faint track, proportional thumb min ~48dp, **invisible at rest**, dim
+      (~35%) while scrolling, full opacity while scrollbar lane pressed/held/dragged,
+      auto-hide ~500 ms/fade ~220 ms after scrolling/release, drag/tap-track scrubbing/
+      clamped mapping, hidden when content fits); reserve ~24dp right-edge lane consumed by scrollbar touches; shift
+      Todo Edit `≡` handle/touch target left of lane and clear content/table/code/prose/raw
+      editor right padding; keep FAB track bottom inset; pure geometry tests; update
+      PLAN/README; device-verify scrollbar, handle isolation, raw editor IME/theme, swipe/
+      selection/FAB/auto-scroll; record smoke artifact.
+      **Verified 2026-12-21:** `ScrollbarGeometry` + `ScrollbarGeometryTest` cover no-overflow
+      null, proportional/min thumb, linear top↔scroll mapping and clamping;
+      `ScrollbarController`/`DocumentScrollView`/`RawMarkdownEditText` implement theme-role
+      thumb/track, invisible-at-rest + dim-while-scrolling + full-opacity-while-pressed states,
+      auto-hide (500 ms delay + 220 ms fade), drag/tap-track scrubbing,
+      viewport-coordinate drawing, hidden-when-fits, and reserved 24dp lane touch consumption.
+      `DocumentView` handles/touch target moved left of lane (`contentRightPadding` 24dp
+      view / 64dp edit; prose/code/table/quote/continuation/rule/drop-indicator right edges
+      clear lane); raw editor padding clears lane and clears pending anchor on scrollbar
+      touch; Todo Edit track bottom inset above FABs. Device RFCTA0B77ZW verified rendered
+      scrollbar invisible at rest (no right-edge pixels), dim during content scrolling
+      (thumb pixel ~35% accent), full accent while lane pressed/held/dragged, hidden again
+      after release/idle (pixel-verified rest/scrolling/pressed/idle: base-only / dim
+      (87,91,123) / full accent (180,190,254) / base-only), track tap top/bottom and thumb
+      drag seek, track bottom inset above FABs in Todo Edit, handle drag next to lane still
+      reorders (`Save…` moved before `Read…` + Moved·Undo restore md5) while lane touch/swipe
+      does not drag rows/edit/select and leaves file unchanged; raw editor scrollbar visible
+      with IME resize and scrubs to `Ideas for later`; 326 JVM test executions pass (140 core
+      + 186 app), lint clean, debug/release builds pass; smoke artifact
+      `build/device-qa/20261221-134117` (PASS); device prefs restored and demo fixtures
+      removed. Changes remain local/unpushed per owner instruction.
+
+- [ ] **R19.3** Multi-select Delete is Todo Edit only: hide/disable the Delete ribbon action
+      in Todo View (selection ribbon has close/count/Check-Uncheck/Indent/Outdent), keep it
+      in Todo Edit, guard the action, update PLAN/README/manual QA, device-verify both
+      modes.
+      **Verified 2026-12-21 (host + device):** `updateSelectionUi` sets Delete visibility
+      from `editMode` and `deleteSelectedTasks` guards View; RFCTA0B77ZW Todo View selection
+      ribbon shows close/count/Check/Indent/Outdent with no Delete; Todo Edit selection shows
+      Delete, deleting selected `a,b` leaves `c,d` and Undo restores exact qa.md md5.
+- [ ] **R19.4** Prevent right-edge system Back gesture from triggering the scrollbar:
+      delay scrollbar lane activation slightly and use a horizontal-vs-vertical touch-slop
+      check so horizontal swipes from the right edge abort without showing/jumping/scrubbing
+      the scrollbar; preserve tap-track/thumb hold/vertical drag scrubbing in rendered and
+      raw views; add pure gesture-decision tests if practical, update PLAN/README, device
+      verify both modes.
+      **Verified 2026-12-21 (host + device):** pending lane touch with 180 ms
+      press-activation + `ScrollbarGestureLogic.classify` direction slop; horizontal-dominant
+      swipes abort without showing/jumping/scrubbing; vertical movement/hold/tap activates
+      full pressed scrub; raw editor shares controller; `ScrollbarGeometryTest` gesture
+      cases. RFCTA0B77ZW right-edge horizontal swipes (inside lane and from outer edge)
+      triggered system Back/launcher with mid-swipe right-edge pixels base-only (no
+      scrollbar activation); vertical lane drag/scrub still works in rendered view (full
+      accent mid-drag, hidden promptly after release) and raw editor scrolls via lane; rest
+      hidden.
+
+- [x] **R19.5** Multi-select Check/Uncheck button uses a checkbox-square icon instead of a
+      bare checkmark: checked-square check icon for the Check action and empty-square icon
+      for the Uncheck action (smart all-checked toggle), remove bare `ic_check`, update
+      PLAN/README/manual QA, verify on device.
+      **Verified 2026-12-21 (host + device):** added `ic_check_box`/`ic_check_box_blank`,
+      removed `ic_check`, selection icon switches between Check selected (filled check-square)
+      and Uncheck selected (empty square) with accent tint; RFCTA0B77ZW screenshots confirm
+      both icons and smart Check→Uncheck toggling.
+
+- [x] **R19.6** Set default corner rounding to 8dp: `UiRoundness.DEFAULT_DP = 8` and
+      `AppPreferences.cornerRadiusDp` default 8 (range 0–24 unchanged); Settings readout and
+      note mention default 8; update README/PLAN/demo-capture defaults; unit test default;
+      verify on device with cleared/prefs-default install.
+      **Verified 2026-12-21 (host + device):** `UiRoundness.DEFAULT_DP=8` /
+      `AppPreferences.cornerRadiusDp` fallback 8, Settings note "Default 8 dp", capture
+      defaults write 8, `defaultCornerRoundnessIs8dp` test; RFCTA0B77ZW clean prefs shows
+      `corner_radius_dp=8`, Settings readout "8 dp" with rounded UI; 332 JVM test executions
+      pass (140 core + 192 app), lint clean, debug/release builds pass; final smoke artifact
+      `build/device-qa/20261221-141025` (PASS); device prefs restored and demo fixtures
+      removed.
+
+- [x] **R19.7** Improve multi-select Indent/Outdent icons: replace the six-segment
+      bullet/list glyphs with a clearer bold right/left arrow plus three clean lines (middle
+      line shortened beside the arrow); update PLAN/README, verify on device.
+      **Verified 2026-12-21 (host + device):** new `ic_indent`/`ic_outdent` vectors render
+      clear right/left arrow + three-line glyphs in the RFCTA0B77ZW selection ribbon
+      (owner: "looks good"); 332 JVM test executions pass, lint clean, debug/release builds
+      pass, smoke artifact `build/device-qa/20261221-141614`; device prefs restored.
+
+- [x] **R19.8** Remove widget settings from the app Settings menu: delete the Widget
+      background button/summary/editor dialog from `SettingsActivity`, replace the section
+      with a note telling users widget settings are per-widget and accessed from the widget
+      on the home screen; keep per-widget `WidgetConfigActivity` hook unchanged; update
+      PLAN/README/strings/tests; device-verify Settings note/no widget controls and per-widget
+      hook still opens.
+      **Verified 2026-12-21 (host + device):** removed Settings widget background
+      button/summary/editor dialog and obsolete strings; Widget section is now a note
+      ("Widget settings are per widget, not app-wide. To change a widget's file, theme,
+      background color or transparency, press and hold the widget on your home screen and
+      open its settings."); RFCTA0B77ZW Settings shows the note with no Widget background
+      controls, and `WidgetConfigActivity` hook still opens per-widget File/Theme/Background
+      controls; 332 JVM test executions pass, lint clean, debug/release builds pass, smoke
+      artifact `build/device-qa/20261221-142155` (PASS).
+
+- [x] **R19.9** Theme runtime dialogs/popups and fix file switcher shadow: make
+      file-forget confirmation, grabber menus, delete/conflict confirmations and
+      WidgetConfigActivity theme dialog dynamically use active theme roles with `MANTLE`
+      background/global corner roundness/theme text/buttons (no static Mocha XML colors);
+      change file switcher to a bottom-only shadow calibrated to match the ribbon elevation shadow with zero
+      PopupWindow elevation;
+      audit remaining UI surfaces for unthemed hardcoded/static colors; update
+      PLAN/README; device-verify across dark/light themes.
+      **Verified 2026-12-21 (host + device, light Catppuccin Latte):** added
+      `ThemedDialogs` dynamic styling (MANTLE background/global radius/theme
+      text/buttons/ripple icon rows), applied to MainActivity confirmations/menus and
+      WidgetConfigActivity theme dialog; `confirmForget` now styled; `bg_dialog` fallback
+      MANTLE; RFCTA0B77ZW screenshots show light-theme MANTLE forget dialog with dark text
+      and lavender buttons, themed widget theme dialog with accent check icon, themed task
+      menu; file switcher uses transparent zero-elevation PopupWindow with MANTLE
+      ListView + bottom-only shadow calibrated to ribbon profile (shadow row ~215 vs ribbon
+      ~214, no upper/side shadow); full UI audit confirmed other runtime surfaces dynamic
+      with only intentional static preview/launcher artwork; 338 JVM test executions pass,
+      lint clean, debug/release builds pass; final smoke artifact
+      `build/device-qa/20261221-144446` (PASS).
+- [x] **R19.10** Add icons to the grabber context menu lists (task/bullet/heading): custom
+      themed icon-row adapter with leading icons for every action (state/checkbox, pencil,
+      add, heading, up/down arrows, indent/outdent, chevron expand/collapse, red trash
+      delete); add missing arrow drawables; update PLAN/README; device-verify task, bullet
+      and heading handle menus.
+      **Verified 2026-12-21 (host + device):** new ThemedMenuItem rows show 22dp leading
+      icons for every task/bullet/heading action (state checkbox, pencil, add, heading,
+      up/down arrows, indent/outdent, chevron expand/collapse, red destructive delete); added
+      `ic_arrow_up`/`ic_arrow_down`; RFCTA0B77ZW light-theme task and heading handle menus
+      render all icons/sections with red Delete; bullet menu shares the same component.
+- [x] **R19.11** Make both FABs use the same active accent color: remove the separate blue/
+      lavender fallback for `+` so **H+** and **+** both use the current main accent;
+      update PLAN/README and device-verify in Todo Edit.
+      **Verified 2026-12-21 (host + device):** `applyEditChromeTheme` uses the active accent
+      for both `fabHeading` and `fabTask`; RFCTA0B77ZW light-theme Todo Edit screenshot shows
+      both FABs in the same Latte lavender accent.
+- [x] **R19.12** Persist and restore last scroll position per file: store source-line +
+      pixel-offset anchor keyed by recent-file URI in SharedPreferences (codec + tests),
+      save on file switch/Open-with/onPause, clear on forget; restore after LOADED for
+      rendered views (existing anchor restore) and raw editor (line scroll/anchor); update
+      PLAN/README; device-verify switch-file, Open-with/relaunch and raw-mode restore.
+      **Verified 2026-12-21 (host + device):** `FileScrollPosition`/codec + AppPreferences
+      Base64 per-URI storage; saves on loadResolvedDocument/selectRecent/onPause (rendered
+      anchor line+offset or raw top line), restores on LOADED via existing anchor
+      restoration (raw line scroll/anchor listener), clears on forget;
+      `FileScrollPositionCodecTest`; RFCTA0B77ZW verified project scroll restoration across
+      file switch (projects→groceries→projects same top content, prefs stored
+      `v1:41:103`), across Home/force-stop/relaunch (projects same content restored), and
+      raw editor restored to saved source line (`v1:115:0`, Try/Reading section) after
+      relaunch; 338 JVM test executions pass (140 core + 198 app), lint clean,
+      debug/release builds pass.
+
+- [x] **R19.13** Update top-bar icons per owner selection: replace the Full Markdown
+      content-mode icon with the folded-corner page glyph (clipped top-right corner, fold
+      seam, two text lines with the second shorter) and replace the View-mode eye icon with
+      the filled open-book glyph (two solid pages split at the spine, no page lines); keep
+      the Edit-mode pencil unchanged; replace `ic_markdown` drawable, add the open-book
+      drawable, remove the unused eye drawable, wire `MainActivity`, update
+      PLAN/README/AGENTS, run tests/lint/debug+release builds, and device-verify both icons
+      in dark and light themes across Todo/Full Markdown and View/Edit modes.
+      **Verified 2026-12-21 (host + device):** replaced `ic_markdown.xml` with the selected
+      two-line short folded-page vector (clipped top-right fold seam, two lines with second
+      shorter), added filled no-line open-book `ic_open_book.xml`, removed unused
+      `ic_eye.xml`, and wired the open book only for View mode while Edit keeps
+      `ic_pencil`; RFCTA0B77ZW screenshots confirm dark Mocha Todo View (list + open book),
+      Full Markdown View (folded page + open book), Full Markdown Edit (folded page +
+      pencil), and light Latte Full Markdown View (folded page + open book) all render
+      cleanly; 338 JVM test executions pass, lint clean, debug/release builds pass, smoke
+      artifact `build/device-qa/20261221-151209` (PASS).
+
+- [x] **R19.14** Declutter ribbon and move file actions into file list: remove the folder
+      icon button from the top bar (three icon buttons remain: content, View/Edit, settings;
+      remove unused `ic_folder`/`cd_open_file`), replace the final list entry with one footer
+      row tiled into two equal columns/buttons `+ select file` | `+ create file` (accent text,
+      accent ripple touch feedback, ≥48dp touch targets, no vertical divider, long-press
+      no-op), `+ select file`
+      dismisses the popup and opens the SAF picker, and change the picker initial URI hint
+      from `primary:Documents` to internal-storage root `primary:`; update PLAN/README/AGENTS;
+      tests/lint/debug+release builds; device-verify ribbon width/icons, popup file rows plus
+      two-column footer, select opens picker at root, and file selection still works; record
+      smoke artifact.
+      **Verified 2026-12-21 (host + device):** removed `folderButton`,
+      `ic_folder.xml`/`cd_open_file`; RFCTA0B77ZW ribbon has title plus three icon buttons
+      (title bounds 0..664, buttons at x≈731/866/1001); quick-switch popup shows final
+      two-column `+ select file` / `+ create file` footer with no divider, accent text,
+      half-width ≥48dp buttons and accent RippleDrawable feedback (captured mid-press as
+      rounded ripple fill on the pressed half); reading `defaults`/`primary:` root initial
+      URI, `+ select file` opens system DocumentsUI PickActivity at internal-storage root
+      showing root folders (`Default's A33`), not Documents; create flow verified below;
+      338 JVM test executions pass, lint clean, debug/release builds pass, final smoke
+      artifact `build/device-qa/20261221-153137` (PASS).
+- [x] **R19.15** Add Markdown file creation: wire `+ create file` to
+      `Intent.ACTION_CREATE_DOCUMENT` (`CATEGORY_OPENABLE`, MIME `text/markdown`, suggested
+      title `untitled.md`, internal-storage-root initial URI); persist the returned URI with
+      read/write permission, add it to recent history as current, and open the new empty
+      document through the normal load/edit path; cancel leaves state unchanged; update
+      PLAN/README/AGENTS; tests/lint/debug+release builds; device-verify create picker opens
+      at root with `untitled.md`, saving creates the `.md` file and opens it as current
+      (empty, editable/savable), cancel changes nothing; record smoke artifact.
+      **Verified 2026-12-21 (host + device):** `createFilePicker()` launches
+      `Intent.ACTION_CREATE_DOCUMENT` with `CATEGORY_OPENABLE`, MIME `text/markdown`,
+      suggested title `untitled.md` and internal-storage-root initial URI; open/create
+      results share `onActivityResult`, persist URI permission, add history/current entry,
+      and load through the normal document path; RFCTA0B77ZW `+ create file` opened the
+      create picker at root with `untitled.md` and SAVE; saving created `/sdcard/untitled.md`
+      (0 bytes), returned to MainActivity with `untitled.md` title/current empty document;
+      cancelling create returned to the previous `reminders.md` document with no file
+      created; 338 JVM test executions pass, clean lint/builds, smoke artifact
+      `build/device-qa/20261221-153137`.
+
+- [x] **R19.16** Add press-hold ripple touch feedback to rendered todo/heading rows:
+      pressing a task or heading row in Todo View/Edit or Full Markdown View (and foldable
+      callout rows in Full Markdown View) spreads a translucent 20% light overlay (white on
+      dark themes, black on light themes) radially from the exact touch point clipped to the
+      row, filling it within ~220ms and staying fully spread while held (including
+      long-press), matching the recent-files list press feedback; on release fade out
+      (~180ms, finishing expansion first if released early); cancel/clear immediately on
+      touch cancel, window-focus loss or when scrolling/swiping/dragging starts; never show
+      it for scrollbar-lane touches, edit-handle drags or while an inline editor consumes
+      the touch; keep tap and long-press behavior unchanged; update PLAN/README;
+      tests/lint/debug+release builds; device-verify full-row lit hold and fade on release
+      in Todo View/Edit (task + heading), cancellation on scroll/swipe/drag, and normal
+      tap/long-press behavior; record smoke artifact.
+      **Verified 2026-12-21 (host + device):** `DocumentView` expands a 20% monochrome
+      overlay (white on dark themes, black on light themes) radially from the exact touch
+      point clipped to the TaskRow/HeadingRow/foldable BlockQuoteRow bounds over 220ms
+      (`DecelerateInterpolator`), holds it fully spread at full opacity while pressed
+      (including long-press), fades it out over 180ms on release (finishing expansion first
+      if released early), and cancels immediately on `ACTION_CANCEL`, window-focus loss,
+      movement past touch slop, swipe/drag start and detach; RFCTA0B77ZW screenrecord frame
+      sampling on a Todo View task row showed the light growing from the press point and
+      filling the whole row (75,73,87) by frame 17, staying fully lit through the held
+      frames, then fading after release (and compositing correctly with the selection
+      highlight on long-press); task tap toggled check and heading tap collapsed tasks
+      unchanged; 338 JVM test executions pass, lint clean, debug/release builds pass, final
+      smoke artifact `build/device-qa/20261221-153904` (PASS).
+
+**Exit criteria:** moved selection stays highlighted with unchanged count after group drag,
+no-op retains selection, Undo clears it; multi-select Delete appears only in Todo Edit;
+Check/Uncheck uses square-checkbox icons and Indent/Outdent use clear arrow/three-line
+glyphs; app Settings shows only a per-widget widget note while per-widget settings remain in
+the widget hook; default corner roundness is 8dp; themed scrollbar is invisible at rest, dim
+while scrolling and full while pressed/held, hides after ~500ms idle, scrubs in rendered/raw
+views, and ignores horizontal right-edge Back swipes; all runtime dialogs/menus/popups
+follow active theme roles with `MANTLE` backgrounds and global roundness; file switcher
+casts a bottom-only shadow; grabber context menu rows carry action icons (red delete); both
+FABs use the same active accent color; reopening a file restores its saved scroll anchor
+across file switches/app restarts; Full Markdown uses the folded-page icon and View uses
+the filled open-book icon while Edit keeps the pencil; the ribbon has three icon buttons
+(content, View/Edit, settings) and the quick-switch file list ends with two-column
+`+ select file` | `+ create file` buttons that open the picker at internal-storage root and
+create a new empty Markdown file respectively; pressing rendered task/heading rows shows
+a light ripple from the touch point that fills the row and stays fully lit while held
+(fading on release, cancelling on cancel/scroll/swipe/drag); tests/lint/builds pass;
+device QA recorded.
+
+---
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **Roadmap sync:** re-verified R19.16 after owner correction: row light now fills and stays lit while held (recent-files-list feedback), fades on release, cancels on cancel/scroll/swipe/drag; recorded frame-sampled RFCTA0B77ZW hold check, 338-test/lint/build results and final smoke artifact. | Hold-to-fill ripple feedback verified (2026-12-21). |
+| 2026-12-21 | **Owner ripple correction + roadmap sync:** changed R19.16 from a self-fading 320ms accent burst to recent-files-list-style press-hold feedback: 20% white/black overlay expands radially from touch point to fill the row (~220ms), stays fully lit while held, fades on release (~180ms), clears on cancel/scroll/swipe/drag; updated PLAN §7.2/§10, README, summary and exit criteria; phase order unchanged. | Owner: holding should have the light spread fully and stay, like the recent files list, not disappear (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.14–R19.16 with RFCTA0B77ZW checks for three-icon ribbon, two-column ripple footer, root picker, create-file/cancel flow and frame-sampled expanding task/heading ripple; recorded 338 test executions, lint/builds and final smoke artifact; noted local/unpushed. | Ribbon declutter, create-file and ripple feedback verified (2026-12-21). |
+| 2026-12-21 | **Owner ripple clarification + doc sync:** refined R19.16 from static pressed-row highlight to a Material-style radial accent ripple expanding from the touch point clipped to the row (~300ms), no vibration/static fill, cancel on cancel/focus loss/scroll/swipe/drag; updated PLAN §7.2/§10, README and R19.16. | Owner clarified touch feedback means the light ripple expanding from the pressed position (2026-12-21). |
+| 2026-12-21 | **Owner touch-feedback request + roadmap sync:** added Phase 19 R19.16 pressed-row touch feedback for rendered task/heading rows (and foldable callout rows) with cancel-on-cancel/scroll/swipe/drag rules and unchanged tap/long-press behavior; updated PLAN §7.2/§10 and README; phase order unchanged. | Owner: todo list items need touch feedback similar to selecting files (2026-12-21). |
+| 2026-12-21 | **Owner footer tweak + doc sync:** removed the intended vertical divider from the two-column file-list footer and added accent ripple touch feedback to `+ select file` / `+ create file`; PLAN §7.1 and R19.14 updated. | Owner: no need for the `|` partition, and buttons need touch feedback (2026-12-21). |
+| 2026-12-21 | **Owner create-file request + roadmap sync:** changed the file-list footer from one `+ add file` entry to two tiled columns `+ select file` | `+ create file`, and added Phase 19 R19.15 implementing SAF `ACTION_CREATE_DOCUMENT` (root initial URI, `text/markdown`, suggested `untitled.md`, persist/open as new current empty document); updated PLAN §1/§6.1/§7.1/§10, README and AGENTS; phase order unchanged. | Owner realized there is no way to create a Markdown file and asked to tile the last file-list entry into two buttons (2026-12-21). |
+| 2026-12-21 | **Owner ribbon/file-picker tweak + roadmap sync:** added Phase 19 R19.14 removing the folder icon from the ribbon, adding a final `+ add file` row to the quick-switch file list, and setting the SAF picker initial URI hint to internal-storage root (`primary:`); updated PLAN §1/§4.4/§6.1/§7.1/§10, README and AGENTS; phase order unchanged. | Owner: ribbon too crowded, move folder to file list as `+ add file`, and don't default the picker to Documents — root is enough (2026-12-21). |
+| 2026-12-21 | **Owner icon selection + roadmap sync:** added Phase 19 R19.13 replacing the Full Markdown top-bar icon with the selected folded-corner page (variant 4: two lines, second shorter) and View-mode eye with the filled open book (no page lines), keeping the Edit pencil; updated PLAN §4.4/§7.1/§10, README and AGENTS; phase order unchanged. | Owner selected folded-corner icon variant 4 and the filled open-book View icon (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.9–R19.12 with RFCTA0B77ZW light-theme dialog/menu/shadow/FAB checks and per-file scroll restore verification across file switch/restart/raw editor, 338-test/lint/build results and final smoke artifact; noted local/unpushed. | Theming, icons, shadow, FAB and scroll persistence verified (2026-12-21). |
+| 2026-12-21 | **Owner shadow tweak + doc sync:** file switcher bottom shadow calibrated to match the ribbon elevation shadow profile (~10dp soft gradient, top alpha ~26/255, no top/side shadow); PLAN/README/R19.9 updated. | Owner: shadow under file selection should match shadow under ribbon (2026-12-21). |
+| 2026-12-21 | **Roadmap sync (progress):** recorded host-verified progress for R19.9–R19.12 (themed dialogs/menus, bottom-only file-switcher shadow, grabber menu icons, same-accent FABs, per-file scroll persistence) and full UI theming audit; device QA pending phone reconnect. | Host implementation complete (2026-12-21). |
+| 2026-12-21 | **Owner feature request + roadmap sync:** added Phase 19 R19.12 per-file saved scroll position (source-line anchor in SharedPreferences, save on file switch/Open-with/pause, restore on reopen/relaunch in rendered and raw modes, clear on forget); updated PLAN/README/exit criteria. | Owner requested saving last scrolled position when opening a file again (2026-12-21). |
+| 2026-12-21 | **Owner UI tweak + roadmap sync:** added Phase 19 R19.11 both H+ and + FABs use the same active accent color (remove separate blue/lavender fallback for +); updated PLAN/README/exit criteria. | Owner requested both FABs same accent color (2026-12-21). |
+| 2026-12-21 | **Owner UI theme/bug reports + roadmap sync:** added Phase 19 R19.9 (dynamic theme for file-forget/grabber menus and all runtime dialogs/popups with MANTLE backgrounds, bottom-only file-switcher shadow, full unthemed-UI audit) and R19.10 (icons for grabber context menus); updated PLAN/README/exit criteria (also cleaned accumulated exit-criteria text). | Owner requested themed popups with ribbon background, bottom-only file-switcher shadow, grabber menu icons and a full UI theming audit (2026-12-21). |
+| 2026-12-21 | **Owner UI cleanup + roadmap sync:** added Phase 19 R19.8 removing the app Settings widget settings section (background button/summary/editor dialog) and replacing it with a per-widget note pointing users to widget settings from within the widget; kept `WidgetConfigActivity` per-widget controls; updated PLAN/README/exit criteria. | Owner: widget settings are per-widget, remove from app Settings and show a note instead (2026-12-21). |
+| 2026-12-21 | **Owner UI tweak + roadmap sync:** added Phase 19 R19.7 clearer multi-select Indent/Outdent icons (bold arrow + fewer lines: three clean lines instead of six segmented lines); updated PLAN/README/exit criteria. | Owner: indent/unindent icons need a clearer arrow and fewer lines (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.3–R19.6 with host and RFCTA0B77ZW device verification (Edit-only multi-select Delete, horizontal edge-swipe abort/scrub states, square-checkbox Check/Uncheck icon, 8dp default roundness); noted 332 test executions, clean lint/builds, smoke artifact and local/unpushed status. | Bug fixes + defaults verified (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.7 with new arrow/three-line Indent/Outdent icons, owner visual approval, 332-test/lint/build verification and smoke artifact. | Indent/Outdent icon refinement verified (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.8 with removal of app Settings widget controls, per-widget note text, preserved WidgetConfigActivity hook, RFCTA0B77ZW verification and smoke artifact. | Per-widget widget-settings cleanup verified (2026-12-21). |
+| 2026-12-21 | **Owner default tweak + roadmap sync:** added Phase 19 R19.6 default corner roundness 8dp (AppPreferences/UiRoundness default, Settings readout/note, capture defaults, README/PLAN); range 0–24 unchanged. | Owner requested default corner rounding 8 (2026-12-21). |
+| 2026-12-21 | **Owner tweak + doc sync:** scrollbar auto-hide idle delay reduced from ~1.5 s to ~500 ms (fade 220 ms unchanged); PLAN/README/R19.2 updated. | Owner: faster scrollbar disappearance like 500 ms (2026-12-21). |
+| 2026-12-21 | **Owner UI tweak + roadmap sync:** added Phase 19 R19.5 multi-select Check/Uncheck action uses a square-checkbox icon (checked-square for Check, empty-square for Uncheck) instead of a bare checkmark that looked like a confirm button; updated PLAN/README/manual QA/exit criteria. | Owner requested checkbox-square icon for the multi-select smart toggle (2026-12-21). |
+| 2026-12-21 | **Owner bug reports + roadmap sync:** added Phase 19 R19.3 (multi-select Delete only in Todo Edit; hidden in Todo View) and R19.4 (scrollbar lane ignores horizontal/system right-edge Back swipes via delayed activation + direction slop while keeping tap/hold/drag scrubbing); updated PLAN/README/QA and exit criteria; phase order unchanged. | Owner reported View-mode multi-select delete should be unavailable and right-edge Back swipes trigger the scrollbar (2026-12-21). |
+| 2026-12-21 | **Follow-up phase + roadmap sync:** added Phase 19 (v0.2.x follow-up fixes) with R19.1 keep moved tasks selected after group drag; clarified PLAN/README that group drag remaps selection to moved tasks, no-op keeps selection and Undo clears selection; v0.2.0 remains published/immutable; phase order unchanged. | Owner feedback after v0.2.0 release: moving selected tasks cleared the selection (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.1 with remap implementation/tests, 316-test/lint/build verification, RFCTA0B77ZW device checks and smoke artifact; noted fix is local/unreleased while v0.2.0 remains published. | Group-drag selection follow-up verified (2026-12-21). |
+| 2026-12-21 | **Plan/roadmap update:** owner requested an auto-hiding scrollbar using the same implementation in rendered and raw views, with its right-edge lane kept clear of the Todo Edit reorder grabber. Added PLAN §7.2 scrollbar/lane/handle placement, README feature note and Phase 19 R19.2; phase order unchanged. | Owner scrollbar request (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.2 with scrollbar implementation, geometry tests, 326-test/lint/build verification, RFCTA0B77ZW scrollbar/handle/raw-editor checks and smoke artifact; noted local/unpushed. | Auto-hiding scrollbar follow-up verified (2026-12-21). |
+| 2026-12-21 | **Owner clarification + doc sync:** scrollbar now stays visible **dim** at rest while scrollable (fades to dim ~35% instead of disappearing after ~1.5 s idle), brightens while scrolling/pressed/dragging, and is hidden only when content fits; PLAN/README/R19.2/exit criteria updated. | Owner: "keep the bar dim if not being pressed" (2026-12-21). |
+| 2026-12-21 | **Owner clarification + doc sync:** scrollbar state model finalized: invisible at rest and when content fits; dim (~35%) while scrolling; fully visible only while scrollbar lane pressed/held/dragged; auto-hides after scrolling/release. PLAN/README/R19.2/exit criteria updated. | Owner clarified scrollbar state model (2026-12-21). |
 | 2026-12-21 | **Owner clarification + roadmap sync:** task hit region covers the whole task row (text and empty row space), excluding the square/state icon and Edit handle; only blank space outside task rows is no-op. Updated PLAN hit-region/multi-select/Full Markdown wording, R18.8/R18.9 descriptions and verified notes; phase order/scope unchanged. | Owner device feedback: empty row space should also participate in task selection/taps (2026-12-21). |
 | 2026-12-20 | **Whole-roadmap refactor:** owner v0.2.0 redesign: remove Card view/chunks; independent content toggle (Todo ↔ Full Markdown) + View/Edit toggle; continuous Full Markdown View with proper GFM table cell wrapping; raw Markdown editor with 1.5 s/≤5 s auto-save + session Edited·Undo; prefs schema reset (no migration); new task square/text/hold multi-select UX, selection ribbon/actions and group handle drag; heading view/edit/long-press rules; scroll anchoring. Added Phase 18 R18.1–R18.13; Phase 15 card/chunk behavior superseded; Phase 17 media refresh noted; whole roadmap re-read, phase order unchanged; v0.2.0 release planned after completion. | Owner v0.2.0 mode/editor/task UX redesign direction (2026-12-20). |
 | 2026-12-20 | **Roadmap sync:** ticked R17.5 after owner selected the final 7 media assets, README Showcase/opening paragraph written, and selected media committed; Phase 17 complete. | Final README showcase selection/integration (2026-12-20). |
