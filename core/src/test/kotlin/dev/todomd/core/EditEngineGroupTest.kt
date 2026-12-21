@@ -81,6 +81,39 @@ class EditEngineGroupTest {
     }
 
     @Test
+    fun remapMovedGroupSelectionPreservesSelectedTasksAndDescendants() {
+        val original = "- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n"
+        val doc = MarkdownParser.parse(original)
+        val ids = taskIds(doc)
+        val selected = listOf(ids[1], ids[3])
+        val moved = EditEngine.moveTaskGroup(doc, selected, DropPosition.Before(ids[0])) as EditResult.Success
+        val remapped = EditEngine.remapMovedTaskGroupSelection(
+            doc, moved.document, selected, DropPosition.Before(ids[0]),
+        )
+        val remappedTasks = remapped.map { moved.document.block(it) as Task }.sortedBy { it.startLine }
+        assertEquals(listOf("b", "d"), remappedTasks.map { it.text })
+        assertEquals(setOf(0, 1), remapped)
+
+        // Selected ancestor + selected descendant both stay selected after the group move.
+        val nested = MarkdownParser.parse("- [ ] a\n- [ ] parent\n  - [ ] child\n- [ ] b\n")
+        val tasks = nested.blocks.filterIsInstance<Task>()
+        val parent = tasks[1]
+        val child = parent.children.filterIsInstance<Task>().first()
+        val nestedSelection = listOf(parent.id, child.id)
+        val nestedMoved = EditEngine.moveTaskGroup(
+            nested, nestedSelection, DropPosition.After(tasks[2].id),
+        ) as EditResult.Success
+        val nestedRemapped = EditEngine.remapMovedTaskGroupSelection(
+            nested, nestedMoved.document, nestedSelection, DropPosition.After(tasks[2].id),
+        )
+        val remappedTexts = nestedRemapped
+            .map { nestedMoved.document.block(it) as Task }
+            .sortedBy { it.startLine }
+            .map { it.text }
+        assertEquals(listOf("parent", "child"), remappedTexts)
+    }
+
+    @Test
     fun pendingGroupMoveResolvesAnchorsAndRejectsStale() {
         val original = "- [ ] a\n- [ ] b\n- [ ] c\n- [ ] d\n"
         val doc = MarkdownParser.parse(original)
