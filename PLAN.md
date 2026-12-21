@@ -1390,17 +1390,30 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   - Shared editor (`WidgetBackgroundEditor`, framework-only) with a **proper sample-widget
     preview** (a rounded themed demo card showing the chosen background/transparency behind
     sample `todo.md` title/progress header, a color-coded category heading, and sample task
-    rows/checkboxes — not just a flat swatch), **color swatches** (the active theme's accent
-    palette in a compact grid, selected swatch outlined), and **actually colored 4-channel
+    rows/checkboxes — not just a flat swatch), **color swatches** (the widget's effective
+    theme palette in a **uniform 7-column, 3-row grid** with aligned cells, selected swatch
+    outlined: background/base roles Crust, Mantle, Base, Surface 0, Surface 1, Surface 2,
+    Overlay 0 plus all 14 accent colors), and **actually colored 4-channel
     controls**: gradient tracks/thumb for Red 0–255, Green 0–255, Blue 0–255, and
     Transparency 0–100% (checker behind alpha gradient), each with a value readout, plus a
     hex field for any `#RRGGBB` (invalid rejected) and a "Use theme color" reset. The
-    built-in hook screen embeds the editor using the widget's **effective theme** (its
-    per-widget theme override, or the app theme when following) for the preview
-    header/category/task/state colors and swatches, so changing the widget theme updates
-    the preview/theme-color fill immediately. App Settings has no widget controls and only
-    shows a note explaining that widget settings are per-widget and accessed from the
-    widget itself on the home screen.
+    built-in hook screen uses the widget's **effective theme** (its per-widget theme
+    override, or the app theme when following) **only for the sample preview's inner
+    widget content** (preview header/category/task/state colors and preview fill), so
+    changing the widget theme updates what the widget preview looks like immediately. All
+    editor chrome outside that preview — section/status text, swatches, "Use theme color"
+    button, hex field, RGB/transparency labels and values, slider thumbs/tracks — always
+    follows the **app theme/accent** and never restyles when the widget theme changes; the
+    transparency checkerboard (both in the preview backdrop and behind the transparency
+    slider) uses fixed theme-independent neutral gray cells and stays constant across all
+    app and widget themes. **Swatches are the deliberate exception:** they use the widget's
+    effective theme palette (14 accents plus background/neutral roles Crust, Mantle, Base,
+    Surface 0–2, Overlay 0 laid out in an aligned 7-column grid) so selecting a widget
+    theme updates the available colors and dark background colors such as Catppuccin Mocha
+    Mantle are directly pickable. App Settings has no widget
+    controls and only shows a note
+    explaining that widget settings are per-widget and accessed from the widget itself on
+    the home screen.
 - **Built-in Android widget settings hook screen:** `WidgetConfigActivity` (themed,
   exported) is registered with `android.appwidget.action.APPWIDGET_CONFIGURE` and referenced
   by `android:configure` above, so Android/launchers launch it when the widget is added or
@@ -1432,8 +1445,9 @@ enabled out of the box and every other alias carries `android:enabled="false"`.
   task/state icons and checkbox colors; an override widget does not change when the app's
   global theme or accent changes. Widgets following the app theme keep using the active app
   theme/accent. Selecting a theme in the hook screen immediately previews the effective
-  widget theme in the background editor (swatches, sample header/category/task/state
-  colors, and theme-base fill when background color = theme). If the widget is still
+  widget theme in the background editor's sample preview content (sample
+  header/category/task/state colors and theme-base fill when background color = theme);
+  the surrounding editor controls keep the app theme/accent. If the widget is still
   following the global default background (no per-widget background override and the user
   has not edited the background in this hook-screen session) and the user picks a
   per-widget theme override, the draft background color switches to `theme` (preserving the
@@ -1649,7 +1663,13 @@ conflict; widget after 30-min update; widget categories/collapse+show, all check
 exact document order, checkbox check/uncheck direct, refresh direct, every other press opens
 the app; widget background theme/custom color/continuous transparency + preview/swatches/
 channel controls; built-in widget config hook (Save/Cancel, per-widget file/theme);
-permission revoked; file deleted; rotation; large file scrolling.
+permission revoked; file deleted; rotation; large file scrolling. Widget editor chrome
+(labels, Use theme color button, hex field, RGB/transparency controls) follows the app
+theme/accent even when a different per-widget theme is selected; the transparency
+checkerboard keeps fixed neutral gray cells independent of all themes; the swatch palette
+and sample preview content follow the selected widget theme, with swatches including both
+its accents and background roles (Crust/Mantle/Base/Surface 0–2/Overlay 0) in a uniform
+7-column grid.
 v0.2.0 modes/UX: file-forget confirm and grabber context menus follow the active theme with
 MANTLE backgrounds/theme text/buttons and global roundness; handle menus show leading icons
 for every action (red delete); file switcher shows shadow only below its lower edge; all

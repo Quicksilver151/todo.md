@@ -299,8 +299,13 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   widget configuration hook screen): choose theme color or **any custom color** (color
   swatches, colored RGB channel controls and `#RRGGBB` hex) and continuously adjust
   **transparency from 0–100%** with a **sample widget preview** (header/category/task rows
-  over the chosen background), no outline/border. The preview uses the selected widget
-  theme. The built-in `APPWIDGET_CONFIGURE` hook (`WidgetConfigActivity`, reconfigurable)
+  over the chosen background), no outline/border. Only the preview content and the swatch
+  palette use the selected widget theme; the other editor chrome (text, buttons, hex and
+  slider controls) always follows the app theme. Swatches include the widget theme's accent
+  colors plus its background/neutral colors (Crust, Mantle, Base, Surface 0–2, Overlay 0)
+  in an aligned 7-column grid. The transparency checkerboard uses fixed neutral gray cells
+  independent of the app or widget theme. The built-in
+  `APPWIDGET_CONFIGURE` hook (`WidgetConfigActivity`, reconfigurable)
   lets each widget independently select its own file (Follow current app file or any
   recent-file entry by name + path), its own theme (Follow app theme or any of the 22
   built-in themes), and its own background color/opacity. Picking a per-widget theme also
