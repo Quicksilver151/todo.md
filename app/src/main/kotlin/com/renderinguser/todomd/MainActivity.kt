@@ -1,5 +1,6 @@
 package com.renderinguser.todomd
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -20,8 +21,15 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
+import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StrikethroughSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -56,6 +64,8 @@ import dev.todomd.core.ListItem
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.PendingEdit
 import dev.todomd.core.RawEditorText
+import dev.todomd.core.RawHighlightKind
+import dev.todomd.core.RawMarkdownHighlighter
 import dev.todomd.core.SourceFile
 import dev.todomd.core.Task
 import dev.todomd.core.TaskStates
@@ -128,6 +138,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private var rawIdleRunnable: Runnable? = null
     private var rawMaxRunnable: Runnable? = null
     private var rawMaxScheduled = false
+    private var rawHighlighting = false
+    private val rawAppliedSpans = ArrayList<Any>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class UndoRecord(val before: SourceFile, val after: SourceFile)
@@ -152,6 +164,13 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         applyTheme()
         root.requestApplyInsets()
         updateModeButton()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) {
+                if (!handleBack()) finish()
+            }
+        }
         if (savedInstanceState == null && handleIncomingViewIntent(intent)) {
             // Opened via "Open with" from another app.
         } else {
@@ -649,9 +668,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                if (rawSuppressWatcher || !isRawEditActive()) return
+                if (rawSuppressWatcher || rawHighlighting || !isRawEditActive()) return
                 rawDirty = true
                 if (!rawConflict) scheduleRawAutoSave()
+                applyRawHighlighting()
             }
         })
 
@@ -776,6 +796,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             rawEditor.setTextColor(theme.baseArgb(BaseRole.TEXT))
             rawEditor.setHintTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
             rawEditor.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+            applyRawHighlighting()
         }
         if (::selectionBar.isInitialized) {
             selectionCount.setTextColor(accent)
@@ -951,6 +972,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         rawSuppressWatcher = true
         rawEditor.setText(RawEditorText.displayText(doc.source))
         rawSuppressWatcher = false
+        applyRawHighlighting()
         rawDirty = false
         rawSaving = false
         rawConflict = false
@@ -976,6 +998,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         rawSuppressWatcher = true
         rawEditor.setText(RawEditorText.displayText(doc.source))
         rawSuppressWatcher = false
+        applyRawHighlighting()
         rawDirty = false
         rawSaving = false
         rawConflict = false
@@ -985,6 +1008,122 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         rawAfterSaveAction = null
         rawEditor.setSelection(0)
         rawEditor.scrollTo(0, 0)
+    }
+
+    private fun applyRawHighlighting() {
+        if (!::rawEditor.isInitialized || rawEditor.text == null) return
+        val editable = rawEditor.text
+        if (rawHighlighting) return
+        rawHighlighting = true
+        try {
+            for (span in rawAppliedSpans) editable.removeSpan(span)
+            rawAppliedSpans.clear()
+            val theme = themeManager.theme()
+            val accentRole = themeManager.accentRole()
+            for (h in RawMarkdownHighlighter.highlight(editable.toString())) {
+                val start = h.start.coerceIn(0, editable.length)
+                val end = h.end.coerceIn(start, editable.length)
+                if (start >= end) continue
+                when (h.kind) {
+                    RawHighlightKind.HEADING -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(HeadingStyles.accentRole(h.level.coerceIn(1, 6)))),
+                        StyleSpan(Typeface.BOLD),
+                    )
+                    RawHighlightKind.LIST_MARKER -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.PEACH)),
+                    )
+                    RawHighlightKind.TASK_CHECKBOX -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(StateStyles.of(TaskStates.kindOf(h.stateChar)).argb(theme)),
+                    )
+                    RawHighlightKind.QUOTE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.GREEN)),
+                    )
+                    RawHighlightKind.CODE_FENCE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.baseArgb(BaseRole.OVERLAY1)),
+                    )
+                    RawHighlightKind.CODE_BLOCK -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.TEAL)),
+                    )
+                    RawHighlightKind.CODE_KEYWORD -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.MAUVE)),
+                    )
+                    RawHighlightKind.CODE_STRING -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.GREEN)),
+                    )
+                    RawHighlightKind.CODE_COMMENT -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.baseArgb(BaseRole.OVERLAY0)),
+                        StyleSpan(Typeface.ITALIC),
+                    )
+                    RawHighlightKind.CODE_NUMBER -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.PEACH)),
+                    )
+                    RawHighlightKind.CODE_LITERAL -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.YELLOW)),
+                    )
+                    RawHighlightKind.TABLE_PIPE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.BLUE)),
+                    )
+                    RawHighlightKind.RULE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.baseArgb(BaseRole.OVERLAY0)),
+                    )
+                    RawHighlightKind.COMMENT -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.baseArgb(BaseRole.OVERLAY0)),
+                        StyleSpan(Typeface.ITALIC),
+                    )
+                    RawHighlightKind.INLINE_CODE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.PEACH)),
+                        BackgroundColorSpan(theme.baseArgb(BaseRole.SURFACE0)),
+                        TypefaceSpan("monospace"),
+                    )
+                    RawHighlightKind.LINK -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.BLUE)),
+                        UnderlineSpan(),
+                    )
+                    RawHighlightKind.BOLD -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.PINK)),
+                        StyleSpan(Typeface.BOLD),
+                    )
+                    RawHighlightKind.ITALIC -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.accentArgb(AccentRole.YELLOW)),
+                        StyleSpan(Typeface.ITALIC),
+                    )
+                    RawHighlightKind.STRIKE -> addRawSpan(
+                        editable, start, end,
+                        ForegroundColorSpan(theme.baseArgb(BaseRole.OVERLAY2)),
+                        StrikethroughSpan(),
+                    )
+                }
+            }
+            // Keep the editor base text color as the default for uncolored spans.
+            rawEditor.setTextColor(theme.baseArgb(BaseRole.TEXT))
+        } finally {
+            rawHighlighting = false
+        }
+    }
+
+    private fun addRawSpan(editable: Editable, start: Int, end: Int, vararg spans: Any) {
+        for (span in spans) {
+            editable.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            rawAppliedSpans.add(span)
+        }
     }
 
     private fun scrollRawEditorToLine(line: Int) {
@@ -2097,11 +2236,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         finishInlineEditor(commit = false)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+    /** Returns true when Back was consumed by an in-app transient state. */
+    private fun handleBack(): Boolean {
         if (inlineEditor != null) {
             cancelInlineEdit()
-            return
+            return true
         }
         if (isRawEditActive()) {
             leaveRawEditThen {
@@ -2112,12 +2251,20 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 updateModeUi()
                 applyTheme()
             }
-            return
+            return true
         }
         if (selectedTaskIds.isNotEmpty()) {
             clearSelection()
-            return
+            return true
         }
+        return false
+    }
+
+    // API < 33 fallback; API 33+ routes Back through OnBackInvokedDispatcher above.
+    @SuppressLint("GestureBackNavigation")
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (handleBack()) return
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
