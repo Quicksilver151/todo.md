@@ -26,9 +26,10 @@ exit criteria. Rules for changing it live in `AGENTS.md` §3 — read that first
 follow-ups R13.7–R13.17 incl. reload-free adapter updates, per-widget file selection and
 editor GUI; plus R13.18–R13.23 per-widget themes/backgrounds, heading-text-only collapse,
 2×1 minimum size and widget picker preview) and Phase 14 app-id correction implemented and
-host/build verified (plus focused device QA on RFCTA0B77ZW); remaining device interaction
-checks R13.6/R13.12/R13.20 pending; R13.23 per-widget background/theme isolation fix
-implemented and verified host/build + owner device confirmation. Phase 15 (full Markdown
+host/build verified (plus focused device QA on RFCTA0B77ZW); device interaction checks
+R13.6/R13.12/R13.20 completed and device-verified locally on RFCTA0B77ZW (2026-12-21);
+R13.23 per-widget background/theme isolation fix implemented and verified host/build +
+owner device confirmation. Phase 15 (full Markdown
 reading with smart todo/content chunks, Todo vs Card view, press-hold card moves, read-only
 todo items in card mode, 3-state ribbon mode button/dropdown, styling/roundness/scroll
 anchoring, Open-with + All files access) is implemented and verified host/build + device
@@ -62,7 +63,10 @@ to three icons and moves open/create actions to a final two-column `+ select fil
 `+ create file` footer in the file list with the picker starting at internal-storage root;
 R19.15 adds Markdown file creation via the system create-document picker; R19.16 adds
 press-hold radial ripple touch feedback on rendered task/heading rows matching the recent
-files list (all complete and device-verified locally); not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+files list (all complete and device-verified locally); R19.17 fixes widget editor chrome to
+follow the app theme while preview content and aligned background+accent swatches follow
+the widget theme and checkerboard stays constant (complete and device-verified locally);
+not yet pushed/released.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -75,7 +79,7 @@ owner decision. Owner follow-up Phase 13 refines the widget: configurable
 transparent/custom background, collapsible categories, scrollable item list, all tasks
 including checked in exact document order, direct checkbox check/uncheck only, and every
 other press opens the app. R13.1–R13.5 are implemented and host/build verified; R13.6
-device QA remains unticked (**not run — no device per owner 2026-12-18**). Owner follow-up
+device QA is now complete/device-verified locally on RFCTA0B77ZW (2026-12-21). Owner follow-up
 Phase 14 corrected the app ID spelling to `com.renderinguser.todomd` (R14.1 host/build
 verified; R14.2 device install/smoke remains unticked — no device per owner). Work proceeds
 top-down through this roadmap; tick items only after their checks pass.
@@ -1373,7 +1377,7 @@ tree, all phases ticked.
 
 ---
 
-## Phase 13 — Widget refinements (implementation + host/build verified; device QA pending — no device per owner)
+## Phase 13 — Widget refinements (implementation + host/build + device verified)
 
 Goal: configurable widget background, collapsible categories, scrollable exact-order
 all-task display including checked items, direct check/uncheck only, and every other press
@@ -1443,15 +1447,26 @@ launches the app. See `PLAN.md` §8 and §7.6.
       contains TodoWidgetListService with BIND_REMOTEVIEWS exported=false; lint report has
       only the pre-existing MainActivity GestureBackNavigation error (no new errors from
       widget/settings changes). Code commit d0c37be; plan docs commits f0901ee/9bc3c8d.
-- [ ] **R13.6** Device QA (transparent/custom backgrounds, categories collapse/show +
+- [x] **R13.6** Device QA (transparent/custom backgrounds, categories collapse/show +
       persistence, all checked/order, scrollable list scrolling, checkbox check/uncheck
       single-char write + stale conflict, refresh, every-other-press opens app, fallbacks,
       resize on RFCTA0B77ZW with a safe QA file; no writes to `/sdcard/Sync/todo.md`;
       restore device state afterward).
-      **Not run — no device per owner (2026-12-18):** device interaction/rendering QA of
-      the new scrollable collection widget, Settings background dialog and widget
-      transparent/custom colors remains pending until a device is available; do not claim
-      device verification for Phase 13 until this runs.
+      **Verified 2026-12-21 (host + device RFCTA0B77ZW):** with safe QA file
+      `/sdcard/Download/todo-md-demo/widget-qa.md` (user `/sdcard/Sync/todo.md` untouched),
+      the widget rendered root tasks, level-colored H1/H2 categories, checked and custom
+      states, collapsed category hidden, progress 5/27; list scroll worked and scroll
+      position stayed put across custom→checked (`?`→`x`), checked→unchecked (`x`→space) and
+      category text collapse (`# Category One`→`# > Category One`) single-line edits;
+      external edit left the widget stale until refresh (refresh picked it up) and a stale
+      checkbox tap after external line edit left the file byte-identical, then refreshed to
+      the external text; task text, header title, progress, category chevron and empty row
+      space opened MainActivity without file writes while refresh/checkbox/heading-text
+      stayed in widget; All clear, File unavailable and Open todo.md fallbacks rendered
+      with tap-open-app; temporary standalone widget 57 resized 2x1→3x2→2x1 with safe file
+      (user's stacked widget 54 left at its stack size); device restored (temporary widget
+      removed, prefs backup restored, QA file removed, widget 54 back to user todo.md
+      8/35). Artifacts `build/device-qa/20261221-widget-qa/`.
 
 - [x] **R13.7** Owner-reported widget design/interaction fixes: color-code all category
       headings + chevrons by heading level using `HeadingStyles.accentRole` (H1 red, H2
@@ -1566,17 +1581,21 @@ launches the app. See `PLAN.md` §8 and §7.6.
       app; builds/tests pass. Note: attempted ListView-level OnClickListener caused
       `Don't call setOnClickListener for an AdapterView` / "Couldn't add widget" on device
       and was removed; root click remains. Device tap verification pending R13.20.
-- [ ] **R13.20** Host/build + focused device verification for
+- [x] **R13.20** Host/build + focused device verification for
       R13.18/R13.19/R13.21/R13.22/R13.23 (per-widget themes/backgrounds selectable, saved
       and independent from app theme and each other, heading text toggles collapse while
       chevron/empty space opens app, minimum 2×1 cell metadata/layout, widget picker
-      preview visual); **Host/build verified 2026-12-18** (278 tests, debug/release builds,
-      lint, aapt2; device logcat verified minSpanX=2/minSpanY=1 and widgets load/render
-      after removing ListView click crash fix), but per-widget theme/background selection
-      and heading-text/empty-space interactions were not device-exercised to avoid
-      disturbing user's active widgets/file; device checklist verification pending and
-      per-widget background isolation added in R13.23 after owner report (R13.23 now
-      verified/owner-confirmed; remaining R13.20 heading-tap/min-size/picker checks pending).
+      preview visual).
+      **Verified 2026-12-21 (host + device RFCTA0B77ZW):** widget 54 saved per-widget
+      `widget_theme_54=nord`, `widget_background_54=#292e39`, opacity 39 while app
+      `theme_id=catppuccin-mocha` and global `widget_background=theme`, opacity 32 stayed
+      unchanged; concurrent widget 57 followed app/default theme+background independently
+      while widget 54 kept its Nord overrides; heading text toggled collapse while
+      chevron/empty space opened app and left file unchanged; widget 57 rendered usable
+      header+tasks at 2×1 and resized 2x1↔3x2 (clamped at 2×1 minimum); widget picker
+      preview showed the sample todo list (`todo.md · 3/7`, Category, First task, Done task)
+      and 2x1 label; R13.23 two-widget isolation previously owner-confirmed. Artifacts
+      `build/device-qa/20261221-widget-qa/`.
 - [x] **R13.22** Widget picker preview per owner: add `previewLayout="@layout/widget_preview"`
       (sample todo-list card: rounded themed background, `todo.md` header/progress/refresh,
       color-coded category with chevron, unchecked+checked sample tasks) and
@@ -1594,14 +1613,20 @@ launches the app. See `PLAN.md` §8 and §7.6.
       **Verified 2026-12-18 (host/build + device metadata):** todo_widget_info updated and
       8dp list padding; device RFCTA0B77ZW logcat shows `minSpanX: 2, minSpanY: 1` with
       widgets bound at span 2x1 and larger resized widgets rendering.
-- [ ] **R13.12** Device QA for Phase 13 follow-ups (outline removed, category text large,
+- [x] **R13.12** Device QA for Phase 13 follow-ups (outline removed, category text large,
       in-place list updates with scroll preserved, any-color/transparency editor,
       WidgetConfigActivity hook on add/reconfigure, document-collapsed sync from app to
-      widget and widget category toggle to file/app, existing R13.6 interaction checklist);
-      **Partially verified on RFCTA0B77ZW 2026-12-18** (outline removed, 18sp category text,
-      scroll-preserving in-place updates, hook screen activity/per-widget selection, editor
-      GUI screenshots); full checklist including launcher add/reconfigure flow and complete
-      R13.6 items remains unticked/pending.
+      widget and widget category toggle to file/app, existing R13.6 interaction checklist).
+      **Verified 2026-12-21 (host + device RFCTA0B77ZW):** screenshots confirm no widget
+      outline (rounded fill only), 18sp bold level-colored category headings vs 14sp task
+      text, and in-place scroll-preserving updates; editor accepted any custom color
+      (`#292e39`, opacity 39 after 61% transparency), transparency 100% (opacity 0 hides
+      fill), theme color/reset and Cancel no-op; add hook exercised by user-added widget 57
+      (default `widget_background_57` written and 2x1 render) and launcher reconfigure via
+      long-press widget 54 → Settings opened WidgetConfigActivity with saved state;
+      app-collapsed `# > Category Two` appeared collapsed in widget and widget heading-text
+      toggle of Category One wrote `# >` and showed collapsed in app; R13.6 checklist above
+      completed; prefs/device restored. Artifacts `build/device-qa/20261221-widget-qa/`.
 - [x] **R13.14** Fix full-widget refresh on update: move the header (title/file/progress/
       refresh) into the first row of the widget's ListView adapter; remove all
       `updateAppWidget`/`partiallyUpdateAppWidget` calls from checkbox toggle, category
@@ -1654,7 +1679,7 @@ launches the app. See `PLAN.md` §8 and §7.6.
       prefs (#c9bea9/opacity 0). User file was not edited by these tests. Artifacts
       build/device-qa/20261218-widget-reload-fix/.
 
-**Exit criteria (host/build verified; per-widget background/theme isolation R13.23 verified; device QA pending R13.6/R13.12/R13.17/R13.20):** widget
+**Exit criteria (host/build + device verified locally; per-widget background/theme isolation R13.23 verified; R13.6/R13.12/R13.17/R13.20 verified):** widget
 model/rendering shows all visible tasks including checked in exact document order grouped
 under collapsible, level-colored, large category headings respecting the document's `# >`
 collapse state in a scrollable collection below the fixed header with no outline/border;
@@ -2399,7 +2424,7 @@ history/tag immutable; follow-up releases happen only when the owner requests th
       `build/device-qa/20261221-134117` (PASS); device prefs restored and demo fixtures
       removed. Changes remain local/unpushed per owner instruction.
 
-- [ ] **R19.3** Multi-select Delete is Todo Edit only: hide/disable the Delete ribbon action
+- [x] **R19.3** Multi-select Delete is Todo Edit only: hide/disable the Delete ribbon action
       in Todo View (selection ribbon has close/count/Check-Uncheck/Indent/Outdent), keep it
       in Todo Edit, guard the action, update PLAN/README/manual QA, device-verify both
       modes.
@@ -2407,7 +2432,7 @@ history/tag immutable; follow-up releases happen only when the owner requests th
       from `editMode` and `deleteSelectedTasks` guards View; RFCTA0B77ZW Todo View selection
       ribbon shows close/count/Check/Indent/Outdent with no Delete; Todo Edit selection shows
       Delete, deleting selected `a,b` leaves `c,d` and Undo restores exact qa.md md5.
-- [ ] **R19.4** Prevent right-edge system Back gesture from triggering the scrollbar:
+- [x] **R19.4** Prevent right-edge system Back gesture from triggering the scrollbar:
       delay scrollbar lane activation slightly and use a horizontal-vs-vertical touch-slop
       check so horizontal swipes from the right edge abort without showing/jumping/scrubbing
       the scrollbar; preserve tap-track/thumb hold/vertical drag scrubbing in rendered and
@@ -2604,6 +2629,31 @@ history/tag immutable; follow-up releases happen only when the owner requests th
       unchanged; 338 JVM test executions pass, lint clean, debug/release builds pass, final
       smoke artifact `build/device-qa/20261221-153904` (PASS).
 
+- [x] **R19.17** Fix widget editor chrome to follow the app theme: when a per-widget theme
+      override is selected in `WidgetConfigActivity`, only the sample widget preview's inner
+      content (preview header/category/task/state colors and fill) uses the effective widget
+      theme/accent; all other editor chrome outside the preview — section/status text,
+      "Use theme color" button, hex field, RGB/transparency labels/values, slider
+      thumbs/tracks — stays on the app theme/accent and does not restyle with the widget
+      theme; the transparency checkerboard (preview backdrop + transparency slider) keeps
+      fixed neutral gray cells independent of app/widget theme; the swatch palette follows the widget theme and includes both
+      its 14 accent colors and background/neutral roles Crust/Mantle/Base/Surface 0–2/
+      Overlay 0 in an aligned 7-column, 3-row grid (no misaligned column widths); update
+      PLAN/README, tests/lint/debug+release builds, and
+      device-verify dark app theme + light widget theme editor with all labels/controls
+      unchanged and preview updating; record smoke artifact.
+      **Verified 2026-12-21 (host + device RFCTA0B77ZW):** `WidgetBackgroundEditor` now
+      separates app theme/accent (all editor chrome: labels, status, Use theme color button,
+      hex field, RGB/transparency labels/values, slider thumbs/checker) from effective
+      widget theme/accent (sample preview content + swatch palette); swatches are an
+      aligned 7-column, 3-row grid with Crust/Mantle/Base/Surface 0–2/Overlay 0 plus all 14
+      accents (Nord pixel values matched `#242933/#292e39/#2e3440/#3b4252/#434c5e/#4c566a/#616e88`);
+      checkerboard cells are fixed neutral gray `#666666/#999999` in both preview and
+      transparency slider across app/widget themes. Dark Mocha app + Nord/Nord Light widget
+      screenshots confirm editor chrome stays Mocha while preview/swatches update to the
+      widget theme; 338 JVM test executions pass, lint clean, debug/release builds pass,
+      smoke artifact `build/device-qa/20261221-161502` (PASS).
+
 **Exit criteria:** moved selection stays highlighted with unchanged count after group drag,
 no-op retains selection, Undo clears it; multi-select Delete appears only in Todo Edit;
 Check/Uncheck uses square-checkbox icons and Indent/Outdent use clear arrow/three-line
@@ -2620,8 +2670,9 @@ the filled open-book icon while Edit keeps the pencil; the ribbon has three icon
 `+ select file` | `+ create file` buttons that open the picker at internal-storage root and
 create a new empty Markdown file respectively; pressing rendered task/heading rows shows
 a light ripple from the touch point that fills the row and stays fully lit while held
-(fading on release, cancelling on cancel/scroll/swipe/drag); tests/lint/builds pass;
-device QA recorded.
+(fading on release, cancelling on cancel/scroll/swipe/drag); widget editor chrome follows
+the app theme with only preview content reflecting the widget theme; tests/lint/builds
+pass; device QA recorded.
 
 ---
 
@@ -2631,6 +2682,12 @@ Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | **Roadmap sync:** ticked R19.17 with host + RFCTA0B77ZW checks for app-theme editor chrome, aligned background+accent swatch grid, constant checkerboard and smoke artifact; ticked R13.6/R13.12/R13.20 after completing remaining Phase 13 widget device QA (backgrounds/transparency, categories, scroll, checkbox+stale conflict, refresh, open-app surfaces, fallbacks, resize 2x1↔3x2, hook add/reconfigure, per-widget independence, picker preview) and restoring device state; noted local/unpushed. | Widget editor bug fix + remaining Phase 13 device QA completed (2026-12-21). |
+| 2026-12-21 | **Owner checkerboard tweak + doc sync:** transparency checkerboard cells in the sample preview and transparency slider now stay a fixed theme-independent neutral gray instead of following app or widget theme; updated PLAN §8/§10, README and R19.17. | Owner: don't change the color of the transparency checkerboard grid; keep it constant (2026-12-21). |
+| 2026-12-21 | **Owner swatch grid tweak + doc sync:** added Overlay 0 to the background-role swatches so the palette is a uniform aligned 7-column, 3-row grid (Crust/Mantle/Base/Surface 0–2/Overlay 0 + 14 accents); updated PLAN §8/§10, README and R19.17. | Owner: don't misalign the swatches grid (2026-12-21). |
+| 2026-12-21 | **Owner swatch clarification + doc sync:** swatches stay tied to the widget theme (not app theme) and now include background/base roles Crust, Mantle, Base, Surface 0–2 alongside all 14 accents; other widget editor chrome stays app theme; updated PLAN §8/§10, README and R19.17. | Owner: swatches must change with widget theme and include dark background colors like Catppuccin Mantle (2026-12-21). |
+| 2026-12-21 | **Owner widget-editor bug + roadmap sync:** added Phase 19 R19.17: all widget editor chrome (text, swatches, Use theme color button, hex/RGB/transparency controls, slider chrome) follows the app theme/accent; only sample preview inner content follows the per-widget theme; updated PLAN §8/§10, README, summary and exit criteria; phase order unchanged. | Owner reported widget theme changing editor text/button; only preview content should change (2026-12-21). |
+| 2026-12-21 | **Roadmap sync:** ticked R19.3 and R19.4 — both already had host + RFCTA0B77ZW verification notes from earlier in Phase 19 but their checkboxes were missed; no code/behavior change. | Owner asked whether anything in the roadmap was missed; two verified Phase 19 boxes were unticked (2026-12-21). |
 | 2026-12-21 | **Roadmap sync:** re-verified R19.16 after owner correction: row light now fills and stays lit while held (recent-files-list feedback), fades on release, cancels on cancel/scroll/swipe/drag; recorded frame-sampled RFCTA0B77ZW hold check, 338-test/lint/build results and final smoke artifact. | Hold-to-fill ripple feedback verified (2026-12-21). |
 | 2026-12-21 | **Owner ripple correction + roadmap sync:** changed R19.16 from a self-fading 320ms accent burst to recent-files-list-style press-hold feedback: 20% white/black overlay expands radially from touch point to fill the row (~220ms), stays fully lit while held, fades on release (~180ms), clears on cancel/scroll/swipe/drag; updated PLAN §7.2/§10, README, summary and exit criteria; phase order unchanged. | Owner: holding should have the light spread fully and stay, like the recent files list, not disappear (2026-12-21). |
 | 2026-12-21 | **Roadmap sync:** ticked R19.14–R19.16 with RFCTA0B77ZW checks for three-icon ribbon, two-column ripple footer, root picker, create-file/cancel flow and frame-sampled expanding task/heading ripple; recorded 338 test executions, lint/builds and final smoke artifact; noted local/unpushed. | Ribbon declutter, create-file and ripple feedback verified (2026-12-21). |
