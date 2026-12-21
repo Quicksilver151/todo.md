@@ -1,7 +1,6 @@
 package com.renderinguser.todomd
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Typeface
@@ -405,38 +404,44 @@ class WidgetConfigActivity : Activity() {
 
     private fun showThemeDialog(widgetId: Int) {
         val themes = ThemeCatalog.all
-        val labels = ArrayList<String>(themes.size + 1)
-        labels.add(getString(R.string.settings_widget_theme_follow))
-        for (theme in themes) labels.add(theme.displayName)
-        val checked = selectedThemeId?.let { id ->
-            themes.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(1)
-        } ?: 0
         val hasBackgroundOverride = prefs.widgetBackgroundColor(widgetId) != null ||
             prefs.widgetBackgroundOpacity(widgetId) != null
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(R.string.settings_widget_theme_dialog_title)
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
-                val draft = editor.draftBackground()
-                val newThemeId = if (which == 0) null else themes[which - 1].id
-                // A widget still following the global default background adopts the chosen
-                // theme's background so per-widget themes visibly differ; explicit per-widget
-                // backgrounds or in-session background edits are preserved.
-                val adoptThemeBackground = newThemeId != null &&
-                    !backgroundTouched && !hasBackgroundOverride
-                selectedThemeId = newThemeId
-                updateThemeRow()
-                rebuildBackgroundEditor(
-                    if (adoptThemeBackground) draft.copy(customHex = null) else draft,
-                )
-                d.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                ?.setTextColor(themeManager.mainAccentArgb())
+        fun selectTheme(newThemeId: String?) {
+            val draft = editor.draftBackground()
+            // A widget still following the global default background adopts the chosen
+            // theme's background so per-widget themes visibly differ; explicit per-widget
+            // backgrounds or in-session background edits are preserved.
+            val adoptThemeBackground = newThemeId != null &&
+                !backgroundTouched && !hasBackgroundOverride
+            selectedThemeId = newThemeId
+            updateThemeRow()
+            rebuildBackgroundEditor(
+                if (adoptThemeBackground) draft.copy(customHex = null) else draft,
+            )
         }
-        dialog.show()
+        val items = ArrayList<ThemedMenuItem>(themes.size + 1)
+        items.add(
+            ThemedMenuItem(
+                getString(R.string.settings_widget_theme_follow),
+                selected = selectedThemeId == null,
+            ) { selectTheme(null) },
+        )
+        for (theme in themes) {
+            items.add(
+                ThemedMenuItem(
+                    theme.displayName,
+                    selected = selectedThemeId == theme.id,
+                ) { selectTheme(theme.id) },
+            )
+        }
+        ThemedDialogs.showMenu(
+            this,
+            getString(R.string.settings_widget_theme_dialog_title),
+            items,
+            themeManager.theme(),
+            themeManager.mainAccentArgb(),
+            UiRoundness.radiusPx(this),
+        )
     }
 
     private fun currentWidgetBackground(widgetId: Int): WidgetBackground =

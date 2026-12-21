@@ -485,6 +485,62 @@ object EditEngine {
         return successFromLines(doc.source, newLines, touchedLines = (touchedStart..touchedEnd).toList())
     }
 
+    /**
+     * Remap selected task ids to their new block ids after [moveTaskGroup] reordered them from
+     * [oldDoc] into [newDoc]. Returns the selected tasks (including selected descendants carried
+     * inside a selected ancestor subtree) at their post-move start lines; empty when the move
+     * plan cannot be mapped (selection will then be pruned).
+     */
+    fun remapMovedTaskGroupSelection(
+        oldDoc: ParsedDocument,
+        newDoc: ParsedDocument,
+        taskIds: List<Int>,
+        position: DropPosition,
+    ): Set<Int> {
+        val targetId = when (position) {
+            is DropPosition.Before -> position.targetId
+            is DropPosition.After -> position.targetId
+            is DropPosition.ChildOf -> return emptySet()
+        }
+        val target = oldDoc.block(targetId) ?: return emptySet()
+        if (target !is Task && target !is Heading) return emptySet()
+        val selected = resolveTasks(oldDoc, taskIds) ?: return emptySet()
+        val top = topLevelSelected(selected)
+        if (top.isEmpty()) return emptySet()
+        val ranges = top.map { it.startLine..it.endLine }.sortedBy { it.first }
+        val lineCount = oldDoc.source.lines.size
+        val removed = BooleanArray(lineCount)
+        for (r in ranges) for (i in r) if (i in 0 until lineCount) removed[i] = true
+        val rawInsert = when (position) {
+            is DropPosition.Before -> target.startLine
+            is DropPosition.After -> target.endLine + 1
+            else -> return emptySet()
+        }
+        var removedBefore = 0
+        for (i in 0 until rawInsert.coerceAtMost(removed.size)) if (removed[i]) removedBefore++
+        val movedLines = ranges.sumOf { it.last - it.first + 1 }
+        val insertion = (rawInsert - removedBefore).coerceIn(0, (lineCount - movedLines).coerceAtLeast(0))
+        val newStarts = IntArray(ranges.size)
+        var cursor = insertion
+        for (i in ranges.indices) {
+            newStarts[i] = cursor
+            cursor += ranges[i].last - ranges[i].first + 1
+        }
+        val tasksByStart = HashMap<Int, Int>()
+        for (block in newDoc.allBlocks()) {
+            if (block is Task) tasksByStart[block.startLine] = block.id
+        }
+        val out = LinkedHashSet<Int>()
+        for (task in selected) {
+            val rangeIndex = ranges.indexOfFirst { task.startLine in it }
+            if (rangeIndex < 0) continue
+            val offset = task.startLine - ranges[rangeIndex].first
+            val newStart = newStarts[rangeIndex] + offset
+            tasksByStart[newStart]?.let { out.add(it) }
+        }
+        return out
+    }
+
     fun pendingSetTasksState(doc: ParsedDocument, taskIds: List<Int>, newState: Char): PendingEdit =
         PendingEdit(doc, "Set state", taskIds.map { doc.anchorOf(it) }, taskIds.toList()) { d, ids ->
             val resolved = ids.filterNotNull()

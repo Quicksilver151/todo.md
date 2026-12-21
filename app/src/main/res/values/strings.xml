@@ -12,13 +12,13 @@
     <string name="link_open_failed">No app available to open this link</string>
     <string name="storage_permission_needed">Allow All files access for todo.md to open downloaded Markdown files</string>
     <string name="cd_mode_edit">Edit mode — tap to switch to view mode</string>
-    <string name="cd_open_file">Open a Markdown file</string>
     <string name="cd_settings">Settings</string>
 
     <!-- Empty state -->
     <string name="empty_title">todo.md</string>
     <string name="empty_body">Open a Markdown file to turn its tasks into a todo list. Your file stays wherever you keep it — nothing is uploaded.</string>
     <string name="action_open_markdown">Open a Markdown file</string>
+    <string name="action_create_markdown">Create a Markdown file</string>
     <string name="loading_document">Loading…</string>
     <string name="document_view_description">Markdown document</string>
     <string name="set_state_title">Set state</string>
@@ -30,6 +30,9 @@
     <string name="recent_files_title">Recent files</string>
     <string name="recent_files_empty">No files opened yet.</string>
     <string name="recent_files_current_format">%1$s  ·  current</string>
+    <string name="select_file_action">+ select file</string>
+    <string name="create_file_action">+ create file</string>
+    <string name="default_new_file_name">untitled.md</string>
     <string name="close">Close</string>
     <string name="forget_file_title">Forget file?</string>
     <string name="forget_file_message">Remove “%1$s” from history and release access to it?</string>
@@ -43,7 +46,7 @@
     <string name="settings_reset_accent">Reset to theme default</string>
     <string name="settings_corner_roundness_section">Corner roundness</string>
     <string name="settings_corner_roundness_value">%1$d dp</string>
-    <string name="settings_corner_roundness_note">Adjusts rounded corners on cards, buttons, popups, sheets, tiles and previews across the app. 0 dp = sharp rectangles.</string>
+    <string name="settings_corner_roundness_note">Adjusts rounded corners on cards, buttons, popups, sheets, tiles and previews across the app. Default 8 dp; 0 dp = sharp rectangles.</string>
     <string name="settings_app_icon_section">App icon</string>
     <string name="settings_app_icon_note">The launcher may take a moment to update. Document data is untouched.</string>
     <string name="settings_widget_section">Widget</string>
@@ -61,8 +64,6 @@
     <string name="settings_widget_swatches">Swatches</string>
     <string name="settings_widget_swatch_format">%1$s color</string>
     <string name="settings_widget_preview_description">Sample widget preview</string>
-    <string name="settings_widget_background_button">Widget background…</string>
-    <string name="settings_widget_background_summary">%1$s · %2$d%% transparent</string>
     <string name="settings_widget_color_theme">Theme color</string>
     <string name="settings_widget_color_custom_format">Custom color %1$s</string>
     <string name="settings_widget_use_theme_color">Use theme color</string>
@@ -74,7 +75,7 @@
     <string name="settings_widget_transparency_value">%1$d%%</string>
     <string name="settings_widget_custom_hint">#RRGGBB</string>
     <string name="settings_widget_custom_invalid">Enter a color like #1e1e2e</string>
-    <string name="settings_widget_background_note">Default background for widgets without their own background override. Each widget can set its own theme, background and transparency in the Android widget settings hook; no outline.</string>
+    <string name="settings_widget_note">Widget settings are per widget, not app-wide. To change a widget\'s file, theme, background color or transparency, press and hold the widget on your home screen and open its settings.</string>
     <string name="settings_about_section">About</string>
     <string name="settings_about_body">todo.md\nVersion %1$s\nFiles sync externally (for example with Syncthing); todo.md only edits them locally.</string>
     <string name="settings_item_format">%1$s</string>

@@ -1,7 +1,6 @@
 package com.renderinguser.todomd
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -54,8 +53,6 @@ class SettingsActivity : Activity() {
     private val swatches = ArrayList<AccentSwatchView>()
     private val iconViews = ArrayList<AppIconView>()
     private lateinit var resetAccentView: TextView
-    private lateinit var widgetBackgroundButton: TextView
-    private lateinit var widgetBackgroundSummary: TextView
     private lateinit var roundnessSeek: SeekBar
     private lateinit var roundnessValue: TextView
     private var cornerRadiusPx: Float = 0f
@@ -167,7 +164,7 @@ class SettingsActivity : Activity() {
         buildCornerRoundnessSection()
         buildThemeSection()
         buildIconSection()
-        buildWidgetSection()
+        buildWidgetNoteSection()
         buildAboutSection()
 
         root.setOnApplyWindowInsetsListener { _, insets ->
@@ -416,82 +413,9 @@ class SettingsActivity : Activity() {
         return view
     }
 
-    private fun buildWidgetSection() {
+    private fun buildWidgetNoteSection() {
         addSectionHeader(R.string.settings_widget_section)
-        widgetBackgroundButton = TextView(this).apply {
-            text = getString(R.string.settings_widget_background_button)
-            textSize = 15f
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(56f)
-            setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showWidgetBackgroundDialog() }
-        }
-        content.addView(
-            widgetBackgroundButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        widgetBackgroundSummary = TextView(this).apply {
-            textSize = 13f
-            setPadding(dp(4f), dp(6f), dp(4f), dp(4f))
-        }
-        content.addView(
-            widgetBackgroundSummary,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
-        addBodyText(getString(R.string.settings_widget_background_note))
-    }
-
-    private fun showWidgetBackgroundDialog() {
-        val theme = themeManager.theme()
-        val accent = themeManager.mainAccentArgb()
-        val current = WidgetBackground.parse(
-            prefs.widgetBackground,
-            prefs.widgetBackgroundOpacity,
-        )
-        val editor = WidgetBackgroundEditor(this, current, theme, accent)
-        val editorScroll = ScrollView(this).apply {
-            addView(
-                editor.view(),
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-        }
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(R.string.settings_widget_background_button)
-            .setView(editorScroll)
-            .setPositiveButton(R.string.apply, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            val buttonAccent = themeManager.mainAccentArgb()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
-                setTextColor(buttonAccent)
-                setOnClickListener {
-                    val background = editor.backgroundOrNull()
-                    if (background == null) {
-                        editor.showInvalidError()
-                    } else {
-                        prefs.widgetBackground = background.colorPrefValue()
-                        prefs.widgetBackgroundOpacity = background.opacityPercent
-                        WidgetRefresh.requestRefresh(applicationContext, fullUpdate = true)
-                        refreshSettingsTheme()
-                        dialog.dismiss()
-                    }
-                }
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(buttonAccent)
-        }
-        dialog.show()
+        addBodyText(getString(R.string.settings_widget_note))
     }
 
     private fun buildAboutSection() {
@@ -584,24 +508,6 @@ class SettingsActivity : Activity() {
             )
             view.invalidate()
         }
-
-        val currentBackground = WidgetBackground.parse(
-            prefs.widgetBackground,
-            prefs.widgetBackgroundOpacity,
-        )
-        val widgetColorText = currentBackground.customHex
-            ?: getString(R.string.settings_widget_color_theme)
-        widgetBackgroundSummary.text = getString(
-            R.string.settings_widget_background_summary,
-            widgetColorText,
-            currentBackground.transparencyPercent,
-        )
-        widgetBackgroundSummary.setTextColor(subtext)
-        widgetBackgroundButton.background = cardBackground(buttonFill, surface0, dp(1f))
-        widgetBackgroundButton.setTextColor(mainAccent)
-        widgetBackgroundButton.contentDescription = getString(
-            R.string.settings_widget_background_button,
-        )
 
         themeManager.applyToWindow(this)
     }

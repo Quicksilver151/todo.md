@@ -2,6 +2,7 @@ package com.renderinguser.todomd
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Base64
 
 /** Content mode chosen by the ribbon content toggle (PLAN.md §4.6/§7.1). */
 enum class ContentMode(val prefValue: String) {
@@ -49,15 +50,35 @@ class AppPreferences(context: Context) {
         get() = ContentMode.fromPref(prefs.getString(KEY_CONTENT_MODE, null))
         set(value) { prefs.edit().putString(KEY_CONTENT_MODE, value.prefValue).apply() }
 
-    /** Global app UI rectangle corner roundness in dp (0 = square, 0..24). */
+    /** Global app UI rectangle corner roundness in dp (default 8, 0 = square, 0..24). */
     var cornerRadiusDp: Int
-        get() = prefs.getInt(KEY_CORNER_RADIUS_DP, 0).coerceIn(0, 24)
+        get() = prefs.getInt(KEY_CORNER_RADIUS_DP, UiRoundness.DEFAULT_DP).coerceIn(0, 24)
         set(value) { prefs.edit().putInt(KEY_CORNER_RADIUS_DP, value.coerceIn(0, 24)).apply() }
 
     /** Serialized [RecentFilesState] (encoded by [RecentFilesLogic.encode]). */
     var recentFilesEncoded: String?
         get() = prefs.getString(KEY_RECENT_FILES, null)
         set(value) { prefs.edit().putString(KEY_RECENT_FILES, value).apply() }
+
+    /** Last saved scroll anchor for the file identified by its recent URI key. */
+    fun fileScrollPosition(uriKey: String): FileScrollPosition? =
+        FileScrollPositionCodec.decode(prefs.getString(scrollPositionKey(uriKey), null))
+
+    fun setFileScrollPosition(uriKey: String, position: FileScrollPosition?) {
+        val key = scrollPositionKey(uriKey)
+        val editor = prefs.edit()
+        if (position == null) editor.remove(key)
+        else editor.putString(key, FileScrollPositionCodec.encode(position))
+        editor.apply()
+    }
+
+    private fun scrollPositionKey(uriKey: String): String {
+        val encoded = Base64.encodeToString(
+            uriKey.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        return "scroll_position_$encoded"
+    }
 
     /**
      * Widget background color preference (PLAN.md §8): `theme` (default), legacy

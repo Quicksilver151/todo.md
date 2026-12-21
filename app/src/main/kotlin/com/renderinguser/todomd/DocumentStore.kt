@@ -145,7 +145,7 @@ class DocumentStore(context: Context, private val listener: Listener) {
      * Queue a conflict-safe write for [pending] on the background executor. Returns false when
      * there is no active document.
      */
-    fun applyPending(pending: PendingEdit): Boolean {
+    fun applyPending(pending: PendingEdit, onApplied: ((ParsedDocument) -> Unit)? = null): Boolean {
         val uri = activeUri ?: return false
         executor.execute {
             val freshSource = try {
@@ -164,6 +164,7 @@ class DocumentStore(context: Context, private val listener: Listener) {
                         cachedMeta = readMetadata(uri)
                         errorNotified = false
                         WidgetRefresh.requestRefresh(appContext)
+                        if (onApplied != null) post { onApplied(result.document) }
                         postUpdate(result.document, DocumentUpdateReason.EDIT_APPLIED)
                         postEditApplied(result.before, result.after, pending.description)
                     } catch (e: Exception) {

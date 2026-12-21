@@ -88,10 +88,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private lateinit var titleView: TextView
     private lateinit var contentButton: ImageButton
     private lateinit var modeButton: ImageButton
-    private lateinit var folderButton: ImageButton
     private lateinit var settingsButton: ImageButton
     private lateinit var bannerView: TextView
-    private lateinit var rawEditor: EditText
+    private lateinit var rawEditor: RawMarkdownEditText
     private lateinit var selectionBar: LinearLayout
     private lateinit var selectionCount: TextView
     private lateinit var selectionClose: ImageButton
@@ -105,7 +104,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private lateinit var emptyBody: TextView
     private lateinit var emptyButton: Button
     private lateinit var documentPlaceholder: TextView
-    private lateinit var documentScroll: ScrollView
+    private lateinit var documentScroll: DocumentScrollView
     private lateinit var documentContainer: FrameLayout
     private lateinit var documentView: DocumentView
 
@@ -237,6 +236,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val name = queryDisplayName(chosen)
             ?: displayNameFromPath(path)
             ?: displayNameFromUri(chosen)
+        saveCurrentScrollPosition()
         val state = recentFiles.open(chosen.toString(), name, path ?: resolvedPath)
         val current = state.current()
         setTitleText(current?.displayName ?: name)
@@ -457,6 +457,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     override fun onPause() {
         if (inlineEditor != null) commitInlineEdit()
         if (isRawEditActive()) requestRawSave()
+        saveCurrentScrollPosition()
         super.onPause()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
@@ -507,14 +508,13 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             setOnClickListener { onTitleClick() }
         }
         contentButton = makeTopBarButton(R.drawable.ic_view_todo, R.string.cd_content_todo) { toggleContentMode() }
-        modeButton = makeTopBarButton(R.drawable.ic_eye, R.string.cd_mode_view) { toggleEditMode() }
-        folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
+        modeButton = makeTopBarButton(R.drawable.ic_open_book, R.string.cd_mode_view) { toggleEditMode() }
         settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
             if (inlineEditor != null) commitInlineEdit()
             if (isRawEditActive()) requestRawSave()
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        for (button in listOf(contentButton, modeButton, folderButton, settingsButton)) topBar.addView(button)
+        for (button in listOf(contentButton, modeButton, settingsButton)) topBar.addView(button)
         topBar.addView(titleView, 0)
         selectionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -535,7 +535,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(4), 0)
         }
-        selectionCheck = makeTopBarButton(R.drawable.ic_check, R.string.action_check_selected) { checkSelectedTasks() }
+        selectionCheck = makeTopBarButton(R.drawable.ic_check_box, R.string.action_check_selected) { checkSelectedTasks() }
         selectionDelete = makeTopBarButton(R.drawable.ic_delete, R.string.action_delete_selected) { deleteSelectedTasks() }
         selectionIndent = makeTopBarButton(R.drawable.ic_indent, R.string.action_indent_selected) { indentSelectedTasks() }
         selectionOutdent = makeTopBarButton(R.drawable.ic_outdent, R.string.action_outdent_selected) { outdentSelectedTasks() }
@@ -620,7 +620,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 ),
             )
         }
-        documentScroll = ScrollView(this).apply {
+        documentScroll = DocumentScrollView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -648,7 +648,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             visibility = View.GONE
         }
 
-        rawEditor = EditText(this).apply {
+        rawEditor = RawMarkdownEditText(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -662,7 +662,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             typeface = Typeface.MONOSPACE
             textSize = 14f
             setLineSpacing(0f, 1.12f)
-            setPadding(dp(12), dp(12), dp(12), dp(24))
+            setPadding(dp(12), dp(12), dp(12 + ScrollbarSpec.LANE_WIDTH_DP), dp(24))
             setTextIsSelectable(true)
             imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
         }
@@ -683,6 +683,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             clearRawAnchorPending()
             false
         }
+        rawEditor.onScrollbarTouched = { clearRawAnchorPending() }
 
         contentFrame.addView(emptyView)
         contentFrame.addView(documentPlaceholder)
@@ -787,7 +788,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         topBar.setBackgroundColor(theme.baseArgb(BaseRole.MANTLE))
         titleView.setTextColor(accent)
         titleView.background = titleRippleDrawable(accent)
-        for (button in listOf(contentButton, modeButton, folderButton, settingsButton)) {
+        for (button in listOf(contentButton, modeButton, settingsButton)) {
             button.setColorFilter(accent)
         }
         bannerView.setBackgroundColor(theme.baseArgb(BaseRole.SURFACE0))
@@ -799,12 +800,14 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         emptyButton.backgroundTintList = ColorStateList.valueOf(accent)
         documentPlaceholder.setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
         documentScroll.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+        documentScroll.setScrollbarTheme(theme, themeManager.accentRole())
         documentView.setTheme(theme, themeManager.accentRole())
         documentView.setCornerRadius(UiRoundness.radiusPx(this))
         if (::rawEditor.isInitialized) {
             rawEditor.setTextColor(theme.baseArgb(BaseRole.TEXT))
             rawEditor.setHintTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
             rawEditor.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+            rawEditor.setScrollbarTheme(theme, themeManager.accentRole())
             applyRawHighlighting()
         }
         if (::selectionBar.isInitialized) {
@@ -821,14 +824,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun applyEditChromeTheme(theme: dev.todomd.core.Theme, accent: Int) {
         if (!::fabTask.isInitialized) return
         val crust = theme.baseArgb(BaseRole.CRUST)
-        val taskColor = if (themeManager.accentRole() == AccentRole.BLUE) {
-            theme.accentArgb(AccentRole.LAVENDER)
-        } else {
-            theme.accentArgb(AccentRole.BLUE)
-        }
         fabHeading.background = roundedRect(accent, 16f)
         fabHeading.setTextColor(crust)
-        fabTask.background = roundedRect(taskColor, 16f)
+        fabTask.background = roundedRect(accent, 16f)
         fabTask.setTextColor(crust)
         undoPill.background = roundedRect(theme.baseArgb(BaseRole.SURFACE1), 12f)
         undoPill.setTextColor(theme.baseArgb(BaseRole.TEXT))
@@ -872,7 +870,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         contentButton.setImageResource(if (todoMode) R.drawable.ic_view_todo else R.drawable.ic_markdown)
         contentButton.contentDescription = getString(if (todoMode) R.string.cd_content_todo else R.string.cd_content_markdown)
         contentButton.setColorFilter(accent)
-        modeButton.setImageResource(if (editMode) R.drawable.ic_pencil else R.drawable.ic_eye)
+        modeButton.setImageResource(if (editMode) R.drawable.ic_pencil else R.drawable.ic_open_book)
         modeButton.contentDescription = getString(if (editMode) R.string.cd_mode_edit else R.string.cd_mode_view)
         modeButton.setColorFilter(accent)
         val rawActive = isRawEditActive()
@@ -892,6 +890,9 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
         if (::documentView.isInitialized) {
             documentView.setContentBottomPadding(if (showChrome) scrollFabPaddingPx else 0)
+        }
+        if (::documentScroll.isInitialized) {
+            documentScroll.setScrollbarBottomInset(if (showChrome) scrollFabPaddingPx else 0)
         }
         if (!showChrome && !(contentMode == ContentMode.MARKDOWN && !editMode)) hideUndoPill()
         updateSelectionUi()
@@ -1403,7 +1404,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (!::selectionBar.isInitialized) return
         if (selectedTaskIds.isEmpty()) {
             selectionBar.visibility = View.GONE
-            for (v in listOf<View>(titleView, contentButton, modeButton, folderButton, settingsButton)) {
+            for (v in listOf<View>(titleView, contentButton, modeButton, settingsButton)) {
                 v.visibility = View.VISIBLE
             }
             if (::documentView.isInitialized) documentView.setSelectedTaskIds(emptySet())
@@ -1415,16 +1416,21 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             updateSelectionUi()
             return
         }
-        for (v in listOf<View>(titleView, contentButton, modeButton, folderButton, settingsButton)) {
+        for (v in listOf<View>(titleView, contentButton, modeButton, settingsButton)) {
             v.visibility = View.GONE
         }
         selectionBar.visibility = View.VISIBLE
         selectionCount.text = getString(R.string.selection_count, selectedTaskIds.size)
         val tasks = selectedTaskIds.mapNotNull { doc.block(it) as? Task }
         val allChecked = tasks.isNotEmpty() && tasks.all { it.isChecked }
+        selectionCheck.setImageResource(
+            if (allChecked) R.drawable.ic_check_box_blank else R.drawable.ic_check_box,
+        )
+        selectionCheck.setColorFilter(themeManager.mainAccentArgb())
         selectionCheck.contentDescription = getString(
             if (allChecked) R.string.action_uncheck_selected else R.string.action_check_selected,
         )
+        selectionDelete.visibility = if (editMode) View.VISIBLE else View.GONE
         if (::documentView.isInitialized) documentView.setSelectedTaskIds(selectedTaskIds.toSet())
     }
 
@@ -1470,6 +1476,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     private fun deleteSelectedTasks() {
+        if (!editMode) return
         val doc = currentDocument ?: return
         val tasks = selectedTasks()
         if (tasks.isEmpty()) return
@@ -1557,6 +1564,12 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         stateDialog = null
         currentDocument = document
         hideBanner()
+        val current = recentFiles.state().current()
+        val storedScroll = if (reason == DocumentUpdateReason.LOADED) {
+            current?.uri?.let { prefs.fileScrollPosition(it) }
+        } else {
+            null
+        }
         if (reason == DocumentUpdateReason.LOADED ||
             reason == DocumentUpdateReason.EXTERNAL_CHANGE ||
             reason == DocumentUpdateReason.CONFLICT_REFRESH
@@ -1567,6 +1580,16 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 emptyView.visibility = View.GONE
                 documentPlaceholder.visibility = View.GONE
                 updateModeUi()
+                if (storedScroll != null) {
+                    rawEditor.post {
+                        if (!isRawEditActive()) return@post
+                        val offset = scrollRawEditorToLine(storedScroll.line)
+                        if (offset >= 0) {
+                            attachRawAnchorListener(offset)
+                            rawEditor.postOnAnimation { applyRawAnchorScroll(offset) }
+                        }
+                    }
+                }
                 return
             }
             hideUndoPill()
@@ -1577,20 +1600,42 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
         val maxSection = maxOf(0, document.sections.lastIndex)
         currentSectionIndex = currentSectionIndex?.coerceIn(0, maxSection)
-        val current = recentFiles.state().current()
         val name = current?.displayName?.takeIf { it.isNotBlank() } ?: getString(R.string.select_file)
         setTitleText(name)
         emptyView.visibility = View.GONE
         documentPlaceholder.visibility = View.GONE
         documentScroll.visibility = if (isRawEditActive()) View.GONE else View.VISIBLE
-        val keepScroll = documentView.hasDocument() && reason != DocumentUpdateReason.LOADED
         val savedScroll = documentScroll.scrollY
+        val keepScroll = documentView.hasDocument() && reason != DocumentUpdateReason.LOADED
         documentView.setDocument(document)
         if (reason == DocumentUpdateReason.EDIT_APPLIED) pruneSelection()
         updateModeUi()
-        documentScroll.post {
-            documentScroll.scrollTo(0, if (keepScroll) savedScroll else 0)
+        when {
+            reason == DocumentUpdateReason.LOADED && storedScroll != null -> {
+                restoreAnchor(DocumentScrollAnchor(storedScroll.line, storedScroll.offsetPx))
+            }
+            reason == DocumentUpdateReason.LOADED -> {
+                documentScroll.post { documentScroll.scrollTo(0, 0) }
+            }
+            else -> {
+                documentScroll.post { documentScroll.scrollTo(0, if (keepScroll) savedScroll else 0) }
+            }
         }
+    }
+
+    /** Persist the active file's current top source-line scroll anchor before switching/leaving. */
+    private fun saveCurrentScrollPosition() {
+        val current = recentFiles.state().current() ?: return
+        if (currentDocument == null) return
+        val position = if (isRawEditActive()) {
+            if (!::rawEditor.isInitialized || rawEditor.layout == null) return
+            FileScrollPosition(rawTopSourceLine(), 0)
+        } else {
+            if (!::documentView.isInitialized || !documentView.hasDocument()) return
+            val anchor = documentView.captureScrollAnchor(documentScroll.scrollY) ?: return
+            FileScrollPosition(anchor.line, anchor.offsetPx)
+        }
+        prefs.setFileScrollPosition(current.uri, position)
     }
 
     override fun onEditApplied(before: SourceFile, after: SourceFile, description: String) {
@@ -1769,8 +1814,15 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             is DropPosition.ChildOf -> return
         }
         val after = position is DropPosition.After
-        if (applyPending(EditEngine.pendingMoveTaskGroup(doc, blockIds, targetId, after))) {
-            clearSelection()
+        val pending = EditEngine.pendingMoveTaskGroup(doc, blockIds, targetId, after)
+        applyPending(pending) { newDoc ->
+            // Keep the moved tasks selected: remap old ids to their post-move block ids before
+            // onDocumentUpdate prunes selection against the re-parsed document.
+            val remapped = EditEngine.remapMovedTaskGroupSelection(doc, newDoc, blockIds, position)
+            if (remapped.isNotEmpty()) {
+                selectedTaskIds.clear()
+                selectedTaskIds.addAll(remapped)
+            }
         }
     }
 
@@ -1788,8 +1840,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
-    private fun applyPending(pending: PendingEdit): Boolean {
-        val ok = documentStore.applyPending(pending)
+    private fun applyPending(pending: PendingEdit, onApplied: ((ParsedDocument) -> Unit)? = null): Boolean {
+        val ok = documentStore.applyPending(pending, onApplied)
         if (!ok) Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
         return ok
     }
@@ -1850,103 +1902,127 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun showTaskMenu(task: Task) {
         val document = currentDocument ?: return
         updateSectionForBlock(document, task.id)
-        val items = arrayOf(
-            getString(R.string.menu_set_state),
-            getString(R.string.menu_edit_text),
-            getString(R.string.menu_add_task_below),
-            getString(R.string.menu_add_heading_below),
-            getString(R.string.menu_move_up),
-            getString(R.string.menu_move_down),
-            getString(R.string.menu_indent),
-            getString(R.string.menu_outdent),
-            getString(R.string.menu_delete),
+        showMenuItemMenu(
+            previewText(task.text),
+            listOf(
+                ThemedMenuItem(getString(R.string.menu_set_state), R.drawable.ic_state_unchecked) {
+                    currentDocument?.let { showStatePicker(task, it) }
+                },
+                ThemedMenuItem(getString(R.string.menu_edit_text), R.drawable.ic_pencil) {
+                    startInlineEdit(task.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_add_task_below), R.drawable.ic_add) {
+                    addEmptyTask(task.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_add_heading_below), R.drawable.ic_heading_1) {
+                    currentDocument?.let { addEmptyHeading(sectionIndexForBlock(it, task.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_move_up), R.drawable.ic_arrow_up) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveUp(it, task.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_move_down), R.drawable.ic_arrow_down) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveDown(it, task.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_indent), R.drawable.ic_indent) {
+                    currentDocument?.let { applyPending(EditEngine.pendingIndent(it, task.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_outdent), R.drawable.ic_outdent) {
+                    currentDocument?.let { applyPending(EditEngine.pendingOutdent(it, task.id)) }
+                },
+                ThemedMenuItem(
+                    getString(R.string.menu_delete),
+                    R.drawable.ic_delete,
+                    destructive = true,
+                ) {
+                    currentDocument?.let { confirmDeleteBlock(it, task.id, isHeading = false) }
+                },
+            ),
         )
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(previewText(task.text))
-            .setItems(items) { _, which ->
-                val doc = currentDocument ?: return@setItems
-                when (which) {
-                    0 -> showStatePicker(task, doc)
-                    1 -> startInlineEdit(task.id)
-                    2 -> addEmptyTask(task.id)
-                    3 -> addEmptyHeading(sectionIndexForBlock(doc, task.id))
-                    4 -> applyPending(EditEngine.pendingMoveUp(doc, task.id))
-                    5 -> applyPending(EditEngine.pendingMoveDown(doc, task.id))
-                    6 -> applyPending(EditEngine.pendingIndent(doc, task.id))
-                    7 -> applyPending(EditEngine.pendingOutdent(doc, task.id))
-                    8 -> confirmDeleteBlock(doc, task.id, isHeading = false)
-                }
-            }
-            .create()
-        styleDialog(dialog)
-        dialog.show()
     }
 
     private fun showBulletMenu(bullet: Bullet) {
         val document = currentDocument ?: return
         updateSectionForBlock(document, bullet.id)
-        val items = arrayOf(
-            getString(R.string.menu_edit_text),
-            getString(R.string.menu_add_task_below),
-            getString(R.string.menu_move_up),
-            getString(R.string.menu_move_down),
-            getString(R.string.menu_indent),
-            getString(R.string.menu_outdent),
-            getString(R.string.menu_delete),
+        showMenuItemMenu(
+            previewText(bullet.text),
+            listOf(
+                ThemedMenuItem(getString(R.string.menu_edit_text), R.drawable.ic_pencil) {
+                    startInlineEdit(bullet.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_add_task_below), R.drawable.ic_add) {
+                    addEmptyTask(bullet.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_move_up), R.drawable.ic_arrow_up) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveUp(it, bullet.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_move_down), R.drawable.ic_arrow_down) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveDown(it, bullet.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_indent), R.drawable.ic_indent) {
+                    currentDocument?.let { applyPending(EditEngine.pendingIndent(it, bullet.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_outdent), R.drawable.ic_outdent) {
+                    currentDocument?.let { applyPending(EditEngine.pendingOutdent(it, bullet.id)) }
+                },
+                ThemedMenuItem(
+                    getString(R.string.menu_delete),
+                    R.drawable.ic_delete,
+                    destructive = true,
+                ) {
+                    currentDocument?.let { confirmDeleteBlock(it, bullet.id, isHeading = false) }
+                },
+            ),
         )
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(previewText(bullet.text))
-            .setItems(items) { _, which ->
-                val doc = currentDocument ?: return@setItems
-                when (which) {
-                    0 -> startInlineEdit(bullet.id)
-                    1 -> addEmptyTask(bullet.id)
-                    2 -> applyPending(EditEngine.pendingMoveUp(doc, bullet.id))
-                    3 -> applyPending(EditEngine.pendingMoveDown(doc, bullet.id))
-                    4 -> applyPending(EditEngine.pendingIndent(doc, bullet.id))
-                    5 -> applyPending(EditEngine.pendingOutdent(doc, bullet.id))
-                    6 -> confirmDeleteBlock(doc, bullet.id, isHeading = false)
-                }
-            }
-            .create()
-        styleDialog(dialog)
-        dialog.show()
     }
 
     private fun showHeadingMenu(heading: Heading) {
         val document = currentDocument ?: return
         updateSectionForBlock(document, heading.id)
-        val items = arrayOf(
-            getString(R.string.menu_rename_heading),
-            getString(R.string.menu_change_level),
-            getString(R.string.menu_add_task_below_heading),
-            getString(R.string.menu_add_heading_after),
-            getString(R.string.menu_move_section_up),
-            getString(R.string.menu_move_section_down),
-            getString(if (heading.collapsed) R.string.menu_expand else R.string.menu_collapse),
-            getString(R.string.menu_delete_section),
-        )
-        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
-            .setTitle(previewText(heading.title))
-            .setItems(items) { _, which ->
-                val doc = currentDocument ?: return@setItems
-                when (which) {
-                    0 -> startInlineEdit(heading.id)
-                    1 -> showHeadingLevelPicker(heading.level) { level ->
-                        val doc = currentDocument ?: return@showHeadingLevelPicker
-                        applyPending(EditEngine.pendingEditHeading(doc, heading.id, level = level))
+        val collapseIcon = if (heading.collapsed) {
+            R.drawable.ic_chevron_right
+        } else {
+            R.drawable.ic_chevron_down
+        }
+        showMenuItemMenu(
+            previewText(heading.title),
+            listOf(
+                ThemedMenuItem(getString(R.string.menu_rename_heading), R.drawable.ic_pencil) {
+                    startInlineEdit(heading.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_change_level), R.drawable.ic_heading_1) {
+                    showHeadingLevelPicker(heading.level) { level ->
+                        currentDocument?.let { applyPending(EditEngine.pendingEditHeading(it, heading.id, level = level)) }
                     }
-                    2 -> addEmptyTask(heading.id)
-                    3 -> addEmptyHeading(sectionIndexForBlock(doc, heading.id))
-                    4 -> applyPending(EditEngine.pendingMoveSectionUp(doc, heading.id))
-                    5 -> applyPending(EditEngine.pendingMoveSectionDown(doc, heading.id))
-                    6 -> applyPending(EditEngine.pendingSetCollapsed(doc, heading.id, !heading.collapsed))
-                    7 -> confirmDeleteBlock(doc, heading.id, isHeading = true)
-                }
-            }
-            .create()
-        styleDialog(dialog)
-        dialog.show()
+                },
+                ThemedMenuItem(getString(R.string.menu_add_task_below_heading), R.drawable.ic_add) {
+                    addEmptyTask(heading.id)
+                },
+                ThemedMenuItem(getString(R.string.menu_add_heading_after), R.drawable.ic_heading_1) {
+                    currentDocument?.let { addEmptyHeading(sectionIndexForBlock(it, heading.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_move_section_up), R.drawable.ic_arrow_up) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveSectionUp(it, heading.id)) }
+                },
+                ThemedMenuItem(getString(R.string.menu_move_section_down), R.drawable.ic_arrow_down) {
+                    currentDocument?.let { applyPending(EditEngine.pendingMoveSectionDown(it, heading.id)) }
+                },
+                ThemedMenuItem(
+                    getString(if (heading.collapsed) R.string.menu_expand else R.string.menu_collapse),
+                    collapseIcon,
+                ) {
+                    currentDocument?.let {
+                        applyPending(EditEngine.pendingSetCollapsed(it, heading.id, !heading.collapsed))
+                    }
+                },
+                ThemedMenuItem(
+                    getString(R.string.menu_delete_section),
+                    R.drawable.ic_delete,
+                    destructive = true,
+                ) {
+                    currentDocument?.let { confirmDeleteBlock(it, heading.id, isHeading = true) }
+                },
+            ),
+        )
     }
 
     private fun showHeadingLevelPicker(heading: Heading) {
@@ -2148,14 +2224,24 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ')
 
     private fun styleDialog(dialog: AlertDialog) {
-        dialog.setOnShowListener { styleDialogButtons(dialog) }
+        ThemedDialogs.style(
+            this,
+            dialog,
+            themeManager.theme(),
+            themeManager.mainAccentArgb(),
+            UiRoundness.radiusPx(this),
+        )
     }
 
-    private fun styleDialogButtons(dialog: AlertDialog) {
-        val accent = themeManager.mainAccentArgb()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+    private fun showMenuItemMenu(title: String, items: List<ThemedMenuItem>) {
+        ThemedDialogs.showMenu(
+            this,
+            title,
+            items,
+            themeManager.theme(),
+            themeManager.mainAccentArgb(),
+            UiRoundness.radiusPx(this),
+        )
     }
 
     private fun addEmptyTask(anchorId: Int?) {
@@ -2363,6 +2449,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun onUndoPillClick() {
         val record = undoRecord ?: return
         hideUndoPill()
+        clearSelection()
         if (!documentStore.restoreSnapshot(record.before, record.after)) {
             Toast.makeText(this, R.string.undo_failed, Toast.LENGTH_SHORT).show()
             return
@@ -2584,10 +2671,25 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     // ----- SAF picker ---------------------------------------------------------------------
 
-    private fun openFilePicker() {
+    private fun prepareForPicker() {
         if (inlineEditor != null) commitInlineEdit()
         if (isRawEditActive()) requestRawSave()
         clearSelection()
+    }
+
+    private fun withRootPickerLocation(intent: Intent) {
+        try {
+            intent.putExtra(
+                DocumentsContract.EXTRA_INITIAL_URI,
+                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:"),
+            )
+        } catch (_: Exception) {
+            // Initial location is only a hint; ignore providers that reject it.
+        }
+    }
+
+    private fun openFilePicker() {
+        prepareForPicker()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             // text/* first; */* fallback covers providers that report .md as octet-stream or other.
@@ -2596,14 +2698,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 Intent.EXTRA_MIME_TYPES,
                 arrayOf("text/*", "text/markdown", "text/x-markdown", "application/octet-stream", "*/*"),
             )
-            try {
-                putExtra(
-                    DocumentsContract.EXTRA_INITIAL_URI,
-                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents"),
-                )
-            } catch (_: Exception) {
-                // Initial location is only a hint; ignore providers that reject it.
-            }
+            withRootPickerLocation(this)
         }
         try {
             @Suppress("DEPRECATION")
@@ -2613,10 +2708,28 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
+    private fun createFilePicker() {
+        prepareForPicker()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            setType("text/markdown")
+            putExtra(Intent.EXTRA_TITLE, getString(R.string.default_new_file_name))
+            withRootPickerLocation(this)
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_CREATE_DOCUMENT)
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.action_create_markdown), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_OPEN_DOCUMENT || resultCode != RESULT_OK) return
+        if ((requestCode != REQUEST_OPEN_DOCUMENT && requestCode != REQUEST_CREATE_DOCUMENT) ||
+            resultCode != RESULT_OK
+        ) return
         val uri = data?.data ?: return
         persistPermission(uri)
         val displayName = queryDisplayName(uri)
@@ -2685,10 +2798,46 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val normalColor = appTheme.baseArgb(BaseRole.TEXT)
         val subtextColor = appTheme.baseArgb(BaseRole.SUBTEXT0)
         val adapter = object : BaseAdapter() {
-            override fun getCount(): Int = entries.size
-            override fun getItem(position: Int): Any = entries[position]
+            override fun getCount(): Int = entries.size + 1
+            override fun getItem(position: Int): Any =
+                if (position < entries.size) entries[position] else getString(R.string.select_file_action)
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                if (position == entries.size) {
+                    val footer = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(dp(18), 0, dp(18), 0)
+                        layoutParams = AbsListView.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                    }
+                    fun footerButton(textRes: Int, action: () -> Unit): TextView =
+                        TextView(this@MainActivity).apply {
+                            text = getString(textRes)
+                            textSize = 16f
+                            setTypeface(typeface, Typeface.BOLD)
+                            setTextColor(accent)
+                            gravity = Gravity.CENTER
+                            minHeight = dp(48)
+                            background = titleRippleDrawable(accent)
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener {
+                                fileSwitcherPopup?.dismiss()
+                                action()
+                            }
+                        }
+                    footer.addView(
+                        footerButton(R.string.select_file_action) { openFilePicker() },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    footer.addView(
+                        footerButton(R.string.create_file_action) { createFilePicker() },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    return footer
+                }
                 val entry = entries[position]
                 val isCurrent = entry.uri == state.currentUri
                 val row = LinearLayout(this@MainActivity).apply {
@@ -2730,7 +2879,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 return row
             }
         }
-        val listView = ListView(this).apply {
+        val listView = WrapContentListView(this).apply {
             setAdapter(adapter)
             setDivider(null)
             dividerHeight = 0
@@ -2739,23 +2888,53 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
         val popupWidth = resources.displayMetrics.widthPixels
-        val popupBackground = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = UiRoundness.radiusPx(this@MainActivity)
-            setColor(appTheme.baseArgb(BaseRole.MANTLE))
-        }
         listView.setBackgroundColor(appTheme.baseArgb(BaseRole.MANTLE))
-        val popup = PopupWindow(listView, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+        // The switcher is an extension of the ribbon: no platform elevation shadow around
+        // its top/sides; draw a shadow gradient only below its bottom edge.
+        val shadowHeight = dp(10)
+        val shadowView = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                shadowHeight,
+            )
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    android.graphics.Color.argb(26, 0, 0, 0),
+                    android.graphics.Color.TRANSPARENT,
+                ),
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val popupContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                listView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            addView(shadowView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, shadowHeight))
+        }
+        val popup = PopupWindow(
+            popupContent,
+            popupWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        ).apply {
             isOutsideTouchable = true
-            elevation = dp(8).toFloat()
-            setBackgroundDrawable(popupBackground)
+            elevation = 0f
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         }
         listView.setOnItemClickListener { _, _, position, _ ->
+            if (position == entries.size) return@setOnItemClickListener
             val entry = entries.getOrNull(position) ?: return@setOnItemClickListener
             popup.dismiss()
             selectRecent(entry)
         }
         listView.setOnItemLongClickListener { _, _, position, _ ->
+            if (position == entries.size) return@setOnItemLongClickListener true
             val entry = entries.getOrNull(position) ?: return@setOnItemLongClickListener true
             popup.dismiss()
             if (entry.uri == state.currentUri) {
@@ -2776,6 +2955,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun selectRecent(entry: RecentFile) {
         if (isRawEditActive()) requestRawSave()
+        saveCurrentScrollPosition()
         clearSelection()
         val selected = recentFiles.select(entry.uri)
         if (selected == null) {
@@ -2789,23 +2969,39 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     private fun confirmForget(entry: RecentFile) {
-        AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
             .setTitle(R.string.forget_file_title)
             .setMessage(getString(R.string.forget_file_message, entry.displayName))
             .setPositiveButton(R.string.forget) { _, _ ->
                 if (recentFiles.forget(entry.uri)) {
+                    prefs.setFileScrollPosition(entry.uri, null)
                     Toast.makeText(this, getString(R.string.forgotten_format, entry.displayName), Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        styleDialog(dialog)
+        dialog.show()
     }
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
+    /** ListView that measures its full (popup-bounded) content height inside a vertical wrap. */
+    private class WrapContentListView(context: android.content.Context) : ListView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val maxHeight = (resources.displayMetrics.heightPixels * 0.82f).toInt()
+                .coerceAtLeast(1)
+            super.onMeasure(
+                widthMeasureSpec,
+                MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST),
+            )
+        }
+    }
+
     companion object {
         private const val REQUEST_OPEN_DOCUMENT = 1001
+        private const val REQUEST_CREATE_DOCUMENT = 1002
         private const val UNDO_PILL_MS = 5_000L
         private const val RAW_IDLE_MS = 1_500L
         private const val RAW_MAX_MS = 5_000L

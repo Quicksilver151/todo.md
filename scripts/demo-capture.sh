@@ -98,7 +98,7 @@ def set_bool(xml, key, val):
     return xml.replace('</map>', '    <boolean name="%s" value="%s" />\n</map>' % (key, val))
 s=set_str(s,'theme_id','catppuccin-mocha')
 s=re.sub(r'\s*<string name="accent_role">.*?</string>', '', s, flags=re.S)
-s=set_int(s,'corner_radius_dp',0)
+s=set_int(s,'corner_radius_dp',8)
 s=set_int(s,'prefs_schema',2)
 s=set_str(s,'content_mode','todo')
 s=set_bool(s,'edit_mode','false')
@@ -109,7 +109,7 @@ open(p,'w',encoding='utf-8').write(s)
 PY
     prefs_write "$tmp"
     rm -f "$tmp"
-    echo "set clean capture defaults (Mocha/lavender/roundness 0/Todo view)"
+    echo "set clean capture defaults (Mocha/lavender/roundness 8/Todo view)"
     ;;
   push)
     "${A[@]}" shell "mkdir -p $DEMO_DIR"
