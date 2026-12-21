@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.ScrollView
 import dev.todomd.core.AccentRole
 import dev.todomd.core.BaseRole
@@ -46,6 +47,7 @@ import dev.todomd.core.TaskStates
 import dev.todomd.core.Theme
 import dev.todomd.core.ThemeCatalog
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** Geometry/style for mounting an inline EditText over a row's text area. */
@@ -182,6 +184,16 @@ class DocumentView(context: Context) : View(context) {
     private var longPressFired = false
     private var suppressGestureForTouch = false
     private var swiping = false
+    private var rippleAnimator: ValueAnimator? = null
+    private var rippleActive = false
+    private var ripplePressing = false
+    private var rippleX = 0f
+    private var rippleY = 0f
+    private var rippleTop = 0f
+    private var rippleBottom = 0f
+    private var rippleMaxRadius = 0f
+    private var rippleExpand = 0f
+    private var rippleFade = 1f
     private var swipeInfo: RowLayout? = null
     private var swipeTranslationX = 0f
     private var dragging = false
@@ -258,6 +270,7 @@ class DocumentView(context: Context) : View(context) {
         strokeWidth = dp(1f)
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val cardStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -331,6 +344,7 @@ class DocumentView(context: Context) : View(context) {
     fun setTheme(theme: Theme, accentRole: AccentRole) {
         if (this.theme.id == theme.id && this.accentRole == accentRole) return
         cancelCollapseAnimation()
+        cancelRowRipple()
         this.theme = theme
         this.accentRole = accentRole
         invalidateLayouts()
@@ -341,6 +355,7 @@ class DocumentView(context: Context) : View(context) {
     fun setEditMode(edit: Boolean) {
         if (editMode == edit) return
         cancelCollapseAnimation()
+        cancelRowRipple()
         editMode = edit
         resetTransientGestures()
         invalidateLayouts()
@@ -351,6 +366,7 @@ class DocumentView(context: Context) : View(context) {
     fun setContentMode(mode: ContentMode) {
         if (contentMode == mode) return
         cancelCollapseAnimation()
+        cancelRowRipple()
         contentMode = mode
         resetTransientGestures()
         rows = currentRows()
@@ -552,6 +568,7 @@ class DocumentView(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() {
         cancelCollapseAnimation()
+        cancelRowRipple()
         super.onDetachedFromWindow()
     }
 
@@ -812,7 +829,7 @@ class DocumentView(context: Context) : View(context) {
         val text = SpannableStringBuilder(row.text.trim())
         val parentDepth = visualDepth((row.depth - 1).coerceAtLeast(0))
         val textX = pagePadding + parentDepth * indentStep + dpInt(24) + dpInt(12)
-        val textWidth = (width - textX - pagePadding).coerceAtLeast(1)
+        val textWidth = (width - textX - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.15f)
         val height = maxOf(dpInt(28), layout.height + dpInt(8))
         return RowLayout(
@@ -833,7 +850,7 @@ class DocumentView(context: Context) : View(context) {
         val paint = textPaint(sp(15f), color, Typeface.DEFAULT)
         val inline = InlineParser.parse(row.prose.lines.joinToString("\n") { it.trim() })
         val text = buildInlineSpannable(inline, forceStrike = false, boldBase = false)
-        val textWidth = (width - pagePadding * 2).coerceAtLeast(1)
+        val textWidth = (width - pagePadding - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.25f)
         val height = maxOf(dpInt(28), layout.height + dpInt(12))
         return RowLayout(
@@ -855,7 +872,7 @@ class DocumentView(context: Context) : View(context) {
         val joined = row.lines.joinToString("\n")
         val text = buildCodeSpannable(joined, row.info)
         val innerPadding = dpInt(12)
-        val textWidth = (width - pagePadding * 2 - innerPadding * 2).coerceAtLeast(1)
+        val textWidth = (width - pagePadding - contentRightPadding() - innerPadding * 2).coerceAtLeast(1)
         val layout = createLayout(text, paint, textWidth, 1.2f)
         val height = layout.height + dpInt(20)
         return RowLayout(
@@ -904,7 +921,7 @@ class DocumentView(context: Context) : View(context) {
         }
         val paint = textPaint(sp(14.5f), theme.baseArgb(BaseRole.TEXT), Typeface.DEFAULT)
         val inline = InlineParser.parse(raw)
-        val textWidth = (width - indentLeft - dpInt(28)).coerceAtLeast(1)
+        val textWidth = (width - (indentLeft + dpInt(22)) - contentRightPadding()).coerceAtLeast(1)
         val layout = createLayout(buildInlineSpannable(inline, false, false), paint, textWidth, 1.18f)
         val height = layout.height + dpInt(18)
         return RowLayout(
@@ -931,7 +948,7 @@ class DocumentView(context: Context) : View(context) {
             1,
         )
         val tableLeft = pagePadding
-        val tableRight = (width - pagePadding).coerceAtLeast(tableLeft + 1)
+        val tableRight = (width - contentRightPadding()).coerceAtLeast(tableLeft + 1)
         val available = (tableRight - tableLeft).coerceAtLeast(1)
         val padH = dpInt(8)
         val padV = dpInt(7)
@@ -1156,6 +1173,23 @@ class DocumentView(context: Context) : View(context) {
             }
             dragTarget?.let { drawDropIndicator(canvas, it) }
         }
+        drawRowRipple(canvas)
+    }
+
+    private fun drawRowRipple(canvas: Canvas) {
+        if (!rippleActive) return
+        val top = rippleTop
+        val bottom = rippleBottom
+        if (bottom < 0f || top > height.toFloat()) return
+        val radius = rippleMaxRadius * rippleExpand
+        val alpha = (0x33 * rippleFade).toInt().coerceIn(0, 255)
+        if (alpha <= 0 || radius <= 0f) return
+        ripplePaint.color = if (theme.isLight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        ripplePaint.alpha = alpha
+        canvas.save()
+        canvas.clipRect(0f, top, width.toFloat(), bottom)
+        canvas.drawCircle(rippleX, rippleY, radius, ripplePaint)
+        canvas.restore()
     }
 
     private fun drawRowContents(canvas: Canvas, info: RowLayout) {
@@ -1173,7 +1207,7 @@ class DocumentView(context: Context) : View(context) {
             codeRect.set(
                 dp(18f),
                 info.top + dp(2f),
-                (width - dp(18f)),
+                (width - maxOf(dp(18f), contentRightPadding().toFloat())),
                 info.bottom - dp(2f),
             )
             canvas.drawRoundRect(codeRect, cornerRadiusPx, cornerRadiusPx, fillPaint)
@@ -1192,7 +1226,8 @@ class DocumentView(context: Context) : View(context) {
             guidePaint.color = theme.baseArgb(BaseRole.SURFACE2)
             guidePaint.strokeWidth = dp(1f)
             val cy = (info.top + info.bottom) / 2f
-            canvas.drawLine(dp(18f), cy, width - dp(18f), cy, guidePaint)
+            val right = width - maxOf(dp(18f), contentRightPadding().toFloat())
+            canvas.drawLine(dp(18f), cy, right, cy, guidePaint)
         }
         if (info.chevronRes != 0) {
             val level = (info.row as? HeadingRow)?.heading?.level ?: 1
@@ -1270,7 +1305,7 @@ class DocumentView(context: Context) : View(context) {
         }
         if (editMode && rowHasHandle(info.row)) {
             val handleSize = dpInt(24)
-            val handleLeft = width - dpInt(PAGE_PADDING_DP) - handleSize
+            val handleLeft = width - dpInt(ScrollbarSpec.LANE_WIDTH_DP) - handleSize
             val handleTop = info.top + (info.bottom - info.top - handleSize) / 2
             drawIcon(
                 canvas,
@@ -1349,7 +1384,7 @@ class DocumentView(context: Context) : View(context) {
 
     private fun drawDropIndicator(canvas: Canvas, drop: GestureDrop) {
         dropPaint.color = theme.mainAccentArgb(accentRole)
-        val right = (width - dpInt(PAGE_PADDING_DP)).toFloat()
+        val right = (width - contentRightPadding()).toFloat()
         val left = drop.indicatorLeft.coerceIn(0f, right)
         canvas.drawLine(left, drop.indicatorY, right, drop.indicatorY, dropPaint)
     }
@@ -1502,11 +1537,21 @@ class DocumentView(context: Context) : View(context) {
                 } else {
                     null
                 }
+                if (info != null && handleCandidate == null &&
+                    !isInScrollbarLane(event.x) && rowShowsRipple(info)
+                ) {
+                    startRowRipple(info, event.x, event.y)
+                }
                 gestureDetector.onTouchEvent(event)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (suppressGestureForTouch) return true
+                if (rippleActive && !longPressFired) {
+                    val rdx = event.x - downX
+                    val rdy = event.y - downY
+                    if (rdx * rdx + rdy * rdy > touchSlop * touchSlop) cancelRowRipple()
+                }
                 val candidate = handleCandidate
                 if (candidate != null && !dragging) {
                     val dx = event.x - downX
@@ -1557,6 +1602,7 @@ class DocumentView(context: Context) : View(context) {
                     resetDownState()
                     return true
                 }
+                releaseRowRipple()
                 if (dragging) {
                     finishDrag()
                     return true
@@ -1579,6 +1625,7 @@ class DocumentView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_CANCEL -> {
                 suppressGestureForTouch = false
+                cancelRowRipple()
                 if (dragging) cancelDrag()
                 if (swiping) resetSwipe()
                 requestParentDisallow(false)
@@ -1598,6 +1645,7 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun handleTap(x: Float, y: Float) {
+        if (x >= width - dp(ScrollbarSpec.LANE_WIDTH_DP.toFloat())) return
         val info = findRowAt(y) ?: return
         if (editMode && isHandleTouch(info, x)) return
         val row = info.row
@@ -1640,6 +1688,7 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun handleLongPress(x: Float, y: Float) {
+        if (x >= width - dp(ScrollbarSpec.LANE_WIDTH_DP.toFloat())) return
         val info = findRowAt(y) ?: return
         if (editMode && isHandleTouch(info, x)) {
             listener?.onHandleLongPress(info.row, x, y)
@@ -1660,8 +1709,11 @@ class DocumentView(context: Context) : View(context) {
         }
     }
 
-    private fun isHandleTouch(info: RowLayout, x: Float): Boolean =
-        editMode && rowHasHandle(info.row) && x >= width - dp(52f)
+    private fun isHandleTouch(info: RowLayout, x: Float): Boolean {
+        if (!editMode || !rowHasHandle(info.row)) return false
+        val laneLeft = width - dp(ScrollbarSpec.LANE_WIDTH_DP.toFloat())
+        return x >= laneLeft - dp(ScrollbarSpec.HANDLE_TOUCH_WIDTH_DP.toFloat()) && x < laneLeft
+    }
 
     private fun rowHasHandle(row: DocumentRow): Boolean =
         row is HeadingRow || row is TaskRow
@@ -1684,6 +1736,110 @@ class DocumentView(context: Context) : View(context) {
         )
         gestureDetector.onTouchEvent(cancel)
         cancel.recycle()
+    }
+
+    private fun isInScrollbarLane(x: Float): Boolean =
+        x >= width - dp(ScrollbarSpec.LANE_WIDTH_DP.toFloat())
+
+    private fun rowShowsRipple(info: RowLayout): Boolean = when (val row = info.row) {
+        is TaskRow, is HeadingRow -> true
+        is BlockQuoteRow -> row.quote.foldMarker != null
+        else -> false
+    }
+
+    private fun startRowRipple(info: RowLayout, x: Float, y: Float) {
+        cancelRowRipple()
+        val top = info.top.toFloat()
+        val bottom = info.bottom.toFloat()
+        rippleTop = top
+        rippleBottom = bottom
+        rippleX = x
+        rippleY = y
+        val maxDist = maxOf(
+            hypot(x, y - top),
+            hypot(width - x, y - top),
+            hypot(x, y - bottom),
+            hypot(width - x, y - bottom),
+        )
+        rippleMaxRadius = maxDist.coerceAtLeast(1f)
+        rippleExpand = 0f
+        rippleFade = 1f
+        ripplePressing = true
+        rippleActive = true
+        startRippleExpand()
+        invalidate()
+    }
+
+    private fun startRippleExpand() {
+        val anim = ValueAnimator.ofFloat(rippleExpand, 1f).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animation ->
+                rippleExpand = animation.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (rippleAnimator === animation) {
+                        rippleAnimator = null
+                        rippleExpand = 1f
+                        if (rippleActive && !ripplePressing) startRippleFade() else invalidate()
+                    }
+                }
+            })
+        }
+        rippleAnimator = anim
+        anim.start()
+    }
+
+    private fun releaseRowRipple() {
+        if (!rippleActive || !ripplePressing) return
+        ripplePressing = false
+        if (rippleAnimator == null) {
+            startRippleFade()
+        }
+    }
+
+    private fun startRippleFade() {
+        val anim = ValueAnimator.ofFloat(rippleFade, 0f).apply {
+            duration = 180L
+            addUpdateListener { animation ->
+                rippleFade = animation.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (rippleAnimator === animation) {
+                        rippleAnimator = null
+                        rippleActive = false
+                        rippleFade = 0f
+                        invalidate()
+                    }
+                }
+            })
+        }
+        rippleAnimator = anim
+        anim.start()
+    }
+
+    private fun cancelRowRipple() {
+        val anim = rippleAnimator
+        rippleAnimator = null
+        ripplePressing = false
+        val wasActive = rippleActive
+        rippleActive = false
+        rippleExpand = 0f
+        rippleFade = 1f
+        if (anim != null) {
+            anim.removeAllListeners()
+            anim.cancel()
+        }
+        if (wasActive) invalidate()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) cancelRowRipple()
     }
 
     private fun resetDownState() {
@@ -1728,6 +1884,7 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun startDrag(info: RowLayout, event: MotionEvent) {
+        cancelRowRipple()
         val doc = document ?: return
         if (info.row !is HeadingRow && info.row !is TaskRow) return
         if (contentMode != ContentMode.TODO) return
@@ -1801,6 +1958,7 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun startGroupDrag(doc: ParsedDocument, info: RowLayout, event: MotionEvent) {
+        cancelRowRipple()
         val selected = selectedTaskIds.mapNotNull { doc.block(it) as? Task }.sortedBy { it.startLine }
         if (selected.isEmpty()) return
         dragging = true
@@ -1986,7 +2144,8 @@ class DocumentView(context: Context) : View(context) {
     }
 
     private fun contentRightPadding(): Int =
-        dpInt(PAGE_PADDING_DP) + if (editMode) dpInt(EDIT_HANDLE_RESERVE_DP) else 0
+        dpInt(ScrollbarSpec.LANE_WIDTH_DP) +
+            if (editMode) dpInt(ScrollbarSpec.HANDLE_TOUCH_WIDTH_DP) else 0
 
     private fun findRowAt(y: Float): RowLayout? {
         var low = 0
@@ -2011,6 +2170,5 @@ class DocumentView(context: Context) : View(context) {
         private const val PAGE_PADDING_DP = 16
         private const val INDENT_STEP_DP = 18
         private const val BODY_TEXT_SP = 16f
-        private const val EDIT_HANDLE_RESERVE_DP = 32
     }
 }
