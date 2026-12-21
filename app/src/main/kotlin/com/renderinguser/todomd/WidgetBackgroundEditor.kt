@@ -41,8 +41,12 @@ import kotlin.math.roundToInt
 class WidgetBackgroundEditor(
     private val activity: Activity,
     initial: WidgetBackground,
+    /** Effective widget theme/accent: used only for preview content and swatches. */
     private val theme: Theme,
     private val accent: Int,
+    /** Active app theme/accent: used for all editor chrome outside preview/swatches. */
+    private val appTheme: Theme,
+    private val appAccent: Int,
     private val onBackgroundEdited: (() -> Unit)? = null,
 ) {
     private var customHex: String? = initial.customHex
@@ -114,17 +118,14 @@ class WidgetBackgroundEditor(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(2f); bottomMargin = dp(2f) },
         )
-        for (rowRoles in AccentRole.entries.toList().chunked(7)) {
+        fun addSwatchRow(specs: List<SwatchSpec>) {
             val swatchRow = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            for (role in rowRoles) {
-                val swatch = SwatchView(role)
+            for (spec in specs) {
+                val swatch = SwatchView(spec)
                 swatch.layoutParams = LinearLayout.LayoutParams(0, dp(38f), 1f)
-                swatch.setOnClickListener {
-                    val hex = theme.accentHex(role).lowercase()
-                    setCustomHex(hex)
-                }
+                swatch.setOnClickListener { setCustomHex(spec.hex) }
                 swatches.add(swatch)
                 swatchRow.addView(swatch)
             }
@@ -136,6 +137,35 @@ class WidgetBackgroundEditor(
                 ),
             )
         }
+        // Background/base roles first (Crust, Mantle, Base, Surface 0–2), then accents.
+        addSwatchRow(
+            listOf(
+                BaseRole.CRUST to R.string.settings_widget_swatch_crust,
+                BaseRole.MANTLE to R.string.settings_widget_swatch_mantle,
+                BaseRole.BASE to R.string.settings_widget_swatch_base,
+                BaseRole.SURFACE0 to R.string.settings_widget_swatch_surface0,
+                BaseRole.SURFACE1 to R.string.settings_widget_swatch_surface1,
+                BaseRole.SURFACE2 to R.string.settings_widget_swatch_surface2,
+                BaseRole.OVERLAY0 to R.string.settings_widget_swatch_overlay0,
+            ).map { (role, labelRes) ->
+                SwatchSpec(
+                    hex = theme.baseHex(role).lowercase(),
+                    label = activity.getString(labelRes),
+                    baseRole = role,
+                )
+            },
+        )
+        for (rowRoles in AccentRole.entries.toList().chunked(7)) {
+            addSwatchRow(
+                rowRoles.map { role ->
+                    SwatchSpec(
+                        hex = theme.accentHex(role).lowercase(),
+                        label = role.displayName,
+                        accentRole = role,
+                    )
+                },
+            )
+        }
 
         val statusRow = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -144,7 +174,7 @@ class WidgetBackgroundEditor(
         statusView = TextView(activity).apply {
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(theme.baseArgb(BaseRole.TEXT))
+            setTextColor(appTheme.baseArgb(BaseRole.TEXT))
         }
         statusRow.addView(
             statusView,
@@ -153,7 +183,7 @@ class WidgetBackgroundEditor(
         themeResetButton = TextView(activity).apply {
             text = activity.getString(R.string.settings_widget_use_theme_color)
             textSize = 13f
-            setTextColor(accent)
+            setTextColor(appAccent)
             gravity = Gravity.CENTER
             minimumHeight = dp(40f)
             setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
@@ -162,8 +192,8 @@ class WidgetBackgroundEditor(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = UiRoundness.radiusPx(activity)
-                setColor(theme.baseArgb(BaseRole.MANTLE))
-                setStroke(dp(1f), theme.baseArgb(BaseRole.SURFACE0))
+                setColor(appTheme.baseArgb(BaseRole.MANTLE))
+                setStroke(dp(1f), appTheme.baseArgb(BaseRole.SURFACE0))
             }
             setOnClickListener { setThemeColor() }
         }
@@ -191,8 +221,8 @@ class WidgetBackgroundEditor(
             filters = arrayOf(InputFilter.LengthFilter(7))
             isSingleLine = true
             textSize = 15f
-            setTextColor(theme.baseArgb(BaseRole.TEXT))
-            setHintTextColor(theme.baseArgb(BaseRole.OVERLAY0))
+            setTextColor(appTheme.baseArgb(BaseRole.TEXT))
+            setHintTextColor(appTheme.baseArgb(BaseRole.OVERLAY0))
             setSelection(text.length)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -404,7 +434,7 @@ class WidgetBackgroundEditor(
         val selectedHex = customHex
         for (swatch in swatches) {
             val chosen = selectedHex != null &&
-                theme.accentHex(swatch.role).equals(selectedHex, ignoreCase = true)
+                swatch.spec.hex.equals(selectedHex, ignoreCase = true)
             swatch.isChosen = chosen
             swatch.isSelected = chosen
             swatch.invalidate()
@@ -424,19 +454,19 @@ class WidgetBackgroundEditor(
         textSize = 12f
         setTypeface(typeface, Typeface.BOLD)
         letterSpacing = 0.06f
-        setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+        setTextColor(appTheme.baseArgb(BaseRole.SUBTEXT0))
     }
 
     private fun channelLabel(text: String): TextView = TextView(activity).apply {
         this.text = text
         textSize = 14f
-        setTextColor(theme.baseArgb(BaseRole.TEXT))
+        setTextColor(appTheme.baseArgb(BaseRole.TEXT))
         gravity = Gravity.CENTER_VERTICAL
     }
 
     private fun valueLabel(): TextView = TextView(activity).apply {
         textSize = 13f
-        setTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+        setTextColor(appTheme.baseArgb(BaseRole.SUBTEXT0))
         gravity = Gravity.END
     }
 
@@ -487,7 +517,7 @@ class WidgetBackgroundEditor(
         private val thumbStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = dp(2f).toFloat()
-            color = accent
+            color = appAccent
         }
         private val rect = RectF()
         private val clipPath = Path()
@@ -531,9 +561,9 @@ class WidgetBackgroundEditor(
                     var x = left
                     while (x < right) {
                         checkerPaint.color = if ((row + col) % 2 == 0) {
-                            theme.baseArgb(BaseRole.SURFACE1)
+                            CHECKER_DARK
                         } else {
-                            theme.baseArgb(BaseRole.SURFACE2)
+                            CHECKER_LIGHT
                         }
                         canvas.drawRect(
                             x,
@@ -568,7 +598,7 @@ class WidgetBackgroundEditor(
             val t = if (max > 0) progress.toFloat() / max else 0f
             val cx = left + (right - left) * t
             val cy = height / 2f
-            thumbFill.color = theme.baseArgb(BaseRole.BASE)
+            thumbFill.color = appTheme.baseArgb(BaseRole.BASE)
             canvas.drawCircle(cx, cy, thumbRadius, thumbFill)
             canvas.drawCircle(cx, cy, thumbRadius, thumbStroke)
         }
@@ -603,8 +633,15 @@ class WidgetBackgroundEditor(
         }
     }
 
-    /** A theme accent color swatch; selected state outlined. */
-    private inner class SwatchView(val role: AccentRole) : View(activity) {
+    private class SwatchSpec(
+        val hex: String,
+        val label: String,
+        val accentRole: AccentRole? = null,
+        val baseRole: BaseRole? = null,
+    )
+
+    /** A widget-theme palette swatch (background role or accent); selected state outlined. */
+    private inner class SwatchView(val spec: SwatchSpec) : View(activity) {
         var isChosen: Boolean = false
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -613,7 +650,7 @@ class WidgetBackgroundEditor(
         init {
             contentDescription = activity.getString(
                 R.string.settings_widget_swatch_format,
-                role.displayName,
+                spec.label,
             )
         }
 
@@ -624,11 +661,12 @@ class WidgetBackgroundEditor(
             val top = (height - size) / 2f
             val radius = minOf(size * 0.30f, UiRoundness.radiusPx(activity))
             rect.set(left, top, left + size, top + size)
-            fillPaint.color = theme.accentArgb(role)
+            fillPaint.color = spec.accentRole?.let { theme.accentArgb(it) }
+                ?: theme.baseArgb(spec.baseRole!!)
             canvas.drawRoundRect(rect, radius, radius, fillPaint)
             if (isChosen) {
                 ringPaint.strokeWidth = dp(2.5f).toFloat()
-                ringPaint.color = theme.baseArgb(BaseRole.TEXT)
+                ringPaint.color = appTheme.baseArgb(BaseRole.TEXT)
                 canvas.drawRoundRect(rect, radius, radius, ringPaint)
             }
         }
@@ -684,9 +722,9 @@ class WidgetBackgroundEditor(
                 var x = 0f
                 while (x < w) {
                     checkerPaint.color = if ((row + col) % 2 == 0) {
-                        theme.baseArgb(BaseRole.SURFACE1)
+                        CHECKER_DARK
                     } else {
-                        theme.baseArgb(BaseRole.SURFACE2)
+                        CHECKER_LIGHT
                     }
                     canvas.drawRect(x, y, minOf(x + cell, w), minOf(y + cell, h), checkerPaint)
                     x += cell
@@ -840,5 +878,11 @@ class WidgetBackgroundEditor(
             icon.setBounds(left, top, left + size, top + size)
             icon.draw(canvas)
         }
+    }
+
+    private companion object {
+        /** Fixed neutral checkerboard colors independent of app/widget theme. */
+        val CHECKER_DARK: Int = Color.rgb(0x66, 0x66, 0x66)
+        val CHECKER_LIGHT: Int = Color.rgb(0x99, 0x99, 0x99)
     }
 }

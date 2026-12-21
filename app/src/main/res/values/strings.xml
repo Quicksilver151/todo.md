@@ -63,6 +63,13 @@
     <string name="settings_widget_background_section">Background</string>
     <string name="settings_widget_swatches">Swatches</string>
     <string name="settings_widget_swatch_format">%1$s color</string>
+    <string name="settings_widget_swatch_crust">Crust</string>
+    <string name="settings_widget_swatch_mantle">Mantle</string>
+    <string name="settings_widget_swatch_base">Base</string>
+    <string name="settings_widget_swatch_surface0">Surface 0</string>
+    <string name="settings_widget_swatch_surface1">Surface 1</string>
+    <string name="settings_widget_swatch_surface2">Surface 2</string>
+    <string name="settings_widget_swatch_overlay0">Overlay 0</string>
     <string name="settings_widget_preview_description">Sample widget preview</string>
     <string name="settings_widget_color_theme">Theme color</string>
     <string name="settings_widget_color_custom_format">Custom color %1$s</string>

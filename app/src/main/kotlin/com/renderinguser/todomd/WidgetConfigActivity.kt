@@ -466,8 +466,10 @@ class WidgetConfigActivity : Activity() {
         return WidgetBackgroundEditor(
             this,
             background,
-            resolved.theme,
-            resolved.theme.mainAccentArgb(resolved.accentRole),
+            theme = resolved.theme,
+            accent = resolved.theme.mainAccentArgb(resolved.accentRole),
+            appTheme = themeManager.theme(),
+            appAccent = themeManager.mainAccentArgb(),
             onBackgroundEdited = { backgroundTouched = true },
         )
     }
