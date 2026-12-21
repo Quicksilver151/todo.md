@@ -92,6 +92,31 @@ object EditGestureLogic {
     }
 
     /**
+     * Resolve a multi-select group drag drop: the selected task blocks move together as one
+     * float block; candidates are unselected task/heading rows not inside selected subtrees.
+     * The nearest candidate row's top/bottom half selects Before/After.
+     */
+    fun resolveGroupDrop(
+        rows: List<GestureRow>,
+        selectedBlockIds: Set<Int>,
+        selectedRanges: List<IntRange>,
+        dragCenterY: Float,
+    ): GestureDrop? {
+        val target = rows
+            .filter { it.blockId !in selectedBlockIds && selectedRanges.none { r -> it.startLine in r } }
+            .minByOrNull { abs((it.top + it.bottom) / 2f - dragCenterY) }
+            ?: return null
+        val mid = (target.top + target.bottom) / 2f
+        val after = dragCenterY >= mid
+        return GestureDrop(
+            targetBlockId = target.blockId,
+            position = if (after) DropPosition.After(target.blockId) else DropPosition.Before(target.blockId),
+            indicatorY = if (after) target.bottom else target.top,
+            indicatorLeft = target.indentLeft,
+        )
+    }
+
+    /**
      * Resolve where [draggedBlockId] should drop for the current drag pointer. Only sibling
      * list items in the same heading section and outside the dragged subtree are eligible.
      * A horizontal drag rightward enough to reach the next indent level nests as a child;

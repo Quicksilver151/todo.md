@@ -3,10 +3,32 @@ package com.renderinguser.todomd
 import android.content.Context
 import android.content.SharedPreferences
 
+/** Content mode chosen by the ribbon content toggle (PLAN.md §4.6/§7.1). */
+enum class ContentMode(val prefValue: String) {
+    TODO("todo"),
+    MARKDOWN("markdown");
+
+    companion object {
+        fun fromPref(value: String?): ContentMode =
+            entries.firstOrNull { it.prefValue == value } ?: TODO
+    }
+}
+
 /** SharedPreferences wrapper for app-wide settings and document state. */
 class AppPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    var wasReset: Boolean = false
+        private set
+
+    init {
+        if (needsSchemaReset(prefs.getInt(KEY_PREFS_SCHEMA, -1))) {
+            // v0.2.0: no migration from old view_mode/card semantics; reset all app prefs.
+            prefs.edit().clear().putInt(KEY_PREFS_SCHEMA, PREFS_SCHEMA).apply()
+            wasReset = true
+        }
+    }
 
     var themeId: String?
         get() = prefs.getString(KEY_THEME_ID, null)
@@ -17,15 +39,15 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_ACCENT_ROLE, null)
         set(value) { prefs.edit().putString(KEY_ACCENT_ROLE, value).apply() }
 
-    /** false = view mode (default), true = edit mode. */
+    /** false = View mode (default), true = Edit mode. */
     var editMode: Boolean
         get() = prefs.getBoolean(KEY_EDIT_MODE, false)
         set(value) { prefs.edit().putBoolean(KEY_EDIT_MODE, value).apply() }
 
-    /** App view mode: "todo" (default, headings/tasks only) or "all" (chunk cards). */
-    var viewMode: String?
-        get() = prefs.getString(KEY_VIEW_MODE, null)
-        set(value) { prefs.edit().putString(KEY_VIEW_MODE, value).apply() }
+    /** Independent content mode toggle: Todo (default) or Full Markdown. */
+    var contentMode: ContentMode
+        get() = ContentMode.fromPref(prefs.getString(KEY_CONTENT_MODE, null))
+        set(value) { prefs.edit().putString(KEY_CONTENT_MODE, value.prefValue).apply() }
 
     /** Global app UI rectangle corner roundness in dp (0 = square, 0..24). */
     var cornerRadiusDp: Int
@@ -130,8 +152,13 @@ class AppPreferences(context: Context) {
         const val PREFERENCES_NAME = "com.renderinguser.todomd.prefs"
         const val KEY_THEME_ID = "theme_id"
         const val KEY_ACCENT_ROLE = "accent_role"
+        const val KEY_PREFS_SCHEMA = "prefs_schema"
+        const val PREFS_SCHEMA = 2
+
+        /** True when stored prefs were written by an incompatible schema and must be reset. */
+        fun needsSchemaReset(storedSchema: Int): Boolean = storedSchema != PREFS_SCHEMA
         const val KEY_EDIT_MODE = "edit_mode"
-        const val KEY_VIEW_MODE = "view_mode"
+        const val KEY_CONTENT_MODE = "content_mode"
         const val KEY_CORNER_RADIUS_DP = "corner_radius_dp"
         const val KEY_RECENT_FILES = "recent_files"
         const val KEY_WIDGET_BACKGROUND = "widget_background"

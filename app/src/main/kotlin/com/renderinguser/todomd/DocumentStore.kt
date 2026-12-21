@@ -11,6 +11,7 @@ import dev.todomd.core.InvalidUtf8Exception
 import dev.todomd.core.MarkdownParser
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.PendingEdit
+import dev.todomd.core.RawEditorText
 import dev.todomd.core.SourceFile
 import java.io.File
 import java.io.FileInputStream
@@ -22,6 +23,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 enum class DocumentUpdateReason { LOADED, EXTERNAL_CHANGE, EDIT_APPLIED, CONFLICT_REFRESH }
+
+/** Result of a raw Markdown editor auto-save/final-save write (PLAN.md §6.3/§7.2). */
+sealed interface RawSaveResult {
+    data class Saved(
+        val before: SourceFile,
+        val after: SourceFile,
+        val document: ParsedDocument,
+    ) : RawSaveResult
+    object Unchanged : RawSaveResult
+    data class Conflict(val message: String) : RawSaveResult
+    data class Error(val message: String) : RawSaveResult
+}
 
 /** Hook called after successful writes and theme/accent changes to refresh widgets. */
 object WidgetRefresh {
@@ -164,6 +177,51 @@ class DocumentStore(context: Context, private val listener: Listener) {
                         postNotice(result.message)
                     }
                 }
+            }
+        }
+        return true
+    }
+
+    /**
+     * Save the raw Markdown editor's displayed text (PLAN.md §6.3): re-read the file, verify
+     * bytes still match the last known snapshot, convert via [RawEditorText.apply] preserving
+     * BOM/EOLs, write, and report the result. Never writes on conflict.
+     */
+    fun saveRawText(displayText: String, callback: (RawSaveResult) -> Unit): Boolean {
+        val uri = activeUri ?: return false
+        executor.execute {
+            val freshSource = try {
+                SourceFile.fromBytes(readBytes(uri))
+            } catch (e: Exception) {
+                val msg = friendlyMessage(e)
+                post { callback(RawSaveResult.Error(msg)) }
+                return@execute
+            }
+            val known = lastBytes
+            if (known != null && !freshSource.toBytes().contentEquals(known)) {
+                post { callback(RawSaveResult.Conflict(PendingEdit.STALE_MESSAGE)) }
+                return@execute
+            }
+            try {
+                val after = RawEditorText.apply(freshSource, displayText)
+                if (after.render() == freshSource.render()) {
+                    post { callback(RawSaveResult.Unchanged) }
+                    return@execute
+                }
+                val bytes = after.toBytes()
+                writeBytes(uri, bytes)
+                val doc = MarkdownParser.parse(after)
+                if (activeUri != uri) return@execute
+                snapshotDoc = doc
+                lastBytes = bytes
+                cachedMeta = readMetadata(uri)
+                errorNotified = false
+                WidgetRefresh.requestRefresh(appContext)
+                postUpdate(doc, DocumentUpdateReason.EDIT_APPLIED)
+                post { callback(RawSaveResult.Saved(freshSource, after, doc)) }
+            } catch (e: Exception) {
+                val msg = friendlyMessage(e)
+                post { callback(RawSaveResult.Error(msg)) }
             }
         }
         return true

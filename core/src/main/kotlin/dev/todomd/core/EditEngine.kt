@@ -335,6 +335,203 @@ object EditEngine {
         return successFromLines(doc.source, newLines, touchedLines = (aStart..cEnd).toList())
     }
 
+    // ----- multi-select group operations (PLAN.md §5/§7.3/§7.4) -------------------------
+
+    private fun resolveTasks(doc: ParsedDocument, taskIds: List<Int>): List<Task>? {
+        val out = ArrayList<Task>()
+        val seen = HashSet<Int>()
+        for (id in taskIds) {
+            if (!seen.add(id)) continue
+            val block = doc.block(id) ?: return null
+            val task = block as? Task ?: return null
+            out.add(task)
+        }
+        out.sortBy { it.startLine }
+        return out
+    }
+
+    /** Remove selected tasks whose selected ancestor already covers their subtree. */
+    private fun topLevelSelected(tasks: List<Task>): List<Task> {
+        val out = ArrayList<Task>()
+        for (task in tasks.sortedBy { it.startLine }) {
+            val covered = out.any { task.startLine in it.startLine..it.endLine }
+            if (!covered) out.add(task)
+        }
+        return out
+    }
+
+    /** Apply [newState] to every selected task in one atomic edit (multi-select state picker). */
+    fun setTasksState(doc: ParsedDocument, taskIds: List<Int>, newState: Char): EditResult {
+        if (!TaskStates.isStateChar(newState)) return failure(EditFailure.INVALID_STATE, "Not a task state character: '$newState'")
+        val tasks = resolveTasks(doc, taskIds) ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Selected task not found")
+        if (tasks.isEmpty()) return failure(EditFailure.NO_CHANGE, "No tasks selected")
+        val lines = doc.source.lines.toMutableList()
+        val touchedLines = ArrayList<Int>()
+        val touchedRanges = ArrayList<TextRange>()
+        for (task in tasks) {
+            if (task.state == newState) continue
+            val raw = lines[task.startLine]
+            val pos = task.stateRange.start
+            val newText = raw.text.substring(0, pos) + newState + raw.text.substring(task.stateRange.end)
+            lines[task.startLine] = RawLine(newText, raw.eol)
+            touchedLines.add(task.startLine)
+            touchedRanges.add(TextRange(pos, task.stateRange.end))
+        }
+        if (touchedLines.isEmpty()) return noChange()
+        return successFromLines(doc.source, lines, touchedLines = touchedLines, touchedRanges = touchedRanges)
+    }
+
+    /** Delete every selected task subtree atomically (multi-select Delete). */
+    fun deleteTasks(doc: ParsedDocument, taskIds: List<Int>): EditResult {
+        val tasks = resolveTasks(doc, taskIds) ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Selected task not found")
+        val top = topLevelSelected(tasks)
+        if (top.isEmpty()) return failure(EditFailure.NO_CHANGE, "No tasks selected")
+        val lines = doc.source.lines
+        val removed = BooleanArray(lines.size)
+        for (task in top) for (ln in task.startLine..task.endLine) if (ln in lines.indices) removed[ln] = true
+        val newLines = ArrayList<RawLine>(lines.size)
+        for (i in lines.indices) if (!removed[i]) newLines.add(lines[i])
+        val touched = (lines.indices).filter { removed[it] }
+        return successFromLines(doc.source, newLines, touchedLines = touched)
+    }
+
+    /** Indent every valid selected top-level task subtree by one indent step atomically. */
+    fun indentTasks(doc: ParsedDocument, taskIds: List<Int>): EditResult {
+        val tasks = resolveTasks(doc, taskIds) ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Selected task not found")
+        val top = topLevelSelected(tasks)
+        val valid = top.filter { siblingContext(doc, it.id)?.prev != null }
+        if (valid.isEmpty()) return failure(EditFailure.NO_SIBLING, "No selected task can be indented")
+        val lines = doc.source.lines.toMutableList()
+        val touched = ArrayList<Int>()
+        for (task in valid) {
+            for (ln in task.startLine..task.endLine) {
+                val raw = lines[ln]
+                if (!isBlankText(raw.text)) {
+                    lines[ln] = RawLine(" ".repeat(INDENT_STEP) + raw.text, raw.eol)
+                    touched.add(ln)
+                }
+            }
+        }
+        return successFromLines(doc.source, lines, touchedLines = touched.distinct().sorted())
+    }
+
+    /** Outdent every selected top-level task subtree by up to one indent step atomically. */
+    fun outdentTasks(doc: ParsedDocument, taskIds: List<Int>): EditResult {
+        val tasks = resolveTasks(doc, taskIds) ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Selected task not found")
+        val top = topLevelSelected(tasks).filter { it.markerColumn > 0 }
+        if (top.isEmpty()) return failure(EditFailure.INVALID_INDENT, "Already at column 0")
+        val lines = doc.source.lines.toMutableList()
+        val touched = ArrayList<Int>()
+        for (task in top) {
+            for (ln in task.startLine..task.endLine) {
+                val raw = lines[ln]
+                if (isBlankText(raw.text)) continue
+                val shifted = removeIndentColumns(raw.text, INDENT_STEP)
+                if (shifted != raw.text) {
+                    lines[ln] = RawLine(shifted, raw.eol)
+                    touched.add(ln)
+                }
+            }
+        }
+        if (touched.isEmpty()) return failure(EditFailure.INVALID_INDENT, "Already at column 0")
+        return successFromLines(doc.source, lines, touchedLines = touched.distinct().sorted())
+    }
+
+    /**
+     * Move all selected task blocks together as one contiguous block in original document
+     * order before/after an unselected task or heading. Selected blocks keep exact raw lines
+     * and relative indentation; a selected ancestor covers its subtree once.
+     */
+    fun moveTaskGroup(doc: ParsedDocument, taskIds: List<Int>, position: DropPosition): EditResult {
+        val targetId = when (position) {
+            is DropPosition.Before -> position.targetId
+            is DropPosition.After -> position.targetId
+            is DropPosition.ChildOf -> return failure(EditFailure.INVALID_DROP_TARGET, "Multi-select move cannot nest")
+        }
+        val target = doc.block(targetId)
+            ?: return failure(EditFailure.INVALID_DROP_TARGET, "Drop target not found")
+        if (target !is Task && target !is Heading) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Drop target must be a task or heading")
+        }
+        val tasks = resolveTasks(doc, taskIds) ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Selected task not found")
+        val top = topLevelSelected(tasks)
+        if (top.isEmpty()) return failure(EditFailure.NO_CHANGE, "No tasks selected")
+        if (targetId in taskIds || top.any { target.startLine in it.startLine..it.endLine || targetId == it.id }) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop selection onto itself")
+        }
+        val ranges = top.map { it.startLine..it.endLine }.sortedBy { it.first }
+        val removedLines = BooleanArray(doc.source.lines.size)
+        for (r in ranges) for (i in r) removedLines[i] = true
+        val moved = ArrayList<RawLine>()
+        for (r in ranges) for (i in r) moved.add(doc.source.lines[i])
+        val rawInsert = when (position) {
+            is DropPosition.Before -> target.startLine
+            is DropPosition.After -> target.endLine + 1
+            else -> return failure(EditFailure.INVALID_DROP_TARGET, "Multi-select move cannot nest")
+        }
+        if (rawInsert in doc.source.lines.indices && removedLines[rawInsert]) {
+            return failure(EditFailure.INVALID_DROP_TARGET, "Drop target is inside the selection")
+        }
+        var removedBefore = 0
+        for (i in 0 until rawInsert.coerceAtMost(removedLines.size)) if (removedLines[i]) removedBefore++
+        val insertion = (rawInsert - removedBefore).coerceIn(0, doc.source.lines.size - moved.size)
+        val remaining = ArrayList<RawLine>(doc.source.lines.size - moved.size)
+        for (i in doc.source.lines.indices) if (!removedLines[i]) remaining.add(doc.source.lines[i])
+        val originalEndedWithNewline = doc.source.lines.lastOrNull()?.eol?.isNotEmpty() == true
+        val newLines = spliceMovedLines(remaining, insertion, moved, originalEndedWithNewline, doc.source.dominantEol)
+        if (newLines == doc.source.lines) return failure(EditFailure.NO_CHANGE, "Already in position")
+        val touchedStart = minOf(ranges.first().first, target.startLine)
+        val touchedEnd = maxOf(ranges.last().last, target.endLine)
+        return successFromLines(doc.source, newLines, touchedLines = (touchedStart..touchedEnd).toList())
+    }
+
+    fun pendingSetTasksState(doc: ParsedDocument, taskIds: List<Int>, newState: Char): PendingEdit =
+        PendingEdit(doc, "Set state", taskIds.map { doc.anchorOf(it) }, taskIds.toList()) { d, ids ->
+            val resolved = ids.filterNotNull()
+            if (resolved.size != taskIds.size) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            else setTasksState(d, resolved, newState)
+        }
+
+    fun pendingDeleteTasks(doc: ParsedDocument, taskIds: List<Int>): PendingEdit =
+        PendingEdit(doc, "Delete", taskIds.map { doc.anchorOf(it) }, taskIds.toList()) { d, ids ->
+            val resolved = ids.filterNotNull()
+            if (resolved.size != taskIds.size) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            else deleteTasks(d, resolved)
+        }
+
+    fun pendingIndentTasks(doc: ParsedDocument, taskIds: List<Int>): PendingEdit =
+        PendingEdit(doc, "Indent", taskIds.map { doc.anchorOf(it) }, taskIds.toList()) { d, ids ->
+            val resolved = ids.filterNotNull()
+            if (resolved.size != taskIds.size) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            else indentTasks(d, resolved)
+        }
+
+    fun pendingOutdentTasks(doc: ParsedDocument, taskIds: List<Int>): PendingEdit =
+        PendingEdit(doc, "Outdent", taskIds.map { doc.anchorOf(it) }, taskIds.toList()) { d, ids ->
+            val resolved = ids.filterNotNull()
+            if (resolved.size != taskIds.size) failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            else outdentTasks(d, resolved)
+        }
+
+    fun pendingMoveTaskGroup(
+        doc: ParsedDocument,
+        taskIds: List<Int>,
+        targetId: Int,
+        after: Boolean,
+    ): PendingEdit {
+        val anchors = taskIds.map { doc.anchorOf(it) } + doc.anchorOf(targetId)
+        val ids = taskIds + targetId
+        return PendingEdit(doc, "Reorder", anchors, ids) { d, resolved ->
+            if (resolved.any { it == null }) {
+                failure(EditFailure.BLOCK_NOT_FOUND, "Block not found")
+            } else {
+                val target = resolved.last()!!
+                val selected = resolved.dropLast(1).filterNotNull()
+                moveTaskGroup(d, selected, if (after) DropPosition.After(target) else DropPosition.Before(target))
+            }
+        }
+    }
+
     /**
      * Move a heading's whole cascading section before its previous sibling heading section.
      * Only sibling headings of the same level may swap; nested subheadings/content move with
@@ -619,102 +816,6 @@ object EditEngine {
         if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
         val touched = (minOf(item.startLine, targetBlock.startLine)..maxOf(item.endLine, targetBlock.endLine)).toList()
         return successFromLines(doc.source, newLines, touchedLines = touched)
-    }
-
-    /**
-     * Move a whole todo or content chunk (PLAN.md §4.6) before/after another chunk,
-     * byte-preserving every line inside the moved range and leaving all other chunks intact.
-     */
-    fun moveChunk(
-        doc: ParsedDocument,
-        chunkId: Int,
-        targetChunkId: Int,
-        after: Boolean,
-    ): EditResult {
-        if (chunkId == targetChunkId) return failure(EditFailure.NO_CHANGE, "Already in position")
-        val chunks = MarkdownChunks.build(doc)
-        val source = chunks.firstOrNull { it.index == chunkId }
-            ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Chunk $chunkId not found")
-        val target = chunks.firstOrNull { it.index == targetChunkId }
-            ?: return failure(EditFailure.BLOCK_NOT_FOUND, "Target chunk $targetChunkId not found")
-        val lines = doc.source.lines
-        // Blank separator lines after a chunk belong to its movable range so a move and its
-        // inverse restore exact bytes and other chunks stay untouched.
-        fun rangeEnd(index: Int): Int {
-            val nextStart = chunks.getOrNull(index + 1)?.startLine ?: lines.size
-            return (nextStart - 1).coerceAtMost(lines.lastIndex).coerceAtLeast(chunks[index].endLine)
-        }
-        val sStart = source.startLine
-        val sEnd = rangeEnd(source.index)
-        val tStart = target.startLine
-        val tEnd = rangeEnd(target.index)
-        if (target.startLine in sStart..sEnd) {
-            return failure(EditFailure.INVALID_DROP_TARGET, "Cannot drop a chunk onto itself")
-        }
-        // No-op when already immediately before/after the target chunk.
-        if (!after && sEnd + 1 == tStart) return failure(EditFailure.NO_CHANGE, "Already in position")
-        if (after && sStart == tEnd + 1) return failure(EditFailure.NO_CHANGE, "Already in position")
-        if (!after && source.index + 1 < chunks.size && chunks[source.index + 1].index == target.index) {
-            return failure(EditFailure.NO_CHANGE, "Already in position")
-        }
-        if (after && target.index + 1 < chunks.size && chunks[target.index + 1].index == source.index) {
-            return failure(EditFailure.NO_CHANGE, "Already in position")
-        }
-        val moved = lines.subList(sStart, sEnd + 1).toList()
-        val remaining = ArrayList<RawLine>(lines.size - moved.size)
-        remaining.addAll(lines.subList(0, sStart))
-        remaining.addAll(lines.subList(sEnd + 1, lines.size))
-        var insertion = if (after) tEnd + 1 else tStart
-        if (insertion > sEnd) insertion -= moved.size
-        insertion = insertion.coerceIn(0, remaining.size)
-        val originalEndedWithNewline = lines.lastOrNull()?.eol?.isNotEmpty() == true
-        val newLines = spliceMovedLines(remaining, insertion, moved, originalEndedWithNewline, doc.source.dominantEol)
-        if (newLines == lines) return failure(EditFailure.NO_CHANGE, "Already in position")
-        val touched = (minOf(sStart, tStart)..maxOf(sEnd, tEnd)).toList()
-        return successFromLines(doc.source, newLines, touchedLines = touched)
-    }
-
-    /**
-     * Chunk move represented by anchors of each chunk's first block, resolved on fresh parse
-     * for stale-safe conflict handling.
-     */
-    fun pendingMoveChunk(
-        doc: ParsedDocument,
-        chunkId: Int,
-        targetChunkId: Int,
-        after: Boolean,
-    ): PendingEdit {
-        val chunks = MarkdownChunks.build(doc)
-        val source = chunks.firstOrNull { it.index == chunkId }
-        val target = chunks.firstOrNull { it.index == targetChunkId }
-        if (source == null || target == null) {
-            return PendingEdit(doc, "Reorder chunk", listOf(null, null), emptyList()) { _, _ ->
-                failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
-            }
-        }
-        val srcAnchor = doc.anchorOf(source.blocks.first().id)
-        val dstAnchor = doc.anchorOf(target.blocks.first().id)
-        return PendingEdit(
-            doc,
-            "Reorder chunk",
-            listOf(srcAnchor, dstAnchor),
-            emptyList(),
-        ) { d, _ ->
-            val srcBlock = srcAnchor?.let { d.findByAnchor(it) }
-            val dstBlock = dstAnchor?.let { d.findByAnchor(it) }
-            if (srcBlock == null || dstBlock == null) {
-                failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
-            } else {
-                val freshChunks = MarkdownChunks.build(d)
-                val freshSrc = freshChunks.firstOrNull { c -> c.blocks.any { it.id == srcBlock.id } }
-                val freshDst = freshChunks.firstOrNull { c -> c.blocks.any { it.id == dstBlock.id } }
-                if (freshSrc == null || freshDst == null) {
-                    failure(EditFailure.BLOCK_NOT_FOUND, "Chunk not found")
-                } else {
-                    moveChunk(d, freshSrc.index, freshDst.index, after)
-                }
-            }
-        }
     }
 
     // ----- pending (conflict-safe) wrappers ---------------------------------------------

@@ -18,8 +18,10 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -53,10 +55,10 @@ import dev.todomd.core.Heading
 import dev.todomd.core.ListItem
 import dev.todomd.core.ParsedDocument
 import dev.todomd.core.PendingEdit
+import dev.todomd.core.RawEditorText
 import dev.todomd.core.SourceFile
 import dev.todomd.core.Task
 import dev.todomd.core.TaskStates
-import dev.todomd.core.ViewMode
 
 /**
  * Single Activity shell (PLAN.md §7.1): themed top bar with a clickable file-switcher title
@@ -65,8 +67,6 @@ import dev.todomd.core.ViewMode
  * The document view/editor arrives in later phases.
  */
 class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
-    private enum class AppMode { TODO_VIEW, TODO_EDIT, CARD }
-
     private lateinit var prefs: AppPreferences
     private lateinit var themeManager: ThemeManager
     private lateinit var recentFiles: RecentFilesStore
@@ -75,10 +75,19 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private lateinit var root: LinearLayout
     private lateinit var topBar: LinearLayout
     private lateinit var titleView: TextView
+    private lateinit var contentButton: ImageButton
     private lateinit var modeButton: ImageButton
     private lateinit var folderButton: ImageButton
     private lateinit var settingsButton: ImageButton
     private lateinit var bannerView: TextView
+    private lateinit var rawEditor: EditText
+    private lateinit var selectionBar: LinearLayout
+    private lateinit var selectionCount: TextView
+    private lateinit var selectionClose: ImageButton
+    private lateinit var selectionCheck: ImageButton
+    private lateinit var selectionDelete: ImageButton
+    private lateinit var selectionIndent: ImageButton
+    private lateinit var selectionOutdent: ImageButton
     private lateinit var contentFrame: FrameLayout
     private lateinit var emptyView: LinearLayout
     private lateinit var emptyTitle: TextView
@@ -97,10 +106,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private var currentDocument: ParsedDocument? = null
     private var pendingOpenUri: Uri? = null
     private var editMode = false
-    private var viewMode: ViewMode = ViewMode.TODO
-    private var appMode: AppMode = AppMode.TODO_VIEW
+    private var contentMode: ContentMode = ContentMode.TODO
     private var fileSwitcherPopup: PopupWindow? = null
-    private var modePopup: PopupWindow? = null
     private var stateDialog: Dialog? = null
     private var currentSectionIndex: Int? = null
     private var undoRecord: UndoRecord? = null
@@ -109,6 +116,18 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private var inlineEditBlockId: Int? = null
     private var finishingInlineEdit = false
     private var inlineImeSeen = false
+    private val selectedTaskIds = LinkedHashSet<Int>()
+    private var rawSuppressWatcher = false
+    private var rawDirty = false
+    private var rawSaving = false
+    private var rawConflict = false
+    private var rawSessionStart: SourceFile? = null
+    private var rawLastSaved: SourceFile? = null
+    private var rawSessionChanged = false
+    private var rawAfterSaveAction: (() -> Unit)? = null
+    private var rawIdleRunnable: Runnable? = null
+    private var rawMaxRunnable: Runnable? = null
+    private var rawMaxScheduled = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class UndoRecord(val before: SourceFile, val after: SourceFile)
@@ -116,18 +135,14 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = AppPreferences(this)
+        if (prefs.wasReset) {
+            WidgetRefresh.requestRefresh(applicationContext, fullUpdate = true)
+        }
         themeManager = ThemeManager(prefs, applicationContext)
         recentFiles = RecentFilesStore(this)
         AppIconManager(this).reconcile()
-        appMode = when {
-            prefs.viewMode == "all" -> AppMode.CARD
-            prefs.editMode -> AppMode.TODO_EDIT
-            else -> AppMode.TODO_VIEW
-        }
-        editMode = appMode == AppMode.TODO_EDIT
-        viewMode = if (appMode == AppMode.CARD) ViewMode.ALL else ViewMode.TODO
-        prefs.viewMode = if (viewMode == ViewMode.ALL) "all" else "todo"
-        prefs.editMode = editMode
+        contentMode = prefs.contentMode
+        editMode = prefs.editMode
         documentStore = DocumentStore(this, this)
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -162,6 +177,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun openIncomingUri(uri: Uri, candidates: List<Uri>, flags: Int): Boolean {
         if (inlineEditor != null) cancelInlineEdit()
+        if (isRawEditActive()) requestRawSave()
         val readable = candidates.firstOrNull { canReadUri(it) }
         val resolvedPath = resolveFilePath(uri)
             ?: readable?.let { resolveFilePath(it) }
@@ -378,7 +394,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         super.onResume()
         if (::themeManager.isInitialized) applyTheme()
         resumePendingOpen()
-        if (::documentStore.isInitialized) documentStore.startPolling()
+        if (::documentStore.isInitialized && !isRawEditActive()) documentStore.startPolling()
     }
 
     private fun allFilesAccessGranted(): Boolean =
@@ -418,11 +434,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     override fun onPause() {
         if (inlineEditor != null) commitInlineEdit()
+        if (isRawEditActive()) requestRawSave()
         super.onPause()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
-        modePopup?.dismiss()
-        modePopup = null
         stateDialog?.dismiss()
         stateDialog = null
         hideUndoPill()
@@ -431,11 +446,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelRawTimers()
         cancelInlineEdit()
         fileSwitcherPopup?.dismiss()
         fileSwitcherPopup = null
-        modePopup?.dismiss()
-        modePopup = null
         stateDialog?.dismiss()
         stateDialog = null
         mainHandler.removeCallbacksAndMessages(null)
@@ -470,18 +484,46 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             isClickable = true
             setOnClickListener { onTitleClick() }
         }
-        modeButton = makeTopBarButton(R.drawable.ic_view_todo, R.string.cd_mode_todo_view) { cycleMode() }
-        modeButton.setOnLongClickListener {
-            showModePicker()
-            true
-        }
+        contentButton = makeTopBarButton(R.drawable.ic_view_todo, R.string.cd_content_todo) { toggleContentMode() }
+        modeButton = makeTopBarButton(R.drawable.ic_eye, R.string.cd_mode_view) { toggleEditMode() }
         folderButton = makeTopBarButton(R.drawable.ic_folder, R.string.cd_open_file) { openFilePicker() }
         settingsButton = makeTopBarButton(R.drawable.ic_settings, R.string.cd_settings) {
             if (inlineEditor != null) commitInlineEdit()
+            if (isRawEditActive()) requestRawSave()
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        for (button in listOf(modeButton, folderButton, settingsButton)) topBar.addView(button)
+        for (button in listOf(contentButton, modeButton, folderButton, settingsButton)) topBar.addView(button)
         topBar.addView(titleView, 0)
+        selectionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48),
+            )
+            visibility = View.GONE
+        }
+        selectionClose = makeTopBarButton(R.drawable.ic_close, R.string.action_close_selection) { clearSelection() }
+        selectionCount = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        selectionCheck = makeTopBarButton(R.drawable.ic_check, R.string.action_check_selected) { checkSelectedTasks() }
+        selectionDelete = makeTopBarButton(R.drawable.ic_delete, R.string.action_delete_selected) { deleteSelectedTasks() }
+        selectionIndent = makeTopBarButton(R.drawable.ic_indent, R.string.action_indent_selected) { indentSelectedTasks() }
+        selectionOutdent = makeTopBarButton(R.drawable.ic_outdent, R.string.action_outdent_selected) { outdentSelectedTasks() }
+        selectionBar.addView(selectionClose)
+        selectionBar.addView(selectionCount)
+        selectionBar.addView(selectionCheck)
+        selectionBar.addView(selectionDelete)
+        selectionBar.addView(selectionIndent)
+        selectionBar.addView(selectionOutdent)
+        topBar.addView(selectionBar)
 
         bannerView = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -584,9 +626,39 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             visibility = View.GONE
         }
 
+        rawEditor = EditText(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            visibility = View.GONE
+            gravity = Gravity.TOP or Gravity.START
+            setSingleLine(false)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setHorizontallyScrolling(false)
+            typeface = Typeface.MONOSPACE
+            textSize = 14f
+            setLineSpacing(0f, 1.12f)
+            setPadding(dp(12), dp(12), dp(12), dp(24))
+            setTextIsSelectable(true)
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        }
+
+        rawEditor.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (rawSuppressWatcher || !isRawEditActive()) return
+                rawDirty = true
+                if (!rawConflict) scheduleRawAutoSave()
+            }
+        })
+
         contentFrame.addView(emptyView)
         contentFrame.addView(documentPlaceholder)
         contentFrame.addView(documentScroll)
+        contentFrame.addView(rawEditor)
 
         fabTask = TextView(this).apply {
             text = "+"
@@ -686,7 +758,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         topBar.setBackgroundColor(theme.baseArgb(BaseRole.MANTLE))
         titleView.setTextColor(accent)
         titleView.background = titleRippleDrawable(accent)
-        for (button in listOf(modeButton, folderButton, settingsButton)) {
+        for (button in listOf(contentButton, modeButton, folderButton, settingsButton)) {
             button.setColorFilter(accent)
         }
         bannerView.setBackgroundColor(theme.baseArgb(BaseRole.SURFACE0))
@@ -700,6 +772,17 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         documentScroll.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
         documentView.setTheme(theme, themeManager.accentRole())
         documentView.setCornerRadius(UiRoundness.radiusPx(this))
+        if (::rawEditor.isInitialized) {
+            rawEditor.setTextColor(theme.baseArgb(BaseRole.TEXT))
+            rawEditor.setHintTextColor(theme.baseArgb(BaseRole.SUBTEXT0))
+            rawEditor.setBackgroundColor(theme.baseArgb(BaseRole.BASE))
+        }
+        if (::selectionBar.isInitialized) {
+            selectionCount.setTextColor(accent)
+            for (b in listOf(selectionClose, selectionCheck, selectionDelete, selectionIndent, selectionOutdent)) {
+                b.setColorFilter(accent)
+            }
+        }
         applyEditChromeTheme(theme, accent)
         updateModeUi()
         themeManager.applyToWindow(this)
@@ -749,33 +832,30 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         updateModeUi()
     }
 
+    private fun isRawEditActive(): Boolean =
+        contentMode == ContentMode.MARKDOWN && editMode && currentDocument != null
+
     private fun updateModeUi() {
         if (!::modeButton.isInitialized) return
         val accent = themeManager.mainAccentArgb()
-        val iconRes: Int
-        val descRes: Int
-        when (appMode) {
-            AppMode.TODO_VIEW -> {
-                iconRes = R.drawable.ic_view_todo
-                descRes = R.string.cd_mode_todo_view
-            }
-            AppMode.TODO_EDIT -> {
-                iconRes = R.drawable.ic_pencil
-                descRes = R.string.cd_mode_todo_edit
-            }
-            AppMode.CARD -> {
-                iconRes = R.drawable.ic_view_all
-                descRes = R.string.cd_mode_card_view
-            }
-        }
-        modeButton.setImageResource(iconRes)
-        modeButton.contentDescription = getString(descRes)
+        val todoMode = contentMode == ContentMode.TODO
+        contentButton.setImageResource(if (todoMode) R.drawable.ic_view_todo else R.drawable.ic_markdown)
+        contentButton.contentDescription = getString(if (todoMode) R.string.cd_content_todo else R.string.cd_content_markdown)
+        contentButton.setColorFilter(accent)
+        modeButton.setImageResource(if (editMode) R.drawable.ic_pencil else R.drawable.ic_eye)
+        modeButton.contentDescription = getString(if (editMode) R.string.cd_mode_edit else R.string.cd_mode_view)
         modeButton.setColorFilter(accent)
+        val rawActive = isRawEditActive()
         if (::documentView.isInitialized) {
-            documentView.setViewMode(viewMode)
-            documentView.setEditMode(editMode)
+            documentView.setContentMode(contentMode)
+            documentView.setEditMode(editMode && todoMode)
+            documentView.setSelectedTaskIds(selectedTaskIds.toSet())
         }
-        val showChrome = appMode == AppMode.TODO_EDIT && currentDocument != null
+        if (::rawEditor.isInitialized) {
+            rawEditor.visibility = if (rawActive) View.VISIBLE else View.GONE
+            if (rawActive) documentScroll.visibility = View.GONE
+        }
+        val showChrome = editMode && todoMode && currentDocument != null
         if (::fabTask.isInitialized) {
             fabTask.visibility = if (showChrome) View.VISIBLE else View.GONE
             fabHeading.visibility = if (showChrome) View.VISIBLE else View.GONE
@@ -783,111 +863,422 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         if (::documentView.isInitialized) {
             documentView.setContentBottomPadding(if (showChrome) scrollFabPaddingPx else 0)
         }
-        if (appMode != AppMode.TODO_EDIT) hideUndoPill()
+        if (!showChrome && !(contentMode == ContentMode.MARKDOWN && !editMode)) hideUndoPill()
+        updateSelectionUi()
     }
 
-    private fun applyMode(mode: AppMode) {
-        if (inlineEditor != null) commitInlineEdit()
-        val anchor = if (::documentView.isInitialized && currentDocument != null) {
+    private fun captureAnchor(): DocumentScrollAnchor? =
+        if (::documentView.isInitialized && currentDocument != null && !isRawEditActive()) {
             documentView.captureScrollAnchor(documentScroll.scrollY)
         } else {
             null
         }
-        appMode = mode
-        editMode = mode == AppMode.TODO_EDIT
-        viewMode = if (mode == AppMode.CARD) ViewMode.ALL else ViewMode.TODO
-        prefs.viewMode = if (viewMode == ViewMode.ALL) "all" else "todo"
-        prefs.editMode = editMode
-        stateDialog?.dismiss()
-        stateDialog = null
-        updateModeUi()
-        applyTheme()
+
+    private fun restoreAnchor(anchor: DocumentScrollAnchor?) {
         if (anchor != null) {
             documentView.post { documentView.restoreScrollAnchor(anchor, documentScroll) }
         }
     }
 
-    private fun cycleMode() {
-        val next = when (appMode) {
-            AppMode.TODO_VIEW -> AppMode.TODO_EDIT
-            AppMode.TODO_EDIT -> AppMode.CARD
-            AppMode.CARD -> AppMode.TODO_VIEW
-        }
-        applyMode(next)
-    }
-
-    private fun showModePicker() {
+    private fun toggleContentMode() {
         if (inlineEditor != null) commitInlineEdit()
-        val existing = modePopup
-        if (existing != null && existing.isShowing) {
-            existing.dismiss()
+        if (isRawEditActive()) {
+            val leaving = contentMode
+            leaveRawEditThen {
+                contentMode = if (leaving == ContentMode.TODO) ContentMode.MARKDOWN else ContentMode.TODO
+                prefs.contentMode = contentMode
+                stateDialog?.dismiss()
+                stateDialog = null
+                updateModeUi()
+                applyTheme()
+            }
             return
         }
-        val appTheme = themeManager.theme()
-        val accent = themeManager.mainAccentArgb()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+        clearSelection()
+        val anchor = captureAnchor()
+        contentMode = if (contentMode == ContentMode.TODO) ContentMode.MARKDOWN else ContentMode.TODO
+        prefs.contentMode = contentMode
+        stateDialog?.dismiss()
+        stateDialog = null
+        if (contentMode == ContentMode.MARKDOWN && editMode) {
+            enterRawEdit(anchor)
         }
-        data class ModeOption(val mode: AppMode, val iconRes: Int, val labelRes: Int)
-        val options = listOf(
-            ModeOption(AppMode.TODO_VIEW, R.drawable.ic_view_todo, R.string.mode_todo_view),
-            ModeOption(AppMode.TODO_EDIT, R.drawable.ic_pencil, R.string.mode_todo_edit),
-            ModeOption(AppMode.CARD, R.drawable.ic_view_all, R.string.mode_card_view),
-        )
-        var popupRef: PopupWindow? = null
-        for (option in options) {
-            val selected = option.mode == appMode
-            val btn = ImageButton(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
-                    topMargin = dp(2)
-                    bottomMargin = dp(2)
+        updateModeUi()
+        applyTheme()
+        restoreAnchor(anchor)
+    }
+
+    private fun toggleEditMode() {
+        if (inlineEditor != null) commitInlineEdit()
+        clearSelection()
+        if (contentMode == ContentMode.MARKDOWN) {
+            if (editMode) {
+                leaveRawEditThen {
+                    editMode = false
+                    prefs.editMode = false
+                    stateDialog?.dismiss()
+                    stateDialog = null
+                    updateModeUi()
+                    applyTheme()
                 }
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                setImageResource(option.iconRes)
-                setColorFilter(if (selected) accent else appTheme.baseArgb(BaseRole.TEXT))
-                contentDescription = getString(option.labelRes)
-                isSelected = selected
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = UiRoundness.radiusPx(this@MainActivity)
-                    setColor(appTheme.baseArgb(BaseRole.MANTLE))
-                    setStroke(dp(if (selected) 2 else 1), if (selected) accent else appTheme.baseArgb(BaseRole.SURFACE0))
-                }
-                setOnClickListener {
-                    popupRef?.dismiss()
-                    applyMode(option.mode)
+            } else {
+                val anchor = captureAnchor()
+                editMode = true
+                prefs.editMode = true
+                stateDialog?.dismiss()
+                stateDialog = null
+                enterRawEdit(anchor)
+                updateModeUi()
+                applyTheme()
+            }
+            return
+        }
+        val anchor = captureAnchor()
+        editMode = !editMode
+        prefs.editMode = editMode
+        stateDialog?.dismiss()
+        stateDialog = null
+        updateModeUi()
+        applyTheme()
+        restoreAnchor(anchor)
+    }
+
+    // ----- Raw Markdown editor (auto-save/session undo) -----------------------------------
+
+    private fun enterRawEdit(anchor: DocumentScrollAnchor?) {
+        val doc = currentDocument ?: return
+        cancelRawTimers()
+        rawSuppressWatcher = true
+        rawEditor.setText(RawEditorText.displayText(doc.source))
+        rawSuppressWatcher = false
+        rawDirty = false
+        rawSaving = false
+        rawConflict = false
+        rawSessionStart = doc.source
+        rawLastSaved = doc.source
+        rawSessionChanged = false
+        rawAfterSaveAction = null
+        documentStore.stopPolling()
+        rawEditor.visibility = View.VISIBLE
+        documentScroll.visibility = View.GONE
+        rawEditor.requestFocus()
+        rawEditor.post {
+            if (!isRawEditActive()) return@post
+            val line = anchor?.line ?: 0
+            scrollRawEditorToLine(line)
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(rawEditor, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun setRawEditorFromDocument(doc: ParsedDocument) {
+        cancelRawTimers()
+        rawSuppressWatcher = true
+        rawEditor.setText(RawEditorText.displayText(doc.source))
+        rawSuppressWatcher = false
+        rawDirty = false
+        rawSaving = false
+        rawConflict = false
+        rawSessionStart = doc.source
+        rawLastSaved = doc.source
+        rawSessionChanged = false
+        rawAfterSaveAction = null
+        rawEditor.setSelection(0)
+        rawEditor.scrollTo(0, 0)
+    }
+
+    private fun scrollRawEditorToLine(line: Int) {
+        val text = rawEditor.text?.toString() ?: return
+        var remaining = line.coerceAtLeast(0)
+        var offset = 0
+        var idx = 0
+        while (remaining > 0 && idx < text.length) {
+            if (text[idx] == '\n') {
+                remaining--
+                if (remaining == 0) {
+                    offset = idx + 1
+                    break
                 }
             }
-            panel.addView(btn)
+            idx++
         }
-        val popup = PopupWindow(
-            panel,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true,
-        ).apply {
-            isOutsideTouchable = true
-            elevation = 0f
-            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        if (remaining > 0) offset = text.length
+        val layout = rawEditor.layout ?: return
+        val visLine = layout.getLineForOffset(offset.coerceIn(0, text.length))
+        rawEditor.scrollTo(0, layout.getLineTop(visLine).coerceAtLeast(0))
+    }
+
+    private fun rawTopSourceLine(): Int {
+        val layout = rawEditor.layout ?: return 0
+        val text = rawEditor.text?.toString() ?: return 0
+        val visLine = layout.getLineForVertical(rawEditor.scrollY.coerceAtLeast(0))
+        val offset = layout.getLineStart(visLine).coerceIn(0, text.length)
+        return text.substring(0, offset).count { it == '\n' }
+    }
+
+    private fun cancelRawTimers() {
+        rawIdleRunnable?.let { mainHandler.removeCallbacks(it) }
+        rawIdleRunnable = null
+        rawMaxRunnable?.let { mainHandler.removeCallbacks(it) }
+        rawMaxRunnable = null
+        rawMaxScheduled = false
+    }
+
+    private fun scheduleRawAutoSave() {
+        if (!isRawEditActive() || rawConflict) return
+        rawIdleRunnable?.let { mainHandler.removeCallbacks(it) }
+        val idle = Runnable {
+            if (isRawEditActive() && rawDirty && !rawSaving && !rawConflict) requestRawSave()
         }
-        popupRef = popup
-        modePopup?.dismiss()
-        modePopup = popup
-        popup.setOnDismissListener {
-            if (modePopup === popup) modePopup = null
+        rawIdleRunnable = idle
+        mainHandler.postDelayed(idle, RAW_IDLE_MS)
+        if (!rawMaxScheduled) {
+            rawMaxScheduled = true
+            val max = Runnable {
+                rawMaxScheduled = false
+                if (isRawEditActive() && rawDirty && !rawSaving && !rawConflict) requestRawSave()
+            }
+            rawMaxRunnable = max
+            mainHandler.postDelayed(max, RAW_MAX_MS)
         }
-        panel.measure(
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+    }
+
+    private fun requestRawSave(then: (() -> Unit)? = null) {
+        if (!isRawEditActive()) {
+            then?.invoke()
+            return
+        }
+        if (rawSaving) {
+            if (then != null) rawAfterSaveAction = then
+            return
+        }
+        if (rawConflict) {
+            if (then != null) {
+                showRawConflictDialog {
+                    rawConflict = false
+                    rawDirty = false
+                    cancelRawTimers()
+                    then()
+                }
+            }
+            return
+        }
+        if (!rawDirty) {
+            then?.invoke()
+            return
+        }
+        cancelRawTimers()
+        rawDirty = false
+        rawSaving = true
+        rawAfterSaveAction = then
+        val ok = documentStore.saveRawText(rawEditor.text?.toString().orEmpty()) { result ->
+            rawSaving = false
+            when (result) {
+                is RawSaveResult.Saved -> {
+                    rawLastSaved = result.after
+                    rawSessionChanged = rawSessionStart?.render() != result.after.render()
+                    rawConflict = false
+                    val action = rawAfterSaveAction
+                    rawAfterSaveAction = null
+                    if (action != null) action() else if (rawDirty) scheduleRawAutoSave()
+                }
+                RawSaveResult.Unchanged -> {
+                    val action = rawAfterSaveAction
+                    rawAfterSaveAction = null
+                    if (action != null) action() else if (rawDirty) scheduleRawAutoSave()
+                }
+                is RawSaveResult.Conflict -> {
+                    rawDirty = true
+                    rawConflict = true
+                    showBanner(getString(R.string.raw_edit_conflict))
+                    val action = rawAfterSaveAction
+                    rawAfterSaveAction = null
+                    if (action != null) {
+                        showRawConflictDialog {
+                            rawConflict = false
+                            rawDirty = false
+                            cancelRawTimers()
+                            action()
+                        }
+                    }
+                }
+                is RawSaveResult.Error -> {
+                    rawDirty = true
+                    rawAfterSaveAction = null
+                    showBanner(result.message)
+                }
+            }
+        }
+        if (!ok) {
+            rawSaving = false
+            rawDirty = true
+            rawAfterSaveAction = null
+            showBanner(getString(R.string.edit_unavailable))
+        }
+    }
+
+    private fun showRawConflictDialog(onDiscard: () -> Unit) {
+        val dialog = AlertDialog.Builder(this, R.style.Theme_TodoMd_Dialog)
+            .setTitle(R.string.raw_edit_discard_title)
+            .setMessage(R.string.raw_edit_discard_message)
+            .setPositiveButton(R.string.raw_edit_discard_leave) { _, _ -> onDiscard() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        styleDialog(dialog)
+        dialog.show()
+    }
+
+    private data class RawExitInfo(
+        val line: Int,
+        val before: SourceFile?,
+        val after: SourceFile?,
+        val changed: Boolean,
+    )
+
+    private fun finishRawEditSession(): RawExitInfo {
+        val line = rawTopSourceLine()
+        val before = rawSessionStart
+        val after = rawLastSaved
+        val changed = rawSessionChanged && before != null && after != null &&
+            before.render() != after.render()
+        cancelRawTimers()
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(rawEditor.windowToken, 0)
+        rawEditor.clearFocus()
+        rawEditor.visibility = View.GONE
+        documentScroll.visibility = if (currentDocument != null) View.VISIBLE else View.GONE
+        documentStore.startPolling()
+        rawDirty = false
+        rawSaving = false
+        rawConflict = false
+        rawSessionStart = null
+        rawLastSaved = null
+        rawSessionChanged = false
+        rawAfterSaveAction = null
+        hideBanner()
+        return RawExitInfo(line, before, after, changed)
+    }
+
+    private fun leaveRawEditThen(onDone: () -> Unit) {
+        if (!isRawEditActive()) {
+            onDone()
+            return
+        }
+        val completeExit = {
+            val info = finishRawEditSession()
+            onDone()
+            documentView.post {
+                documentView.restoreScrollAnchor(DocumentScrollAnchor(info.line, 0), documentScroll)
+            }
+            if (info.changed && info.before != null && info.after != null) {
+                showUndoPill(info.before, info.after, R.string.edited_undo)
+            }
+        }
+        if (rawConflict) {
+            showRawConflictDialog {
+                rawConflict = false
+                rawDirty = false
+                cancelRawTimers()
+                completeExit()
+            }
+        } else {
+            requestRawSave(completeExit)
+        }
+    }
+
+    // ----- Multi-select (Todo View/Edit) ---------------------------------------------------
+
+    private fun updateSelectionUi() {
+        if (!::selectionBar.isInitialized) return
+        if (selectedTaskIds.isEmpty()) {
+            selectionBar.visibility = View.GONE
+            for (v in listOf<View>(titleView, contentButton, modeButton, folderButton, settingsButton)) {
+                v.visibility = View.VISIBLE
+            }
+            if (::documentView.isInitialized) documentView.setSelectedTaskIds(emptySet())
+            return
+        }
+        val doc = currentDocument
+        if (doc == null || contentMode != ContentMode.TODO) {
+            selectedTaskIds.clear()
+            updateSelectionUi()
+            return
+        }
+        for (v in listOf<View>(titleView, contentButton, modeButton, folderButton, settingsButton)) {
+            v.visibility = View.GONE
+        }
+        selectionBar.visibility = View.VISIBLE
+        selectionCount.text = getString(R.string.selection_count, selectedTaskIds.size)
+        val tasks = selectedTaskIds.mapNotNull { doc.block(it) as? Task }
+        val allChecked = tasks.isNotEmpty() && tasks.all { it.isChecked }
+        selectionCheck.contentDescription = getString(
+            if (allChecked) R.string.action_uncheck_selected else R.string.action_check_selected,
         )
-        val loc = IntArray(2)
-        modeButton.getLocationInWindow(loc)
-        val popupWidth = panel.measuredWidth
-        val x = loc[0] + (modeButton.width - popupWidth) / 2
-        val y = loc[1] + modeButton.height + dp(3)
-        popup.showAtLocation(root, Gravity.TOP or Gravity.START, x, y)
+        if (::documentView.isInitialized) documentView.setSelectedTaskIds(selectedTaskIds.toSet())
+    }
+
+    private fun clearSelection() {
+        if (selectedTaskIds.isEmpty()) return
+        selectedTaskIds.clear()
+        if (::documentView.isInitialized) documentView.setSelectedTaskIds(emptySet())
+        updateSelectionUi()
+    }
+
+    private fun toggleSelection(taskId: Int) {
+        if (!selectedTaskIds.remove(taskId)) selectedTaskIds.add(taskId)
+        if (selectedTaskIds.isEmpty()) {
+            updateSelectionUi()
+        } else {
+            updateSelectionUi()
+        }
+    }
+
+    private fun pruneSelection() {
+        if (selectedTaskIds.isEmpty()) return
+        val doc = currentDocument
+        if (doc == null || contentMode != ContentMode.TODO) {
+            selectedTaskIds.clear()
+            updateSelectionUi()
+            return
+        }
+        selectedTaskIds.removeAll { doc.block(it) !is Task }
+        updateSelectionUi()
+    }
+
+    private fun selectedTasks(): List<Task> {
+        val doc = currentDocument ?: return emptyList()
+        return selectedTaskIds.mapNotNull { doc.block(it) as? Task }.sortedBy { it.startLine }
+    }
+
+    private fun checkSelectedTasks() {
+        val doc = currentDocument ?: return
+        val tasks = selectedTasks()
+        if (tasks.isEmpty()) return
+        val target = if (tasks.all { it.isChecked }) TaskStates.UNCHECKED_CHAR else doc.dominantCheckedChar
+        applyPending(EditEngine.pendingSetTasksState(doc, tasks.map { it.id }, target))
+    }
+
+    private fun deleteSelectedTasks() {
+        val doc = currentDocument ?: return
+        val tasks = selectedTasks()
+        if (tasks.isEmpty()) return
+        if (applyPending(EditEngine.pendingDeleteTasks(doc, tasks.map { it.id }))) {
+            clearSelection()
+        }
+    }
+
+    private fun indentSelectedTasks() {
+        val doc = currentDocument ?: return
+        val tasks = selectedTasks()
+        if (tasks.isEmpty()) return
+        applyPending(EditEngine.pendingIndentTasks(doc, tasks.map { it.id }))
+    }
+
+    private fun outdentSelectedTasks() {
+        val doc = currentDocument ?: return
+        val tasks = selectedTasks()
+        if (tasks.isEmpty()) return
+        applyPending(EditEngine.pendingOutdentTasks(doc, tasks.map { it.id }))
     }
 
     private fun setTitleText(name: String?) {
@@ -909,6 +1300,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun loadDocument(uri: Uri) {
         cancelInlineEdit()
+        clearSelection()
+        cancelRawTimers()
         currentDocument = null
         currentSectionIndex = null
         hideUndoPill()
@@ -925,6 +1318,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun showEmptyState() {
         cancelInlineEdit()
+        clearSelection()
+        cancelRawTimers()
+        rawDirty = false
+        rawConflict = false
         currentDocument = null
         currentSectionIndex = null
         hideUndoPill()
@@ -953,8 +1350,19 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             reason == DocumentUpdateReason.EXTERNAL_CHANGE ||
             reason == DocumentUpdateReason.CONFLICT_REFRESH
         ) {
+            if (reason == DocumentUpdateReason.LOADED && isRawEditActive()) {
+                setRawEditorFromDocument(document)
+                documentView.setDocument(document)
+                emptyView.visibility = View.GONE
+                documentPlaceholder.visibility = View.GONE
+                updateModeUi()
+                return
+            }
             hideUndoPill()
             cancelInlineEdit()
+            if (selectedTaskIds.isNotEmpty()) {
+                selectedTaskIds.clear()
+            }
         }
         val maxSection = maxOf(0, document.sections.lastIndex)
         currentSectionIndex = currentSectionIndex?.coerceIn(0, maxSection)
@@ -963,10 +1371,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         setTitleText(name)
         emptyView.visibility = View.GONE
         documentPlaceholder.visibility = View.GONE
-        documentScroll.visibility = View.VISIBLE
+        documentScroll.visibility = if (isRawEditActive()) View.GONE else View.VISIBLE
         val keepScroll = documentView.hasDocument() && reason != DocumentUpdateReason.LOADED
         val savedScroll = documentScroll.scrollY
         documentView.setDocument(document)
+        if (reason == DocumentUpdateReason.EDIT_APPLIED) pruneSelection()
         updateModeUi()
         documentScroll.post {
             documentScroll.scrollTo(0, if (keepScroll) savedScroll else 0)
@@ -1011,8 +1420,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     override fun onTaskClick(task: Task) {
-        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
+        if (contentMode == ContentMode.TODO && selectedTaskIds.isNotEmpty()) {
+            toggleSelection(task.id)
+            return
+        }
         val document = currentDocument ?: return
         updateSectionForBlock(document, task.id)
         val nextState = when {
@@ -1027,22 +1439,47 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
+    override fun onTaskCheckboxClick(task: Task) {
+        if (inlineEditor != null) commitInlineEdit()
+        val document = currentDocument ?: return
+        updateSectionForBlock(document, task.id)
+        val group = if (contentMode == ContentMode.TODO && selectedTaskIds.isNotEmpty() && task.id in selectedTaskIds) {
+            selectedTaskIds.mapNotNull { document.block(it) as? Task }.map { it.id }
+        } else {
+            null
+        }
+        showStatePicker(task, document, group)
+    }
+
+    override fun onTaskTextLongPress(task: Task) {
+        if (inlineEditor != null) commitInlineEdit()
+        if (contentMode != ContentMode.TODO) return
+        val doc = currentDocument ?: return
+        if (doc.block(task.id) !is Task) return
+        selectedTaskIds.add(task.id)
+        updateSelectionUi()
+    }
+
     override fun onItemTextClick(item: ListItem) {
-        if (viewMode == ViewMode.ALL) return
+        if (contentMode != ContentMode.TODO || !editMode) return
+        if (item is Task && selectedTaskIds.isNotEmpty()) {
+            toggleSelection(item.id)
+            return
+        }
         val document = currentDocument ?: return
         updateSectionForBlock(document, item.id)
         startInlineEdit(item.id)
     }
 
     override fun onHeadingTitleClick(heading: Heading) {
-        if (viewMode == ViewMode.ALL) return
+        if (contentMode != ContentMode.TODO || !editMode) return
+        clearSelection()
         val document = currentDocument ?: return
         updateSectionForBlock(document, heading.id)
         startInlineEdit(heading.id)
     }
 
     override fun onHeadingClick(heading: Heading) {
-        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
         val document = currentDocument ?: return
         updateSectionForBlock(document, heading.id)
@@ -1072,7 +1509,6 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     override fun onRowSwipeDelete(row: DocumentRow) {
-        if (viewMode == ViewMode.ALL) return
         if (inlineEditor != null) commitInlineEdit()
         val document = currentDocument ?: return
         updateSectionForRow(document, row)
@@ -1113,10 +1549,18 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
-    override fun onChunkReorderDrop(sourceChunkIndex: Int, targetChunkIndex: Int, after: Boolean) {
+    override fun onGroupReorderDrop(blockIds: List<Int>, position: DropPosition) {
         if (inlineEditor != null) commitInlineEdit()
-        val document = currentDocument ?: return
-        applyPending(EditEngine.pendingMoveChunk(document, sourceChunkIndex, targetChunkIndex, after))
+        val doc = currentDocument ?: return
+        val targetId = when (position) {
+            is DropPosition.Before -> position.targetId
+            is DropPosition.After -> position.targetId
+            is DropPosition.ChildOf -> return
+        }
+        val after = position is DropPosition.After
+        if (applyPending(EditEngine.pendingMoveTaskGroup(doc, blockIds, targetId, after))) {
+            clearSelection()
+        }
     }
 
     override fun onLinkClick(url: String) {
@@ -1550,7 +1994,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     private fun startInlineEdit(blockId: Int) {
-        if (viewMode == ViewMode.ALL) return
+        if (contentMode != ContentMode.TODO || !editMode) return
         val doc = currentDocument ?: return
         val block = doc.block(blockId) ?: return
         if (block !is Heading && block !is Task) return
@@ -1659,6 +2103,21 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             cancelInlineEdit()
             return
         }
+        if (isRawEditActive()) {
+            leaveRawEditThen {
+                editMode = false
+                prefs.editMode = false
+                stateDialog?.dismiss()
+                stateDialog = null
+                updateModeUi()
+                applyTheme()
+            }
+            return
+        }
+        if (selectedTaskIds.isNotEmpty()) {
+            clearSelection()
+            return
+        }
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -1692,7 +2151,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         Toast.makeText(this, R.string.restored, Toast.LENGTH_SHORT).show()
     }
 
-    private fun showStatePicker(task: Task, document: ParsedDocument) {
+    private fun showStatePicker(task: Task, document: ParsedDocument, groupIds: List<Int>? = null) {
         val appTheme = themeManager.theme()
         val accent = themeManager.mainAccentArgb()
         val subtext = appTheme.baseArgb(BaseRole.SUBTEXT0)
@@ -1741,9 +2200,15 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             useDefaultMargins = false
         }
         var dialogRef: Dialog? = null
+        val groupTasks = groupIds?.mapNotNull { document.block(it) as? Task }
+        val selectedKind = if (groupTasks != null) {
+            groupTasks.map { it.stateKind }.distinct().singleOrNull()
+        } else {
+            task.stateKind
+        }
         for (kind in StatePickerStyles.states) {
             val style = StateStyles.of(kind)
-            val selected = task.stateKind == kind
+            val selected = selectedKind == kind
             val symbol = StatePickerStyles.symbolLabel(kind)
             val sample = "[$symbol]"
             val cell = LinearLayout(this).apply {
@@ -1789,10 +2254,19 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
                 val newState = kind.canonicalChar
                 dialogRef?.dismiss()
                 stateDialog = null
-                documentView.showOptimisticState(task.id, newState)
-                if (!documentStore.applyPending(EditEngine.pendingSetState(document, task.id, newState))) {
-                    documentView.clearOptimisticStates()
-                    Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
+                if (groupIds != null) {
+                    val tasks = groupIds.mapNotNull { document.block(it) as? Task }
+                    for (t in tasks) documentView.showOptimisticState(t.id, newState)
+                    if (!documentStore.applyPending(EditEngine.pendingSetTasksState(document, groupIds, newState))) {
+                        documentView.clearOptimisticStates()
+                        Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    documentView.showOptimisticState(task.id, newState)
+                    if (!documentStore.applyPending(EditEngine.pendingSetState(document, task.id, newState))) {
+                        documentView.clearOptimisticStates()
+                        Toast.makeText(this, R.string.edit_unavailable, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             val marginH = dp(StatePickerStyles.CELL_MARGIN_H_DP)
@@ -1893,6 +2367,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun openFilePicker() {
         if (inlineEditor != null) commitInlineEdit()
+        if (isRawEditActive()) requestRawSave()
+        clearSelection()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             // text/* first; */* fallback covers providers that report .md as octet-stream or other.
@@ -1965,6 +2441,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun onTitleClick() {
         if (inlineEditor != null) commitInlineEdit()
+        if (isRawEditActive()) requestRawSave()
         val existingPopup = fileSwitcherPopup
         if (existingPopup != null && existingPopup.isShowing) {
             existingPopup.dismiss()
@@ -2079,6 +2556,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     }
 
     private fun selectRecent(entry: RecentFile) {
+        if (isRawEditActive()) requestRawSave()
+        clearSelection()
         val selected = recentFiles.select(entry.uri)
         if (selected == null) {
             Toast.makeText(this, R.string.recent_files_empty, Toast.LENGTH_SHORT).show()
@@ -2109,5 +2588,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     companion object {
         private const val REQUEST_OPEN_DOCUMENT = 1001
         private const val UNDO_PILL_MS = 5_000L
+        private const val RAW_IDLE_MS = 1_500L
+        private const val RAW_MAX_MS = 5_000L
     }
 }

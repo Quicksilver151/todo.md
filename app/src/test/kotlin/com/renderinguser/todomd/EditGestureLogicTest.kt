@@ -447,3 +447,40 @@ class EditGestureLogicTest {
         assertEquals(DropPosition.After(4), overProse.position)
     }
 }
+
+class EditGestureLogicGroupTest {
+    private fun row(id: Int, top: Float, bottom: Float, kind: GestureRowKind = GestureRowKind.TASK, start: Int = id) =
+        GestureRow(id, kind, start, start, 0, 0, 0f, top, bottom)
+
+    @Test
+    fun selectedRowsAreSkippedAndNearestUnselectedTargetChosen() {
+        val rows = listOf(
+            row(0, 0f, 100f),
+            row(1, 100f, 200f),
+            row(2, 200f, 300f),
+            row(3, 300f, 400f),
+        )
+        // b,d selected; drag center over a's top half -> Before a.
+        val up = EditGestureLogic.resolveGroupDrop(rows, setOf(1, 3), listOf(1..1, 3..3), 40f)
+        assertEquals(0, up!!.targetBlockId)
+        assertTrue(up.position is DropPosition.Before)
+        assertEquals(0f, up.indicatorY)
+        // Drag center over a's lower half -> After a.
+        val after = EditGestureLogic.resolveGroupDrop(rows, setOf(1, 3), listOf(1..1, 3..3), 80f)
+        assertEquals(0, after!!.targetBlockId)
+        assertTrue(after.position is DropPosition.After)
+        assertEquals(100f, after.indicatorY)
+    }
+
+    @Test
+    fun descendantsInsideSelectedRangeAreNotTargets() {
+        val rows = listOf(
+            row(0, 0f, 100f, start = 0),
+            row(1, 100f, 200f, start = 1),
+            row(2, 200f, 300f, kind = GestureRowKind.HEADING, start = 2),
+        )
+        // row 0 selected with subtree covering line 1 (child row 1); only heading row 2 is target.
+        val drop = EditGestureLogic.resolveGroupDrop(rows, setOf(0), listOf(0..1), 150f)
+        assertEquals(2, drop!!.targetBlockId)
+    }
+}
