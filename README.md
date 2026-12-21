@@ -4,35 +4,29 @@ todo.md is an ultra-lightweight Android todo app that reads plain Markdown files
 
 ## Showcase
 
-![todo.md Todo view and the 5×4 state picker](art/readme/app/overview.png)
+### Editing, files & settings workflows
 
-*Todo view with mixed task states, alongside the 5×4 state picker for all 20 variant states.*
+![Editing and file workflows](art/readme/app/editing-and-files-workflows.gif)
 
-### Todo & Full Markdown workflows
+*Check items and multi-select a variant, delete items and categories with Undo, switch/forget files, and reorder headings with their content.*
 
-![Todo and Full Markdown workflows](art/readme/app/todo-and-markdown-workflows.gif)
+### Markdown, widget editor & moves
 
-*Switch from Todo view to the continuous Full Markdown view, scroll through tables, callouts and code, then open the full-file raw Markdown editor with syntax colors.*
+![Markdown and widget editor workflows](art/readme/app/markdown-and-widget-workflows.gif)
 
-### Editing & files
-
-![Editing and file workflows](art/readme/app/editing-and-widget-workflows.gif)
-
-*Multi-select from any task row, Check and Delete with Undo, and quick file switching.*
+*Move selected tasks and clumped multi-selections, edit headings and tasks, browse Settings, edit a Markdown table and paragraph, and configure a widget's theme, background color and transparency.*
 
 ### Home-screen widget
 
-<p align="center"><img src="art/readme/widget/toggle.gif" alt="Home-screen widget toggling tasks in place" width="58%"></p>
+<p align="center"><img src="art/readme/widget/usage.gif" alt="Home-screen widget checking tasks and expanding a collapsed heading" width="58%"></p>
 
-*Toggle tasks directly on the widget; progress updates in place without resetting scroll.*
+*Check tasks directly on the widget and tap a collapsed category heading to expand it.*
 
 ### Themes
 
 ![Dark theme families](art/readme/themes/dark-sheet.png)
 
 ![Light theme families](art/readme/themes/light-sheet.png)
-
-<p align="center"><img src="art/readme/themes/picker.png" alt="Settings theme picker" width="42%"></p>
 
 *22 built-in dark and light themes with accent swatches and live previews. The demo documents used for these captures live in [`art/demo/`](art/demo/).*
 
