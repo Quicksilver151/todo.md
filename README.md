@@ -41,17 +41,17 @@ Download the latest APK from the
 
 | File | Notes |
 |---|---|
-| `todo.md-v0.2.0-universal.apk` | **Recommended** — works on all Android architectures (arm64-v8a, armeabi-v7a, x86, x86_64) |
-| `todo.md-v0.2.0-android-arm64-v8a.apk` | Architecture-tagged build (64-bit ARM) |
-| `todo.md-v0.2.0-android-armeabi-v7a.apk` | Architecture-tagged build (32-bit ARM) |
-| `todo.md-v0.2.0-android-x86_64.apk` | Architecture-tagged build (x86_64) |
-| `todo.md-v0.2.0-android-x86.apk` | Architecture-tagged build (x86) |
+| `todo.md-v0.2.1-universal.apk` | **Recommended** — works on all Android architectures (arm64-v8a, armeabi-v7a, x86, x86_64) |
+| `todo.md-v0.2.1-android-arm64-v8a.apk` | Architecture-tagged build (64-bit ARM) |
+| `todo.md-v0.2.1-android-armeabi-v7a.apk` | Architecture-tagged build (32-bit ARM) |
+| `todo.md-v0.2.1-android-x86_64.apk` | Architecture-tagged build (x86_64) |
+| `todo.md-v0.2.1-android-x86.apk` | Architecture-tagged build (x86) |
 
 - Requires **Android 8.0 or newer** (API 26+).
 - Sideload by opening the downloaded APK and allowing installation from your browser/file
   manager, or install over USB:
   ```sh
-  adb install -r todo.md-v0.2.0-universal.apk
+  adb install -r todo.md-v0.2.1-universal.apk
   ```
 - Releases are signed with the project release key; install updates over an existing release
   build normally. Keep the existing app installed when updating.
@@ -60,7 +60,7 @@ Download the latest APK from the
   is optional and only requested when opening Markdown files from a file manager whose
   temporary URI permission cannot be used; you can decline and pick files via SAF instead.
   `RECEIVE_BOOT_COMPLETED` refreshes the home-screen widget after reboot.
-- Verify downloads with `todo.md-v0.2.0-SHA256SUMS.txt` on the release page.
+- Verify downloads with `todo.md-v0.2.1-SHA256SUMS.txt` on the release page.
 - License: [Apache License 2.0](LICENSE). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Build and run
@@ -192,7 +192,10 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
   Markdown Edit.
 - The home-screen widget stays todo-only (it shows only todo items/headings/categories and
   ignores full-Markdown content/callouts/code).
-- **Updating from v0.1.0:** the preferences schema changed (schema 2), so the first v0.2.0
+- **Updating from v0.2.0:** install over the existing v0.2.0 build; preferences and recent
+  files are preserved (preferences schema 2 unchanged). Your Markdown files are never
+  touched.
+- **Updating from v0.1.0:** the preferences schema changed (schema 2), so the first v0.2.x
   launch resets app preferences once to defaults (Mocha + lavender, Todo View, empty recent
   list); your Markdown files are never touched.
 

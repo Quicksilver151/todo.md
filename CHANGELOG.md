@@ -3,6 +3,48 @@
 All notable changes to todo.md are documented here. Releases follow
 [Semantic Versioning](https://semver.org/) with tags `vMAJOR.MINOR.PATCH`.
 
+## [v0.2.1] - 2026-12-21
+
+### Features
+- **Decluttered ribbon & file actions:** removed the folder icon (the ribbon keeps content
+  toggle, View/Edit toggle and settings); the quick-switch file list now ends with a
+  two-column `+ select file` / `+ create file` footer with ripple touch feedback. Both
+  system pickers start at internal-storage root instead of Documents, and `+ create file`
+  creates a new empty Markdown file (`untitled.md` by default) and opens it as current.
+- **New top-bar icons:** Full Markdown mode uses a folded-corner document icon with two text
+  lines (second shorter); View mode uses a filled open-book icon; Edit keeps the pencil.
+- **Ripple touch feedback:** pressing and holding a task or heading row spreads a light
+  ripple from the touch point across the row and keeps it lit until release, matching the
+  recent-files list; scrolling/swiping/dragging cancels it.
+- **Widget device polish:** per-widget editor chrome follows the app theme while the sample
+  preview and swatch palette follow the widget theme; swatches now include background
+  colors (Crust, Mantle, Base, Surface 0–2, Overlay 0) beside the 14 accents in an aligned
+  7-column grid; transparency checkerboard uses fixed neutral grays.
+
+### Fixes
+- Custom group drag keeps moved tasks selected after drop (no-op retains selection; Undo
+  clears it).
+- Auto-dimming themed scrollbar in rendered and raw editor views: invisible at rest, dim
+  while scrolling, full opacity while pressed/dragged, auto-hide after ~500 ms; reserved
+  right-edge lane clear of the Todo Edit reorder handle; horizontal right-edge Back swipes
+  no longer activate it.
+- Multi-select Delete is available only in Todo Edit; Check/Uncheck uses a square-checkbox
+  icon; Indent/Outdent use clearer bold-arrow/three-line icons.
+- Runtime dialogs, grabber context menus, the file switcher and the per-widget theme picker
+  follow the active theme with MANTLE backgrounds and global roundness; grabber menu rows
+  carry action icons; file switcher casts the same bottom-only shadow as the ribbon.
+- Both **H+** and **+** FABs use the active accent color.
+- Each file remembers its last scroll position across file switches and app relaunches in
+  both rendered and raw editor modes.
+- Default corner roundness is now **8 dp**.
+- App Settings no longer contains widget controls; its Widget section is a note pointing to
+  each widget's own settings on the home screen.
+- Widget category collapse, transparent/custom background, resize, fallback and per-widget
+  theme/file behavior verified on device.
+
+### Updating
+- v0.2.0 → v0.2.1 needs no preference reset; install over the existing build.
+
 ## [v0.2.0] - 2026-12-21
 
 ### Features
