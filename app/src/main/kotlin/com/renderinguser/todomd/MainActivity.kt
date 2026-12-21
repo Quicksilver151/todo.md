@@ -34,6 +34,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -139,6 +140,8 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private var rawMaxRunnable: Runnable? = null
     private var rawMaxScheduled = false
     private var rawHighlighting = false
+    private var rawAnchorOffset = -1
+    private var rawAnchorLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private val rawAppliedSpans = ArrayList<Any>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -669,11 +672,17 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 if (rawSuppressWatcher || rawHighlighting || !isRawEditActive()) return
+                clearRawAnchorPending()
                 rawDirty = true
                 if (!rawConflict) scheduleRawAutoSave()
                 applyRawHighlighting()
             }
         })
+
+        rawEditor.setOnTouchListener { _, _ ->
+            clearRawAnchorPending()
+            false
+        }
 
         contentFrame.addView(emptyView)
         contentFrame.addView(documentPlaceholder)
@@ -895,10 +904,29 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             null
         }
 
-    private fun restoreAnchor(anchor: DocumentScrollAnchor?) {
-        if (anchor != null) {
-            documentView.post { documentView.restoreScrollAnchor(anchor, documentScroll) }
+    private fun restoreAnchor(anchor: DocumentScrollAnchor?, onDone: (() -> Unit)? = null) {
+        if (anchor == null) {
+            onDone?.invoke()
+            return
         }
+        val target = documentView
+        val scroll = documentScroll
+        // Wait for the post-mode-change layout pass; scrolling before ScrollView's child is
+        // re-measured would clamp the target to the previous mode's shorter content height.
+        val observer = target.viewTreeObserver
+        val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (target.viewTreeObserver.isAlive) {
+                    target.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                } else if (observer.isAlive) {
+                    observer.removeOnGlobalLayoutListener(this)
+                }
+                target.restoreScrollAnchor(anchor, scroll)
+                onDone?.invoke()
+            }
+        }
+        target.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        target.requestLayout()
     }
 
     private fun toggleContentMode() {
@@ -969,6 +997,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
     private fun enterRawEdit(anchor: DocumentScrollAnchor?) {
         val doc = currentDocument ?: return
         cancelRawTimers()
+        clearRawAnchorPending()
         rawSuppressWatcher = true
         rawEditor.setText(RawEditorText.displayText(doc.source))
         rawSuppressWatcher = false
@@ -984,10 +1013,11 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         rawEditor.visibility = View.VISIBLE
         documentScroll.visibility = View.GONE
         rawEditor.requestFocus()
+        val anchorLine = anchor?.line ?: 0
         rawEditor.post {
             if (!isRawEditActive()) return@post
-            val line = anchor?.line ?: 0
-            scrollRawEditorToLine(line)
+            val offset = scrollRawEditorToLine(anchorLine)
+            if (offset >= 0) attachRawAnchorListener(offset)
             val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.showSoftInput(rawEditor, InputMethodManager.SHOW_IMPLICIT)
         }
@@ -995,6 +1025,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
 
     private fun setRawEditorFromDocument(doc: ParsedDocument) {
         cancelRawTimers()
+        clearRawAnchorPending()
         rawSuppressWatcher = true
         rawEditor.setText(RawEditorText.displayText(doc.source))
         rawSuppressWatcher = false
@@ -1126,8 +1157,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         }
     }
 
-    private fun scrollRawEditorToLine(line: Int) {
-        val text = rawEditor.text?.toString() ?: return
+    private fun lineStartOffset(text: String, line: Int): Int {
         var remaining = line.coerceAtLeast(0)
         var offset = 0
         var idx = 0
@@ -1142,9 +1172,51 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
             idx++
         }
         if (remaining > 0) offset = text.length
+        return offset.coerceIn(0, text.length)
+    }
+
+    private fun scrollRawEditorToLine(line: Int): Int {
+        val text = rawEditor.text?.toString() ?: return -1
+        val safeOffset = lineStartOffset(text, line)
+        rawEditor.setSelection(safeOffset)
+        applyRawAnchorScroll(safeOffset)
+        return safeOffset
+    }
+
+    private fun applyRawAnchorScroll(offset: Int) {
+        val length = rawEditor.text?.length ?: return
+        val safeOffset = offset.coerceIn(0, length)
         val layout = rawEditor.layout ?: return
-        val visLine = layout.getLineForOffset(offset.coerceIn(0, text.length))
+        val visLine = layout.getLineForOffset(safeOffset)
         rawEditor.scrollTo(0, layout.getLineTop(visLine).coerceAtLeast(0))
+    }
+
+    private fun attachRawAnchorListener(offset: Int) {
+        clearRawAnchorPending()
+        rawAnchorOffset = offset
+        val vto = rawEditor.viewTreeObserver
+        val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (rawAnchorOffset < 0 || !isRawEditActive()) {
+                    clearRawAnchorPending()
+                    return
+                }
+                rawEditor.post {
+                    if (rawAnchorOffset == offset && isRawEditActive()) applyRawAnchorScroll(offset)
+                }
+            }
+        }
+        rawAnchorLayoutListener = listener
+        vto.addOnGlobalLayoutListener(listener)
+    }
+
+    private fun clearRawAnchorPending() {
+        rawAnchorOffset = -1
+        val listener = rawAnchorLayoutListener ?: return
+        rawAnchorLayoutListener = null
+        if (::rawEditor.isInitialized && rawEditor.viewTreeObserver.isAlive) {
+            rawEditor.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+        }
     }
 
     private fun rawTopSourceLine(): Int {
@@ -1281,6 +1353,7 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val changed = rawSessionChanged && before != null && after != null &&
             before.render() != after.render()
         cancelRawTimers()
+        clearRawAnchorPending()
         val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(rawEditor.windowToken, 0)
         rawEditor.clearFocus()
@@ -1306,11 +1379,10 @@ class MainActivity : Activity(), DocumentStore.Listener, DocumentView.Listener {
         val completeExit = {
             val info = finishRawEditSession()
             onDone()
-            documentView.post {
-                documentView.restoreScrollAnchor(DocumentScrollAnchor(info.line, 0), documentScroll)
-            }
-            if (info.changed && info.before != null && info.after != null) {
-                showUndoPill(info.before, info.after, R.string.edited_undo)
+            restoreAnchor(DocumentScrollAnchor(info.line, 0)) {
+                if (info.changed && info.before != null && info.after != null) {
+                    showUndoPill(info.before, info.after, R.string.edited_undo)
+                }
             }
         }
         if (rawConflict) {
