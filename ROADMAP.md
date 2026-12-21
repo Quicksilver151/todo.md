@@ -2297,11 +2297,25 @@ migration). See `PLAN.md` §1, §4.6, §5, §6.3–6.4, §7.1–7.5, §8, §9, �
       `build/device-qa/20261221-125522` (PASS). Demo/test files removed, prefs cleaned and
       reopened `/sdcard/Sync/todo.md` read-only (md5 unchanged
       `fed04f9fd96276faf4f9f118f5d04d67`).
-- [ ] **R18.13** v0.2.0 release: bump `versionName="0.2.0"` / `versionCode=2`, final
+- [x] **R18.13** v0.2.0 release: bump `versionName="0.2.0"` / `versionCode=2`, final
       CHANGELOG/README/ROADMAP sync, build signed release APKs + SHA256SUMS via
       `scripts/release-build.sh`, verify signatures/permissions/size, tag `v0.2.0` and
       publish GitHub release per owner v0.2.0 directive; re-download assets verify checksums/
       cert and record release URL/hashes.
+      **Verified 2026-12-21:** version bumped to `0.2.0` / code `2` (9c67492); 315 tests pass
+      in release build; `scripts/release-build.sh` built five signed APKs (universal +
+      `android-arm64-v8a`, `android-armeabi-v7a`, `android-x86_64`, `android-x86`), each
+      244,318 B (≤500 KB), permissions only `RECEIVE_BOOT_COMPLETED` +
+      `MANAGE_EXTERNAL_STORAGE`, `aapt2` badging versionCode 2/versionName 0.2.0, 92 entries
+      (`unzip -l`); `apksigner` cert `CN=todo.md, OU=Release, O=todo.md, C=MY` SHA-256
+      `8e2244455c2a262120eb5aba6129bc474d7af5fbe0cfc3b6d766eb11ead8951e`;
+      `SHA256SUMS` all five APKs
+      `4b87f83c6c5933b91e1b905c1d5e22296cc05bb664d2379357a24dc3c085bf99`. Annotated tag
+      `v0.2.0` pushed; GitHub release published (not draft/prerelease):
+      https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.0 with all six assets.
+      Re-downloaded all assets to `/tmp/v020-download`: `sha256sum -c` all OK, apksigner cert
+      verified. Signed release APK not installed over the debug build on RFCTA0B77ZW to
+      preserve device app/widget state (host signature/badging verification recorded).
 
 **Exit criteria:** Card view/chunks are gone; two independent mode buttons/prefs work with
 schema reset; continuous Full Markdown View renders all content with properly wrapped/aligned
