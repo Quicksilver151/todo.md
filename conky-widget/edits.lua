@@ -42,6 +42,27 @@ function M.apply_toggle(data, task)
   return Parser.render_source(src)
 end
 
+-- Set a task's state character directly (variant picker) with the same stale-safe
+-- verification as toggle: cached raw line and old state must still match.
+function M.apply_set_state(data, task, new_state)
+  if type(new_state) ~= "string" or #new_state ~= 1 then return nil end
+  if not Parser.STATE_CHARS:find(new_state, 1, true) then return nil end
+  local src = load_lines(data)
+  if not src then return nil end
+  local line = src.lines[task.line]
+  if not line or line.text ~= task.raw_line then return nil end
+  local pos = task.state_pos
+  if not pos or byte_at(line.text, pos) ~= string.byte(task.state) then return nil end
+  if new_state ~= task.state then
+    local text = line.text
+    src.lines[task.line] = {
+      text = sub0(text, 0, pos) .. new_state .. sub0(text, pos + 1, #text),
+      eol = line.eol,
+    }
+  end
+  return Parser.render_source(src)
+end
+
 -- Toggle a heading's `# >` collapse flag. Mirrors core EditEngine.setCollapsed:
 -- collapsing inserts ">" (+ space) just before the title; expanding removes the ">" and
 -- its adjacent space; when the heading has no title, collapsing inserts " >" for exact

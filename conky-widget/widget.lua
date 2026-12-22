@@ -15,6 +15,8 @@ local DEFAULTS = {
   font_size = 11,
   width_chars = 32,
   height_chars = 16,
+  popup_background = "#181825",
+  popup_background_opacity = 0,
   foreground = "#cdd6f4",
   muted = "#a6adc8",
   dim = "#9399b2",
@@ -31,7 +33,7 @@ local DEFAULTS = {
 }
 
 local COLOR_KEYS = {
-  "foreground", "muted", "dim", "accent",
+  "popup_background", "foreground", "muted", "dim", "accent",
   "red", "orange", "yellow", "green", "teal", "blue", "light_blue", "purple", "pink",
 }
 
@@ -75,6 +77,10 @@ local function coerce_config(env)
   if cfg.width_chars < 8 then cfg.width_chars = DEFAULTS.width_chars end
   cfg.height_chars = math.floor(tonumber(env.height_chars) or DEFAULTS.height_chars)
   if cfg.height_chars < 3 then cfg.height_chars = DEFAULTS.height_chars end
+  local popup_opacity = tonumber(env.popup_background_opacity)
+    or DEFAULTS.popup_background_opacity
+  if popup_opacity < 0 then popup_opacity = 0 elseif popup_opacity > 100 then popup_opacity = 100 end
+  cfg.popup_background_opacity = popup_opacity
   for _, key in ipairs(COLOR_KEYS) do
     local value = env[key]
     if is_hex_color(value) then cfg[key] = value:lower() else cfg[key] = DEFAULTS[key] end
@@ -458,6 +464,15 @@ local STATE_STYLE = {
 
 local HEADING_COLOR = { "red", "orange", "yellow", "green", "light_blue", "purple" }
 
+-- The Android app's 20 variant states (UNCHECKED/CHECKED are omitted; left click toggles).
+local PICKER_STATES = {
+  "/", "-", "i", "?", "l",
+  ">", "<", "f", "c", "p",
+  "I", "*", "k", "d", "u",
+  "w", '"', "!", "b", "S",
+}
+local PICKER_COLS, PICKER_ROWS = 5, 4
+
 local function row_height(row)
   if row.kind == "category" then return M.category_h end
   if row.kind == "fallback" then return M.fallback_h end
@@ -480,11 +495,12 @@ local state = {
   tick = 0,
   win_w = 0,
   win_h = 0,
-  hits = { check = {}, category = {}, refresh = nil },
-  pointer = nil,
+  hits = { check = {}, category = {}, refresh = nil, title = nil },
+  popup = nil,
 }
 
 local function reload_state()
+  state.popup = nil
   state.path = expand_home(CFG.todo_file)
   state.file_name = basename(state.path)
   state.snapshot = nil
@@ -528,6 +544,40 @@ local function rows_viewport(inner)
   local y0 = inner.y0 + M.header_h
   if y0 > inner.y1 then y0 = inner.y1 end
   return { x0 = inner.x0, y0 = y0, x1 = inner.x1, y1 = inner.y1, w = inner.w, h = inner.y1 - y0 }
+end
+
+local function popup_layout(win_w, win_h)
+  local inner = inner_metrics(win_w, win_h)
+  local view = rows_viewport(inner)
+  if inner.w <= 0 or view.h <= 0 then return nil end
+  local pad = dp(6)
+  local gap = dp(3)
+  local cell_w = math.floor((inner.w - 2 * pad - gap * (PICKER_COLS - 1)) / PICKER_COLS)
+  local cell_h = math.floor((view.h - 2 * pad - gap * (PICKER_ROWS - 1)) / PICKER_ROWS)
+  if cell_w > dp(54) then cell_w = math.floor(dp(54)) end
+  if cell_h > dp(56) then cell_h = math.floor(dp(56)) end
+  if cell_w < dp(14) or cell_h < dp(14) then return nil end
+  local grid_w = cell_w * PICKER_COLS + gap * (PICKER_COLS - 1)
+  local grid_h = cell_h * PICKER_ROWS + gap * (PICKER_ROWS - 1)
+  local total_w = grid_w + 2 * pad
+  local total_h = grid_h + 2 * pad
+  local x0 = inner.x0 + (inner.w - total_w) / 2
+  local y0 = view.y0 + math.max(0, (view.h - total_h) / 2)
+  local cells = {}
+  for i = 1, #PICKER_STATES do
+    local col = (i - 1) % PICKER_COLS
+    local row = math.floor((i - 1) / PICKER_COLS)
+    local cx = x0 + pad + col * (cell_w + gap)
+    local cy = y0 + pad + row * (cell_h + gap)
+    cells[#cells + 1] = {
+      char = PICKER_STATES[i],
+      x1 = cx, y1 = cy, x2 = cx + cell_w, y2 = cy + cell_h,
+    }
+  end
+  return {
+    rect = { x1 = x0, y1 = y0, x2 = x0 + total_w, y2 = y0 + total_h },
+    cells = cells, cell_w = cell_w, cell_h = cell_h,
+  }
 end
 
 local function content_height()
@@ -597,14 +647,15 @@ end
 local function handle_click(x, y)
   if state.win_w <= 0 or state.win_h <= 0 then return end
   local inner = inner_metrics(state.win_w, state.win_h)
-  if x < inner.x0 or x > inner.x1 or y < inner.y0 or y > inner.y1 then
-    open_file()
-    return
-  end
+  if x < inner.x0 or x > inner.x1 or y < inner.y0 or y > inner.y1 then return end
   local hits = state.hits
   if hits.refresh and point_in(hits.refresh, x, y) then
     reload_state()
     clamp_scroll()
+    return
+  end
+  if hits.title and point_in(hits.title, x, y) then
+    open_file()
     return
   end
   local view = rows_viewport(inner)
@@ -622,7 +673,6 @@ local function handle_click(x, y)
       end
     end
   end
-  open_file()
 end
 
 local function scroll_by(delta)
@@ -631,11 +681,54 @@ local function scroll_by(delta)
   state.last_scroll_time = os.time()
 end
 
+local function choose_state(task, new_state)
+  if task.state ~= new_state then
+    local data = Edits.read_file(state.path)
+    if data then
+      local new_data = Edits.apply_set_state(data, task, new_state)
+      if new_data then Edits.write_file(state.path, new_data) end
+    end
+  end
+  reload_state()
+  clamp_scroll()
+end
+
+local function checkbox_at(x, y)
+  if state.win_w <= 0 or state.win_h <= 0 then return nil end
+  local inner = inner_metrics(state.win_w, state.win_h)
+  if x < inner.x0 or x > inner.x1 or y < inner.y0 or y > inner.y1 then return nil end
+  local view = rows_viewport(inner)
+  if y < view.y0 or y > view.y1 then return nil end
+  for i = 1, #state.hits.check do
+    if point_in(state.hits.check[i], x, y) then return state.hits.check[i].target end
+  end
+  return nil
+end
+
+local function open_popup(task)
+  if popup_layout(state.win_w, state.win_h) then
+    state.popup = { task = task }
+  end
+end
+
+local function handle_popup_click(x, y)
+  local pop = state.popup
+  if not pop then return end
+  state.popup = nil
+  local lay = popup_layout(state.win_w, state.win_h)
+  if not lay then return end
+  for i = 1, #lay.cells do
+    local cell = lay.cells[i]
+    if point_in(cell, x, y) then
+      choose_state(pop.task, cell.char)
+      return
+    end
+  end
+end
+
 -- ============================================================================
 -- Native Conky mouse hook (X11/XInput2; Conky >= 1.23.0)
 -- ============================================================================
-
-local DRAG_THRESHOLD = 5
 
 function conky_mouse(ev)
   if type(ev) ~= "table" then return false end
@@ -644,49 +737,36 @@ function conky_mouse(ev)
   local y = tonumber(ev.y) or 0
 
   if etype == "button_down" then
-    if ev.button == "left" then
-      state.pointer = {
-        down = true, dragging = false,
-        start_x = x, start_y = y, last_x = x, last_y = y,
-      }
-    end
-    return true
-  elseif etype == "mouse_move" then
-    local p = state.pointer
-    if p and p.down then
-      local dx = x - p.last_x
-      local dy = y - p.last_y
-      p.last_x, p.last_y = x, y
-      if not p.dragging then
-        if math.abs(x - p.start_x) >= DRAG_THRESHOLD or
-            math.abs(y - p.start_y) >= DRAG_THRESHOLD then
-          p.dragging = true
-          local total_dy = y - p.start_y
-          if total_dy ~= 0 then scroll_by(-total_dy) end
-        end
-      elseif dy ~= 0 then
-        scroll_by(-dy)
+    if ev.button == "right" then
+      if state.popup then
+        state.popup = nil
+      else
+        local task = checkbox_at(x, y)
+        if task then open_popup(task) else open_file() end
       end
     end
     return true
   elseif etype == "button_up" then
     if ev.button == "left" then
-      local p = state.pointer
-      state.pointer = nil
-      if p and p.down and not p.dragging then handle_click(x, y) end
+      if state.popup then
+        handle_popup_click(x, y)
+      else
+        handle_click(x, y)
+      end
     end
     return true
   elseif etype == "mouse_scroll" then
+    if state.popup then
+      state.popup = nil
+      return true
+    end
     if ev.direction == "up" then
       scroll_by(-M.wheel_step)
     elseif ev.direction == "down" then
       scroll_by(M.wheel_step)
     end
     return true
-  elseif etype == "mouse_leave" then
-    state.pointer = nil
-    return true
-  elseif etype == "mouse_enter" then
+  elseif etype == "mouse_move" or etype == "mouse_leave" or etype == "mouse_enter" then
     return true
   end
   return false
@@ -705,6 +785,9 @@ local function draw_header(cr, row_y, row_h, inner)
   set_font(cr, M.title_px, true)
   local title_w = text_width(cr, title)
   draw_line_text(cr, title, inner.x0, center_y, COLORS.accent, 1)
+  hits.title = {
+    x1 = inner.x0, y1 = row_y, x2 = inner.x0 + title_w, y2 = row_y + content_h,
+  }
 
   local btn = M.refresh_hit
   local bx = inner.x1 - btn
@@ -743,7 +826,7 @@ local function draw_category(cr, row, row_y, row_h, inner)
   local shown, sw = ellipsize(cr, row.title, inner.x1 - text_x)
   draw_line_text(cr, shown, text_x, center_y, color, 1)
   state.hits.category[#state.hits.category + 1] = {
-    x1 = text_x, y1 = content_top, x2 = text_x + sw, y2 = content_top + content_h,
+    x1 = inner.x0, y1 = content_top, x2 = text_x + sw, y2 = content_top + content_h,
     target = row,
   }
 end
@@ -787,6 +870,41 @@ local function draw_fallback(cr, row, row_y, row_h, inner)
   end
 end
 
+local function draw_popup(cr, lay, task)
+  local rect = lay.rect
+  if CFG.popup_background_opacity > 0 then
+    local w = rect.x2 - rect.x1
+    local h = rect.y2 - rect.y1
+    rounded_rect_path(cr, rect.x1, rect.y1, w, h, dp(8))
+    set_color(cr, COLORS.popup_background, CFG.popup_background_opacity / 100)
+    cairo_fill(cr)
+  end
+  local label_h = M.progress_px + dp(2)
+  local icon_size = math.min(dp(26), lay.cell_w - dp(4), lay.cell_h - label_h)
+  if icon_size < dp(8) then icon_size = dp(8) end
+  for i = 1, #lay.cells do
+    local cell = lay.cells[i]
+    local style = STATE_STYLE[cell.char]
+    local selected = task.state == cell.char
+    local center_x = (cell.x1 + cell.x2) / 2
+    local top = cell.y1 + math.max(0, (lay.cell_h - icon_size - label_h) / 2)
+    local icon_x = center_x - icon_size / 2
+    if selected then
+      local ring = icon_size + dp(4)
+      rounded_rect_path(cr, center_x - ring / 2, top - dp(2), ring, ring, dp(4))
+      set_color(cr, COLORS.accent, 1)
+      cairo_set_line_width(cr, math.max(1, dp(1.5)))
+      cairo_stroke(cr)
+    end
+    draw_icon(cr, style.icon, icon_x, top, icon_size, COLORS[style.color], 1)
+    set_font(cr, M.progress_px, true)
+    local sym = cell.char
+    local sw = text_width(cr, sym)
+    draw_line_text(cr, sym, center_x - sw / 2, top + icon_size + label_h / 2,
+      selected and COLORS.accent or COLORS.muted, 1)
+  end
+end
+
 local function draw_scrollbar(cr, inner, max_scroll)
   if max_scroll <= 0 then return end
   local view = rows_viewport(inner)
@@ -819,7 +937,7 @@ local function draw_widget(win)
 
   local inner = inner_metrics(w, h)
   local scroll = state.scroll
-  state.hits = { check = {}, category = {}, refresh = nil }
+  state.hits = { check = {}, category = {}, refresh = nil, title = nil }
 
   local view = rows_viewport(inner)
   if inner.w > 0 and inner.h > 0 then
@@ -832,6 +950,8 @@ local function draw_widget(win)
       cairo_restore(cr)
     end
 
+    local popup = state.popup and popup_layout(w, h) or nil
+    if state.popup and not popup then state.popup = nil end
     if view.h > 0 then
       cairo_save(cr)
       cairo_rectangle(cr, view.x0, view.y0, view.w, view.h)
@@ -841,7 +961,8 @@ local function draw_widget(win)
         local row = state.rows[i]
         local rh = row_height(row)
         local y = view.y0 + content_y - scroll
-        if y + rh >= view.y0 and y <= view.y1 then
+        local hidden = popup ~= nil and y < popup.rect.y2 and y + rh > popup.rect.y1
+        if not hidden and y + rh >= view.y0 and y <= view.y1 then
           if row.kind == "category" then
             draw_category(cr, row, y, rh, inner)
           elseif row.kind == "fallback" then
@@ -858,7 +979,12 @@ local function draw_widget(win)
 
   local max_scroll = content_height() - view.h
   if max_scroll < 0 then max_scroll = 0 end
-  draw_scrollbar(cr, inner, max_scroll)
+  local popup = state.popup and popup_layout(w, h) or nil
+  if popup then
+    draw_popup(cr, popup, state.popup.task)
+  else
+    draw_scrollbar(cr, inner, max_scroll)
+  end
 
   cairo_destroy(cr)
 end

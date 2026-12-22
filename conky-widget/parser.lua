@@ -5,6 +5,7 @@
 local M = {}
 
 local STATE_CHARS = " xX/><-?!*\"lbiSIpcfkwud"
+M.STATE_CHARS = STATE_CHARS
 
 local function is_state_byte(b)
   return b ~= nil and string.find(STATE_CHARS, string.char(b), 1, true) ~= nil
