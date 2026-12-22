@@ -188,6 +188,18 @@ local b_target = nil
 for _, r in ipairs(b_snap.rows) do if r.kind == "task" and r.line == brow.line then b_target = r end end
 eq(Edits.apply_toggle(b_once, b_target), upper_doc, "uppercase toggle round trip")
 
+-- 5c. Variant-picker set-state edit: exact byte replace, same-state no-op, stale guard.
+local set_doc = "## S\n- [ ] a\n- [x] b\n- [ ] c\n"
+local _, set_snap = snapshot_rows(set_doc)
+local set_row = set_snap.rows[2]
+eq(Edits.apply_set_state(set_doc, set_row, "/"),
+  "## S\n- [/] a\n- [x] b\n- [ ] c\n", "set state exact")
+eq(Edits.apply_set_state(set_doc, set_row, " "), set_doc, "set same state no-op")
+check(Edits.apply_set_state(set_doc, set_row, "Z") == nil, "set invalid state rejected")
+check(Edits.apply_set_state(set_doc, set_row, "//") == nil, "set multichar rejected")
+local stale_set = set_doc:gsub("%- %[ %] a", "- [x] a", 1)
+check(Edits.apply_set_state(stale_set, set_row, "/") == nil, "set stale raw line rejected")
+
 -- 6. BOM + CRLF + no final newline preserved byte-for-byte except the single state char.
 local crlf = "\239\187\191# H\r\n\r\n- [ ] a\r\n- [x] b"
 local crlf_rows, crlf_snap = snapshot_rows(crlf)
