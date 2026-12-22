@@ -4,7 +4,7 @@ A self-contained Linux desktop companion for todo.md. It mirrors the Android
 home-screen widget as a sticky, transparent **text-only** overlay (no background card):
 the same header/progress/refresh row, every task in document order, collapsible color-coded
 categories, all 22 state icons, and stale-safe click edits to the same Markdown file.
-Clicking any non-control/empty area opens the file in Neovide by default.
+Right-clicking anywhere on the widget opens the file in Neovide by default.
 
 Everything lives in this folder. It does not use the Android app, `:core`, a JVM, themes,
 a settings screen, helper processes, or the network.
@@ -50,13 +50,15 @@ one widget instance is supported.
 | Variable | Default | Meaning |
 |---|---|---|
 | `todo_file` | `"~/todo.md"` | Markdown file to show; `~/` expands to `$HOME`. |
-| `open_command` | `"neovide"` | Command for non-control/empty-area clicks; the file path is appended and run in the background. Empty means no-op. Example: `"kitty nvim"` for terminal Neovim. |
+| `open_command` | `"neovide"` | Command for right-clicks anywhere on the widget; the file path is appended and run in the background. Empty means no-op. Example: `"kitty nvim"` for terminal Neovim. |
 | `font_family` | `"Hack Nerd Font"` | Font for text and icon scale (the terminal's font). |
 | `font_size` | `11` | Base task text size in points, matching kitty's font size. Title/category/progress use the Android 16/18/11 vs 14 ratios. |
 | `width_chars` | `32` | Widget width in characters of the configured font. |
 | `height_chars` | `16` | Widget height in text rows; content scrolls inside. |
 | `position` | `"top_right"` | Any Conky alignment: `top_left`, `top_middle`, `top_right`, `middle_*`, `bottom_*`. |
 | `gap_x`, `gap_y` | `20` | Screen-edge margins in pixels. |
+| `popup_background` | `"#181825"` | Optional variant-picker panel fill (`Catppuccin Mocha Mantle`). |
+| `popup_background_opacity` | `0` | Picker panel opacity `0` (default, no panel) to `100` (solid). |
 | `foreground` | `"#cdd6f4"` | Task text (`Catppuccin Mocha Text`). |
 | `muted` | `"#a6adc8"` | Subtitle/fallback text (`Catppuccin Mocha Subtext 0`). |
 | `dim` | `"#9399b2"` | Checked/cancelled strike text and unchecked/cancelled icons (`Overlay 2`). |
@@ -86,16 +88,28 @@ card/fill. Change a value to recolor everything that references it.
   and colors match; checked/cancelled text is dimmed and struck through.
 - **Fallbacks:** `All clear` when the document has no tasks; `File unavailable` when the
   file is empty/unreadable/invalid UTF-8; the header drops progress when unavailable.
-- **Scrolling:** mouse wheel and click-drag scroll only the row list below the fixed
-  header, clipped to its viewport; a thin scrollbar appears there while scrolling when
-  content overflows.
-- **Clicks (native `lua_mouse_hook`):** checkbox cell toggles the task state (unchecked ↔
-  checked; a custom state becomes checked; checked casing follows the document's dominant
-  `x`/`X`); category **heading text** toggles `# >` on that heading line; the refresh icon
-  re-reads; every other click (task text, row space, title/progress, chevron, fallback, or
-  any blank/empty widget area) runs `open_command` (default `"neovide"`). Press-and-move
-  more than 5 px is a drag scroll rather than a click; wheel up/down scrolls; events over
-  the widget are consumed and do not click through. There is no picker/menu/editor.
+- **Scrolling:** **only the mouse wheel** scrolls the row list below the fixed header
+  (click-drag no longer scrolls); rows are clipped to their viewport and a thin scrollbar
+  appears while scrolling when content overflows.
+- **Clicks (native `lua_mouse_hook`):** left click on a checkbox cell toggles the task state
+  (unchecked ↔ checked; a custom state becomes checked; checked casing follows the
+  document's dominant `x`/`X`); left click on category **heading text or its chevron**
+  toggles `# >` on that heading line; left click on the refresh icon re-reads; left click
+  on the header **title (`todo.md`)** opens the file with `open_command`. Every other
+  **left** click (progress, task text, row space, remaining heading row, fallback,
+  blank/empty area) is a no-op.
+- **Variant picker:** **right-click a task checkbox** to open a 5×4 grid of the 20 app
+  variants (`/ - i ? l` / `> < f c p` / `I * k d u` / `w " ! b S`) with icons and canonical
+  symbols; the current state is ringed in `accent`. Clicking a variant writes only that
+  state character (choosing the current state is a no-op); underlying rows in the grid area
+  are hidden. The panel has no background by default (`popup_background_opacity = 0`); set
+  `popup_background`/`popup_background_opacity` for a rounded panel. Outside left-click,
+  any right-click, or wheel dismisses the picker without triggering underlying controls or
+  scrolling.
+- **Right-click elsewhere / middle:** right-click anywhere other than a closed-picker task
+  checkbox opens the file with `open_command` (default `"neovide"`); middle-click is
+  ignored. Events over the widget are consumed and do not click through. There is no
+  editor or settings menu.
 - **Freshness:** the file is re-read periodically and immediately after edits, so external
   changes appear automatically; refresh forces a re-read.
 - **Safe writes:** every toggle/collapse re-reads the file, verifies the cached raw line and

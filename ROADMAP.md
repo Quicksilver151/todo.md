@@ -69,7 +69,7 @@ the widget theme and checkerboard stays constant (complete and device-verified l
 Phase 20 v0.2.1 showcase media is approved and integrated into `art/readme/` + README
 (R20.1/R20.2 complete) and the signed v0.2.1 release is published at
 https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.1 (R20.3 complete); v0.2.0
-remains immutable.** Phase 21 adds an isolated desktop Conky companion in `conky-widget/` (PLAN §15), implemented and verified under Xvfb (R21.1–R21.6 complete); Phase 22 switches it to native Conky mouse input after the Conky 1.25.5/XInput2 upgrade and removes the temporary input bridge (R22.1–R22.4 complete); Phase 23 removes the card background (text/icons only) and defaults non-control/empty clicks to Neovide (R23.1–R23.4 complete); Phase 24 keeps the header fixed while only rows scroll (R24.1–R24.3 complete); Android app/release artifacts are unchanged. Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+remains immutable.** Phase 21 adds an isolated desktop Conky companion in `conky-widget/` (PLAN §15), implemented and verified under Xvfb (R21.1–R21.6 complete); Phase 22 switches it to native Conky mouse input after the Conky 1.25.5/XInput2 upgrade and removes the temporary input bridge (R22.1–R22.4 complete); Phase 23 removes the card background (text/icons only) and defaults non-control/empty clicks to Neovide (R23.1–R23.4 complete); Phase 24 keeps the header fixed while only rows scroll (R24.1–R24.3 complete); Phase 25 switches the opener from non-control left clicks to right-click anywhere, leaving other left clicks as no-ops (R25.1–R25.3 complete); Phase 26 adds the 20-variant right-click picker on check squares (optional popup background default opacity 0), chevron heading collapse, and wheel-only scrolling with drag removed (R26.1–R26.3 complete); Phase 27 makes left-clicking the fixed header title open the file with Neovide too (R27.1–R27.3 complete); Android app/release artifacts are unchanged. Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2896,12 +2896,106 @@ previously part of the scrolling content).
       deployed `~/.config/conky/todo.md/widget.lua` synced and live Conky 1.25.5 widget
       restarted. Android app/release untouched.
 
+## Phase 25 — Right-click to open Neovide (owner change)
+
+Goal: change the opener from non-control left clicks to right-click anywhere over the
+widget; non-control left clicks become no-ops while checkbox/heading/refresh remain.
+
+- [x] **R25.1** Update PLAN §15, README and `conky-widget/README.md` for right-click opener
+      and no-op non-control left clicks; add this phase and commit docs before code.
+      **Verified 2026-12-22:** committed in `c7c195b`; PLAN §15, README and
+      `conky-widget/README.md` document right-click opener and no-op left non-control clicks.
+- [x] **R25.2** Update `widget.lua`/`todo.conf` comment: right-click anywhere opens file via
+      `open_command` (default `"neovide"`); left non-control clicks do nothing; middle-click
+      ignored; controls keep precedence on left click.
+      **Verified 2026-12-22:** `conky_mouse` handles right `button_down` → `open_file()` and
+      leaves left non-control clicks no-op; `handle_click` only acts on refresh/checkbox/
+      heading-text controls; `todo.conf` comment updated.
+- [x] **R25.3** Verify with Xvfb + fake `open_command`: left clicks on header, row text,
+      blank padding produce no opener/no edit; right-clicks on header/row text/checkbox/
+      heading/refresh open exactly once with the path and never toggle/collapse/reload;
+      left checkbox/heading/refresh still work; 64 tests pass; sync/restart live widget and
+      record results.
+      **Verified 2026-12-22:** scripted Xvfb with Conky 1.25.5 + fake opener: four left
+      non-control clicks produced 0 opener calls and unchanged file; left checkbox toggled
+      and left heading collapsed/restored; right-clicks at header, row space, checkbox,
+      heading, refresh and bottom padding each invoked opener once with the temp path and
+      left file byte-identical. `tests/run-tests.sh` → 64 checks PASS. Deployed
+      `~/.config/conky/todo.md` synced and live widget restarted.
+
+## Phase 26 — Variant picker, chevron collapse, wheel-only scroll (owner request)
+
+Goal: right-click a check square for a 20-variant popup (optional background via variables,
+default opacity 0); left-click heading chevron same as heading text; mouse-wheel-only
+scrolling (remove drag scroll).
+
+- [x] **R26.1** Update PLAN §15, README and `conky-widget/README.md` for picker variants/
+      behavior, popup background variables, chevron click, wheel-only scrolling; add this
+      phase and commit docs before code.
+      **Verified 2026-12-22:** committed in `2bd4e8d`; docs describe the 5×4 20-variant
+      picker, `popup_background`/`popup_background_opacity` default 0, chevron collapse and
+      wheel-only scrolling.
+- [x] **R26.2** Add `apply_set_state` in `edits.lua`; render 5×4 20-variant picker popup
+      (icons/symbols/selected ring, optional `popup_background` panel default opacity 0,
+      hide rows behind, outside/right/wheel dismiss); right-click checkbox opens picker
+      while right-click elsewhere opens Neovide; chevron hit region joins heading text;
+      remove drag-scroll state/motion handling so only wheel scrolls.
+      **Verified 2026-12-22:** `apply_set_state` validates state char/raw line/old state and
+      replaces one byte; picker uses app order `/ - i ? l` / `> < f c p` / `I * k d u` /
+      `w " ! b S` with icons, canonical symbols, accent ring, hidden rows, optional rounded
+      `popup_background` panel; right-click checkbox opens picker, elsewhere runs
+      `open_command`; heading hit region includes chevron; pointer/drag logic removed so
+      only mouse wheel calls `scroll_by`.
+- [x] **R26.3** Add parser/edit tests for set-state (valid states, no-op same, stale guard);
+      verify Xvfb: right-click checkbox popup, variant selection byte-exact/stale-safe,
+      outside/right/wheel dismiss, right-click elsewhere opener, chevron collapse, left
+      drag does not scroll, wheel does, popup background opacity default/honored; sync and
+      restart live widget; update roadmap results.
+      **Verified 2026-12-22:** tests/run-tests.sh → 69 checks PASS (set-state exact/no-op/
+      invalid/stale cases); Xvfb screenshot picker grid renders all 20 variants; right-click
+      checkbox opened picker with 0 opener calls/file unchanged; outside left, right and
+      variant choice behavior verified (`/` changed only state byte, restored); chevron
+      click toggled `## Today`↔`## > Today`; drag produced 0 differing row pixels while
+      wheel moved 14,696 pixels; `popup_background_opacity=100` rendered rounded Mantle
+      panel (default 0 skips panel). Deployed copy synced (preserving its custom
+      height/position) and live widget restarted.
+
+## Phase 27 — Left-click header title opens editor (owner request)
+
+Goal: left-clicking the `todo.md` header title also opens the current file via
+`open_command` (default Neovide); progress/other non-control left clicks stay no-ops;
+popup position stays unchanged.
+
+- [x] **R27.1** Update PLAN §15, README and `conky-widget/README.md` for the left-click
+      title opener; add this phase and commit docs before code.
+      **Verified 2026-12-22:** committed in `b9336bc` and `ff837bf`; PLAN §15, README,
+      `conky-widget/README.md` and Phase 27 document left-click title → `open_command`.
+- [x] **R27.2** Store a fixed header-title hit region in `draw_header` and handle it in
+      `handle_click` (opens via `open_command`); keep all other left non-control clicks
+      no-op and right-click behavior/picker unchanged.
+      **Verified 2026-12-22:** `state.hits.title` records the fixed `todo.md` text bounds;
+      `handle_click` opens the file for that hit; progress/blank/row left clicks still
+      no-op; refresh/checkbox/category/popup and right-click unchanged.
+- [x] **R27.3** Verify with Xvfb + fake `open_command`: left-click title opens once with
+      file path; left-click progress/blank/row text opens 0 and edits nothing; refresh,
+      checkbox, chevron, popup and wheel still work; 69 tests pass; sync/restart live widget.
+      **Verified 2026-12-22:** scripted Xvfb with fake opener: left title -> 1 open with
+      temp path, left progress -> 0, left refresh -> 0, right title -> 1, left title after
+      wheel scroll -> 1 (fixed header), file byte-identical; `tests/run-tests.sh` → 69
+      checks PASS. Deployed widget.lua synced and live widget restarted.
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-22 | **Phase 27 verification:** ticked R27.1–R27.3 — left-click `todo.md` header title opens the file via `open_command`; progress/blank left clicks stay no-ops; verified 69 tests + Xvfb title/progress/refresh/after-scroll hits and synced/restarted live widget. | Owner requested left-click title opens editor (2026-12-22). |
+| 2026-12-22 | **Owner request + Phase 27:** left-clicking the `todo.md` header title opens the current file via `open_command` (Neovide default), while other non-control left clicks remain no-ops; popup placement unchanged. Added Phase 27 (R27.1–R27.3); PLAN §15/README updates committed in `b9336bc` with README/`conky-widget/README.md` completed here. | Owner asked left-click title to open editor too (2026-12-22). |
+| 2026-12-22 | **Phase 26 verification:** ticked R26.1–R26.3 — added 20-variant right-click checkbox picker with optional popup background variables (default opacity 0), chevron heading collapse, and wheel-only scrolling (drag removed); 69 tests pass and Xvfb interaction checks verified. | Owner requested picker variants, chevron click, no drag scroll (2026-12-22). |
+| 2026-12-22 | **Owner features + Phase 26:** added 5×4 20-variant picker on right-click checkbox (optional `popup_background`/`popup_background_opacity`, default opacity 0), chevron left-click collapse, and wheel-only scrolling (drag scroll removed); updated PLAN §15, README and `conky-widget/README.md`; added Phase 26 (R26.1–R26.3). | Owner requested variant popup, chevron click and no drag scroll (2026-12-22). |
+| 2026-12-22 | **Phase 25 verification:** ticked R25.1–R25.3 — right-click anywhere opens file via default `neovide`; other left clicks no-op while checkbox/heading/refresh remain; verified with fake opener and 64 tests, synced/restarted live widget. | Owner requested right-click to open Neovim instead of left click (2026-12-22). |
+| 2026-12-22 | **Owner change + Phase 25:** changed the Conky widget open gesture to right-click anywhere (default `open_command = "neovide"`), making other left clicks no-ops while retaining left-click checkbox/collapse/refresh; updated PLAN §15, README and `conky-widget/README.md`; added Phase 25 (R25.1–R25.3). | Owner: nvm click, make right-click open Neovim (2026-12-22). |
 | 2026-12-22 | **Phase 24 verification:** ticked R24.1–R24.3 — header is fixed above a separate rows viewport; wheel/drag only moves rows and scrollbar starts below header; verified 64 tests, Xvfb header AE=0 vs moving rows, header-click precedence, and restarted/synced live widget. | Owner reported scrolling also moved the widget header (2026-12-22). |
 | 2026-12-22 | **Owner bug report + Phase 24:** added Phase 24 (R24.1–R24.3) to keep the Conky widget header fixed while only task/category rows scroll; updated PLAN §15, README and `conky-widget/README.md`. Prior phases/Android scope unchanged. | Owner reported scrolling also moves the widget header (2026-12-22). |
 | 2026-12-22 | **Phase 23 verification:** ticked R23.1–R23.4 — removed background/card fill and variables (text/icons-only over transparent window), defaulted `open_command` to `neovide` for all non-control/empty clicks; verified 64 tests, Xvfb text-only render, control vs opener hit tests, and restarted live 1.25.5 widget. | Owner requested no background color, text only, and empty parts open Neovim (2026-12-22). |

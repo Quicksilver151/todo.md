@@ -358,8 +358,10 @@ An optional, self-contained Conky companion for Linux desktops lives in
 (default **32 characters wide**, Hack Nerd Font 11 from kitty): the same
 fixed header/progress/refresh row, a scrollable task list below it, collapsible
 color-coded categories, the 22 state icons, and click-to-toggle / heading-collapse writes to the same
-Markdown file. Clicking any non-control/empty area opens the file in Neovide by default
-(`open_command = "neovide"`, overridable). It is pure Lua/Cairo inside **Conky ≥ 1.23.0**
+Markdown file. Left-clicking a heading's chevron or text collapses it; right-clicking a
+task checkbox opens a 5×4 variant picker (20 states, optional background variable default
+transparent); scrolling is wheel-only. Left-clicking the header title (or right-clicking
+elsewhere) opens the file in Neovide by default (`open_command = "neovide"`, overridable). It is pure Lua/Cairo inside **Conky ≥ 1.23.0**
 (X11 with XInput2/libXi for native mouse events), uses only variables at the top of
 `todo.conf` — no settings screen, no themes, no helper process, no Android/Java dependency,
 no network. See [`conky-widget/README.md`](conky-widget/README.md) for variables and usage.

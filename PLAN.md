@@ -1951,9 +1951,11 @@ with XInput2/libXi** (`Xinput` + `Mouse events` compiled in), where native
   colors `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `light_blue`, `purple`, `pink`
   with trailing comments naming the Catppuccin Mocha source (only colors the widget actually
   draws; defaults Mocha). There is **no background color/card**: the window is fully
-  transparent and only text/icons are drawn. `open_command` defaults to `"neovide"` (the
-  file path is appended and launched in the background for non-control clicks; empty is
-  allowed and means no-op).
+  transparent and only text/icons are drawn. `popup_background` (default `"#181825"`,
+  Catppuccin Mocha Mantle) and `popup_background_opacity` (default 0 = no panel) control
+  the optional picker backdrop. `open_command` defaults to `"neovide"` (the file path is
+  appended and launched in the background on right-click anywhere except a task
+  checkbox; empty is allowed and means no-op).
 - **Window/sticky behavior:** follows the existing `~/.config/conky` widgets: override
   window, `undecorated,below,sticky,skip_taskbar,skip_pager`, fully transparent ARGB window
   (Conky ≥ 1.23 enables ARGB automatically; `own_window_color = "#0000"` for a transparent
@@ -1974,15 +1976,26 @@ with XInput2/libXi** (`Xinput` + `Mouse events` compiled in), where native
   reference; geometry scales from 14dp-equivalent.
 - **Interactions (native `lua_mouse_hook`):** `conky_mouse(ev)` handles `button_down` /
   `button_up` / `mouse_move` / `mouse_scroll` directly (no bridge, command file, startup or
-  shutdown hooks). Only the row list below the fixed header scrolls with mouse wheel and
-  drag (5 px drag threshold), clipped to the row viewport with a transient scrollbar when
-  content overflows. Left click on a task checkbox toggles exactly the state character (unchecked ↔
-  checked, custom → checked, preserving existing checked casing / dominant casing); left
-  click on category heading **text only** toggles `# >` on that heading line; refresh icon
-  re-reads; any other click (task text/row space, title/progress, chevron, fallback, or any
-  blank/empty widget area) opens the file with `open_command` (default `"neovide"`). Events
-  over the widget are consumed so they do not click through to the desktop/window
-  underneath. No long-press picker, editing, reordering, menus, or config screen.
+  shutdown hooks). Only the row list below the fixed header scrolls and **only the mouse
+  wheel scrolls it** (no drag-to-scroll), clipped to the row viewport with a transient
+  scrollbar when content overflows. Left click on a task checkbox toggles exactly the
+  state character (unchecked ↔ checked, custom → checked, preserving existing checked
+  casing / dominant casing); left click on category heading **text or its chevron**
+  toggles `# >` on that heading line; left click on the refresh icon re-reads; left click
+  on the header **title (`todo.md`)** opens the file with `open_command`; every other left
+  click (progress, task text/row space, remaining heading row, fallback, or any
+  blank/empty widget area) is a no-op. **Right-click on a task checkbox** opens a 5×4
+  variant picker with the app's 20 variant states in order (`/ - i ? l` / `> < f c p` /
+  `I * k d u` / `w " ! b S`), each showing its state icon and canonical symbol with an
+  accent ring on the current state; choosing a variant writes only that state character
+  with the same stale-safe single-line edit (choosing the current state is a no-op).
+  While open, underlying rows in the picker area are hidden, the optional backdrop uses
+  `popup_background`/`popup_background_opacity` (default fully transparent), and an
+  outside left click, any right click, or wheel dismisses it without triggering controls
+  or scrolling. Right-click anywhere else over the widget opens the file with
+  `open_command` (default `"neovide"`); middle-click is ignored. Events over the widget
+  are consumed so they do not click through to the desktop/window underneath. No
+  long-press editing, reordering, menus, or config screen.
 - **File safety and freshness:** the file is re-read periodically (~0.3 s) and reloaded on
   content change; refresh forces a reload. Every write re-reads the file, verifies the cached raw
   line and state/collapse (stale-safe), surgically replaces only that character or the
