@@ -2870,12 +2870,28 @@ default (`open_command = "neovide"`), keeping icons and the transient scrollbar.
       `conky-1.25.5` widget detached on `:0` with no ARGB fallback warning. Android
       app/release artifacts untouched.
 
+## Phase 24 — Fixed Conky widget header (owner bug report)
+
+Goal: keep the widget header fixed while only category/task rows scroll (the header was
+previously part of the scrolling content).
+
+- [ ] **R24.1** Update PLAN §15, README and `conky-widget/README.md` for the fixed header /
+      rows-only scrolling behavior; add this phase and commit docs before code.
+- [ ] **R24.2** Update `widget.lua`: draw the header at fixed `inner.y0`; give the rows a
+      separate viewport/clip starting below the header; compute scroll clamp from row
+      content height only; draw scrollbar starting below the header; keep header/row hit
+      regions correct after scrolling.
+- [ ] **R24.3** Verify: 64 parser tests pass; Xvfb screenshots confirm the header area is
+      pixel-identical before/after wheel and drag scrolling while rows move; controls still
+      work after scroll; restart/sync live widget and record results in this roadmap.
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-22 | **Owner bug report + Phase 24:** added Phase 24 (R24.1–R24.3) to keep the Conky widget header fixed while only task/category rows scroll; updated PLAN §15, README and `conky-widget/README.md`. Prior phases/Android scope unchanged. | Owner reported scrolling also moves the widget header (2026-12-22). |
 | 2026-12-22 | **Phase 23 verification:** ticked R23.1–R23.4 — removed background/card fill and variables (text/icons-only over transparent window), defaulted `open_command` to `neovide` for all non-control/empty clicks; verified 64 tests, Xvfb text-only render, control vs opener hit tests, and restarted live 1.25.5 widget. | Owner requested no background color, text only, and empty parts open Neovim (2026-12-22). |
 | 2026-12-22 | **Owner request + Phase 23:** added Phase 23 (R23.1–R23.4) to remove the widget background card (text/icons only over transparent desktop) and make non-control/empty clicks open the file in Neovide by default; updated PLAN §15, README and `conky-widget/README.md`. Prior phases/Android scope unchanged. | Owner requested no background color, only text, and empty clicks open in Neovim (2026-12-22). |
 | 2026-12-22 | **Phase 22 verification:** ticked R22.1–R22.4 — Conky 1.25.5 installed with libXi/XInput2; widget switched from `input-bridge.py` to native `lua_mouse_hook`, `conky_surface()` and `own_window_color = "#0000"`; bridge deleted; 64 tests pass and Xvfb native interactions verified; updated gate summary. | Conky upgraded; remove bridge and use native mouse input (2026-12-22). |

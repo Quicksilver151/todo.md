@@ -77,7 +77,7 @@ card/fill. Change a value to recolor everything that references it.
 ## Behavior
 
 - **Header:** `todo.md` in `accent` bold, `file · completed/total` in `muted` (truncated with
-  `…`), refresh icon in `accent`. The header is the first scrollable row, like Android.
+  `…`), refresh icon in `accent`. The header stays fixed at the top and never scrolls.
 - **Rows:** all tasks in exact document order, including checked/custom states and nested
   list items, with no filtering/reordering/cap. Headings with at least one task become
   category rows; headings with no tasks are omitted. Collapsed headings (`# >`) hide their
@@ -86,9 +86,9 @@ card/fill. Change a value to recolor everything that references it.
   and colors match; checked/cancelled text is dimmed and struck through.
 - **Fallbacks:** `All clear` when the document has no tasks; `File unavailable` when the
   file is empty/unreadable/invalid UTF-8; the header drops progress when unavailable.
-- **Scrolling:** mouse wheel and click-drag scroll the list (header included), clipped
-  inside the widget rectangle; a thin scrollbar appears while scrolling when content
-  overflows.
+- **Scrolling:** mouse wheel and click-drag scroll only the row list below the fixed
+  header, clipped to its viewport; a thin scrollbar appears there while scrolling when
+  content overflows.
 - **Clicks (native `lua_mouse_hook`):** checkbox cell toggles the task state (unchecked ↔
   checked; a custom state becomes checked; checked casing follows the document's dominant
   `x`/`X`); category **heading text** toggles `# >` on that heading line; the refresh icon

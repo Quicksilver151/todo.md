@@ -356,8 +356,8 @@ An optional, self-contained Conky companion for Linux desktops lives in
 [`conky-widget/`](conky-widget/). It mirrors the home-screen widget as a sticky, transparent
 **text-only** top-right overlay (no background fill/card), sized to your terminal font
 (default **32 characters wide**, Hack Nerd Font 11 from kitty): the same
-header/progress/refresh row, all tasks in document order, collapsible color-coded
-categories, the 22 state icons, and click-to-toggle / heading-collapse writes to the same
+fixed header/progress/refresh row, a scrollable task list below it, collapsible
+color-coded categories, the 22 state icons, and click-to-toggle / heading-collapse writes to the same
 Markdown file. Clicking any non-control/empty area opens the file in Neovide by default
 (`open_command = "neovide"`, overridable). It is pure Lua/Cairo inside **Conky ≥ 1.23.0**
 (X11 with XInput2/libXi for native mouse events), uses only variables at the top of

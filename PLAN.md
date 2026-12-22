@@ -1960,9 +1960,10 @@ with XInput2/libXi** (`Xinput` + `Mouse events` compiled in), where native
   window background), **no card/background fill** (text and icons only), no border; default
   primary display top-right. Drawing uses `conky_surface()` (backend-agnostic Cairo surface
   owned by Conky); the deprecated X11 surface/visual settings are not used.
-- **Rendering parity with Android §8 (todo-only):** header row as first scrollable row
+- **Rendering parity with Android §8 (todo-only):** fixed header row at the top
   (`todo.md` title in `accent` bold, `file · completed/total` subtitle in `muted`, refresh
-  icon in `accent`); all tasks in exact document order including checked/custom states, no
+  icon in `accent`) that does not scroll; only the rows below scroll; all tasks in exact
+  document order including checked/custom states, no
   filtering/reordering/cap; only headings that own at least one task become category rows;
   collapse state comes from the document's `# >` flag with the same hidden-descendant
   semantics; progress counts every task in the document; heading levels H1–H6 use the same
@@ -1973,9 +1974,9 @@ with XInput2/libXi** (`Xinput` + `Mouse events` compiled in), where native
   reference; geometry scales from 14dp-equivalent.
 - **Interactions (native `lua_mouse_hook`):** `conky_mouse(ev)` handles `button_down` /
   `button_up` / `mouse_move` / `mouse_scroll` directly (no bridge, command file, startup or
-  shutdown hooks). List scrolls (header included) with mouse wheel and drag (5 px drag
-  threshold), clipped inside the widget window with a transient scrollbar when content
-  overflows. Left click on a task checkbox toggles exactly the state character (unchecked ↔
+  shutdown hooks). Only the row list below the fixed header scrolls with mouse wheel and
+  drag (5 px drag threshold), clipped to the row viewport with a transient scrollbar when
+  content overflows. Left click on a task checkbox toggles exactly the state character (unchecked ↔
   checked, custom → checked, preserving existing checked casing / dominant casing); left
   click on category heading **text only** toggles `# >` on that heading line; refresh icon
   re-reads; any other click (task text/row space, title/progress, chevron, fallback, or any
