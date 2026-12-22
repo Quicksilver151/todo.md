@@ -69,7 +69,7 @@ the widget theme and checkerboard stays constant (complete and device-verified l
 Phase 20 v0.2.1 showcase media is approved and integrated into `art/readme/` + README
 (R20.1/R20.2 complete) and the signed v0.2.1 release is published at
 https://github.com/Quicksilver151/todo.md/releases/tag/v0.2.1 (R20.3 complete); v0.2.0
-remains immutable.** Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
+remains immutable.** Phase 21 adds an isolated desktop Conky companion in `conky-widget/` (PLAN §15), implemented and verified under Xvfb (R21.1–R21.6 complete); Phase 22 switches it to native Conky mouse input after the Conky 1.25.5/XInput2 upgrade and removes the temporary input bridge (R22.1–R22.4 complete); Phase 23 removes the card background (text/icons only) and defaults non-control/empty clicks to Neovide (R23.1–R23.4 complete); Android app/release artifacts are unchanged. Phases 0–11 were implemented and verified, and Phase 12 QA/polish/release was
 closed: 260 JVM test executions pass (typical 100-task parse 0.200 ms, ~1 MB pathological
 parse 6.68 ms), release APK is 178,553 bytes (≤ 500 KB, stretch ≤ 350 KB), and the manifest
 requests only `RECEIVE_BOOT_COMPLETED` (no network, storage, service or alarm components).
@@ -2740,12 +2740,148 @@ v0.2.0 immutable and not publishing until media is approved.
 
 ---
 
+## Phase 21 — Desktop Conky companion (`conky-widget/`) (owner request)
+
+Goal: a self-contained, pure-Lua/Cairo Conky widget in `conky-widget/` that visually and
+behaviorally mirrors the Android home-screen widget, configured only by variables at the top
+of `todo.conf` (no settings UI, no themes, no Java/core dependency; see PLAN §15).
+
+- [x] **R21.1** Add PLAN §15, this phase, a README pointer, and the `conky-widget/` README;
+      commit docs before code per `AGENTS.md` §3.
+      **Verified 2026-12-22:** PLAN §15/Phase 21/README pointer committed in `9a8ba57`;
+      `conky-widget/README.md` documents requirements, variables, behavior and tests.
+- [x] **R21.2** Conky window + config: sticky override ARGB window mirroring existing
+      `~/.config/conky` widgets, top-right default via variables, 32-char/font-sized
+      window sizing, Catppuccin-commented color variables, placeholder render hook and
+      startup/shutdown hooks (no config screen/themes).
+      **Verified 2026-12-22:** `todo.conf` uses override window + same sticky/below/skip
+      hints as existing configs, transparent ARGB, top-right/gap variables, 32×16 char
+      default, 22 commented Mocha color variables (14 actually used), `lua_startup_hook`/
+      `lua_shutdown_hook`; window measured 289×304 on Xvfb at Hack Nerd Font 11.
+- [x] **R21.3** Pure-Lua `parser.lua`/`edits.lua`: widget snapshot matching `TodoWidgetLogic`
+      (all tasks in order, hidden/visible collapse semantics, heading/task grouping,
+      progress, dominant checked casing, 22 states) and stale-safe surgical state/collapse
+      edits preserving BOM/EOL/trailing bytes; verify against fixture/corpus cases.
+      **Verified 2026-12-22:** snapshot output matched the Android `:core`/`TodoWidgetLogic`
+      oracle byte-for-byte across 12 fixtures (demo files + fences/comments/quotes/tables/
+      nested/collapsed/CRLF+BOM/22-states/headings/empty cases); 202 widget edit actions
+      (every visible toggle and collapse) matched Kotlin `applyToggle`/`applyCollapseToggle`
+      with zero diff. Added `tests/run-tests.sh` (64 checks PASS) and verified BOM/CRLF/no-
+      final-newline edits change only the intended state byte.
+- [x] **R21.4** `icons.lua` from Android vector drawables + Cairo rendering: rounded card,
+      header, rows, ellipsized text, 22 state icons/colors, H1–H6 colors, strike/dim,
+      fallbacks, scrolling/clipping, scrollbar; verify screenshot visually.
+      **Verified 2026-12-22:** Xvfb screenshots confirmed rounded card, header title/
+      subtitle/refresh, color-coded H1/H2 headings, state icons/colors, strike/dim rows,
+      ellipsis, scrolled viewport, transient scrollbar, `All clear`/`File unavailable`
+      fallbacks; icons parsed from the Android path data in `icons.lua` (25 paths).
+- [x] **R21.5** Interactions: `input-bridge.py` click/wheel/drag forwarding, checkbox toggle,
+      heading-text collapse, refresh, background `open_command`, auto-reload on file
+      changes; verify with scripted Xvfb/real-display clicks and byte-diff checks.
+      **Verified 2026-12-22 (Xvfb scripted clicks):** helper found the `TodoMdConky` window
+      and forwarded clicks/wheel/drag; checkbox toggle changed only the state byte and
+      restored on second click (custom `/` → checked, BOM/CRLF preserved), heading-text
+      click inserted/removed `> ` while chevron click opened via `open_command` (no toggle),
+      refresh click reloaded without opening, wheel/drag scrolled without editing, external
+      file changes auto-reloaded to new progress/fallback, shutdown killed helper and
+      removed command/pid files. Real-desktop final visual/compositor check left to owner.
+- [x] **R21.6** Final README/variables/side effects check; record verification and keep the
+      Android app untouched.
+      **Verified 2026-12-22:** README/variables match `todo.conf`; no Android app/core/
+      release files changed (`art/demo/reminders.md` restored after an accidental test
+      click during capture); test processes cleaned up; `git status` only shows new
+      `conky-widget/` plus docs updates.
+
+## Phase 22 — Conky native mouse input (bridge removal after Conky upgrade)
+
+Goal: with Conky 1.25.5 installed (XInput2/libXi available), drop the temporary
+`input-bridge.py` workaround and use native `lua_mouse_hook` events plus the Conky 1.23+
+Cairo/ARGB APIs (see PLAN §15).
+
+- [x] **R22.1** Update PLAN §15, README pointer, `conky-widget/README.md` and this phase for
+      Conky ≥ 1.23.0 native mouse input, `conky_surface()`, transparent `own_window_color`;
+      remove all bridge/Python references; commit docs before code.
+      **Verified 2026-12-22:** committed in `c071305`; PLAN §15, main README and
+      `conky-widget/README.md` now require Conky ≥ 1.23.0 with XInput2/libXi, document
+      `conky_surface()` and `own_window_color = "#0000"`, and reference no bridge/helper.
+- [x] **R22.2** Update `todo.conf`: add `lua_mouse_hook = "mouse"`, replace removed/deprecated
+      `own_window_argb_*`/`own_window_transparent`/`own_window_colour` with
+      `own_window_color = "#0000"`, remove startup/shutdown hooks.
+      **Verified 2026-12-22:** `todo.conf` uses `own_window_color = "#0000"`,
+      `output_backend = "x11"`, `lua_mouse_hook = "mouse"` and no startup/shutdown hooks;
+      Conky 1.25.5 loads it with no deprecation/removed-setting errors.
+- [x] **R22.3** Update `widget.lua`: draw on `conky_surface()`; implement `conky_mouse(ev)`
+      for button/motion/scroll (tap vs 5px drag threshold, wheel, leave cancel, consumed
+      events); remove helper lifecycle and command-file polling; delete `input-bridge.py`
+      and stray `__pycache__`.
+      **Verified 2026-12-22:** `widget.lua` renders via `conky_surface()` without destroying
+      Conky's surface and handles native `button_down`/`button_up`/`mouse_move`/
+      `mouse_scroll`/`mouse_leave` events; helper code, `input-bridge.py` and `__pycache__`
+      removed.
+- [x] **R22.4** Verify with Conky 1.25.5: `conky -v`/`libXi`, headless parser tests, Xvfb/
+      live button toggle/collapse/refresh/chevron, wheel + drag scroll, no click-through,
+      BOM/CRLF preservation, old process restarted; update README/roadmap and record results.
+      **Verified 2026-12-22:** installed `conky-1.25.5` (`Xinput` + `Mouse events`, libXi
+      linked). `tests/run-tests.sh` → 64 checks PASS. Scripted Xvfb with 1.25.5: native
+      checkbox toggle (`[ ]`→`[x]` and back; byte-exact diff), heading-text click
+      `## Today`↔`## > Today`, wheel and drag scroll (temp file unchanged), fallbacks and
+      arming continued; no helper process/runtime files. Restarted the real widget detached
+      with `conky-1.25.5` (old 1.22.2 widget process stopped; no ARGB fallback warning on
+      the live compositor). Live click-through was not separately exercised because the
+      widget sits below app windows; Conky hook returns `true` for handled events to
+      consume them. Android app/release artifacts untouched.
+
+## Phase 23 — Text-only transparent widget + Neovide click opener (owner request)
+
+Goal: remove the card background entirely (draw only text/icons over the transparent
+desktop) and make non-control/empty-area clicks open the current Markdown file in Neovim by
+default (`open_command = "neovide"`), keeping icons and the transient scrollbar.
+
+- [x] **R23.1** Update PLAN §15, README pointer and `conky-widget/README.md` for the
+      text-only/no-background layout and default Neovide opener; add this phase and commit
+      docs before code.
+      **Verified 2026-12-22:** committed in `cc0193d`; PLAN §15, main README and
+      `conky-widget/README.md` describe text-only transparent overlay, removed background
+      variables, and `open_command = "neovide"` default.
+- [x] **R23.2** Remove `background`/`background_opacity` from `todo.conf` and `widget.lua`
+      (defaults/config/color keys) and delete card-path fill drawing; keep transparent
+      window, text/icons, state icons and scrollbar.
+      **Verified 2026-12-22:** `background`/`background_opacity` removed from config and
+      widget; card fill and corner-radius drawing removed; `own_window_color = "#0000"`
+      and `conky_surface()` unchanged; text/icons, 22 state icons, refresh/chevrons and
+      transient scrollbar remain.
+- [x] **R23.3** Set default `open_command = "neovide"` in `todo.conf`/widget defaults and
+      ensure every non-control click (task text, row space, title/progress, chevron,
+      fallback, blank/empty widget area, padding) runs it with the file path; controls
+      (checkbox, heading text, refresh) still take precedence.
+      **Verified 2026-12-22 (Xvfb + fake open_command):** header click, task-row empty-space
+      click and bottom-padding click each invoked the fake opener once with the current
+      file path; checkbox toggled `[ ]`→`[x]`, heading text toggled `## Today`↔`## > Today`,
+      and refresh/chevron continued through their control paths without invoking opener.
+      `neovide` exists at `/run/current-system/sw/bin/neovide`; config default is `"neovide"`.
+- [x] **R23.4** Verify with Conky 1.25.5/Xvfb: screenshot shows text/icons with no card
+      background; checkbox/collapse/refresh/wheel/drag still work; non-control/empty click
+      invokes a fake `open_command` once with the file path and controls do not; tests pass;
+      restart live widget and record results.
+      **Verified 2026-12-22:** headless `tests/run-tests.sh` → 64 checks PASS; Xvfb
+      screenshot shows text/icons only (no card fill; Xvfb has no compositor so its own
+      window fallback is black, live compositor path uses ARGB with `#0000`); native
+      checkbox/heading/wheel/drag checks pass; stopped old widget and launched updated
+      `conky-1.25.5` widget detached on `:0` with no ARGB fallback warning. Android
+      app/release artifacts untouched.
+
 ## Change log
 
 Roadmap refactors are recorded here (per `AGENTS.md` §3).
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-22 | **Phase 23 verification:** ticked R23.1–R23.4 — removed background/card fill and variables (text/icons-only over transparent window), defaulted `open_command` to `neovide` for all non-control/empty clicks; verified 64 tests, Xvfb text-only render, control vs opener hit tests, and restarted live 1.25.5 widget. | Owner requested no background color, text only, and empty parts open Neovim (2026-12-22). |
+| 2026-12-22 | **Owner request + Phase 23:** added Phase 23 (R23.1–R23.4) to remove the widget background card (text/icons only over transparent desktop) and make non-control/empty clicks open the file in Neovide by default; updated PLAN §15, README and `conky-widget/README.md`. Prior phases/Android scope unchanged. | Owner requested no background color, only text, and empty clicks open in Neovim (2026-12-22). |
+| 2026-12-22 | **Phase 22 verification:** ticked R22.1–R22.4 — Conky 1.25.5 installed with libXi/XInput2; widget switched from `input-bridge.py` to native `lua_mouse_hook`, `conky_surface()` and `own_window_color = "#0000"`; bridge deleted; 64 tests pass and Xvfb native interactions verified; updated gate summary. | Conky upgraded; remove bridge and use native mouse input (2026-12-22). |
+| 2026-12-22 | **Conky 1.25.5 upgrade + Phase 22:** noted Conky 1.25.5 is installed with libXi/XInput2; added Phase 22 (R22.1–R22.4) to remove the temporary input bridge and switch the widget to native `lua_mouse_hook`, `conky_surface()` and 1.23+ transparent `own_window_color`; updated PLAN §15, README and `conky-widget/README.md`. Prior phases/Android scope unchanged. | Owner upgraded Conky via separate unstable pin; remove bridge and use native mouse input (2026-12-22). |
+| 2026-12-22 | **Conky widget implementation verification:** ticked R21.1–R21.6 with `conky-widget/` deliverables (self-contained Lua/Cairo widget + tiny X11 input bridge + README/tests), parity checks against Android snapshots/edits (12 fixtures, 202 actions, 0 diff), Xvfb screenshots and scripted interactions; updated current gate summary; Android app/release unchanged. | Owner requested isolated `conky-widget/` implementation (2026-12-22). |
+| 2026-12-22 | **Owner request + plan/roadmap sync:** added PLAN §15 and Phase 21 (R21.1–R21.6) for an isolated `conky-widget/` companion (config variables only, no themes/settings UI, 32-char top-right sticky card, pure Lua/Cairo, byte-preserving edits, tiny input bridge for Conky 1.22.2) and updated README with a desktop widget pointer; existing phases/Android scope unchanged. | Owner asked for a self-contained Conky widget in `conky-widget/` with config variables (2026-12-22). |
 | 2026-12-21 | **v0.2.1 publication sync:** ticked R20.3, recorded v0.2.1 signed APKs/SHA256SUMS, cert/checksum verification, smoke artifact, tag `v0.2.1` and published GitHub release URL; updated current gate summary. | v0.2.1 released after owner approval (2026-12-21). |
 | 2026-12-21 | **Owner media approval + roadmap sync:** ticked R20.1/R20.2 after moving the approved v0.2.1 showcase set into `art/readme/` (two 1440x759 stitched workflow GIFs, widget usage GIF, refreshed dark/light 4-theme sheets) and updating README Showcase; removed old v0.2.0 media and theme picker page; R20.3 v0.2.1 release prep/publish remains pending explicit push go-ahead. | Owner approved new showcase media and asked to move it to art/ (2026-12-21). |
 | 2026-12-21 | **v0.2.1 media/release plan + roadmap sync:** added Phase 20 (R20.1–R20.3) for the owner-storyboard showcase refresh (two 1×4 stitched workflow GIFs, page-4 widget usage GIF, 4-theme dark/light sheets, no theme editor page), media review/README integration, and v0.2.1 version bump/signed release/publish after approval; updated PLAN §14 versioning/showcase specs. | Owner requested v0.2.1 showcase media refresh and release preparation (2026-12-21). |

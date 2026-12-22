@@ -350,6 +350,20 @@ Both scripts accept `-s <serial>` (or `ANDROID_SERIAL`), `--no-build`, and `--he
 - Clear fallback states when no file is chosen, the file is unavailable, or the document
   has no tasks at all.
 
+### Desktop Conky widget (`conky-widget/`)
+
+An optional, self-contained Conky companion for Linux desktops lives in
+[`conky-widget/`](conky-widget/). It mirrors the home-screen widget as a sticky, transparent
+**text-only** top-right overlay (no background fill/card), sized to your terminal font
+(default **32 characters wide**, Hack Nerd Font 11 from kitty): the same
+header/progress/refresh row, all tasks in document order, collapsible color-coded
+categories, the 22 state icons, and click-to-toggle / heading-collapse writes to the same
+Markdown file. Clicking any non-control/empty area opens the file in Neovide by default
+(`open_command = "neovide"`, overridable). It is pure Lua/Cairo inside **Conky ≥ 1.23.0**
+(X11 with XInput2/libXi for native mouse events), uses only variables at the top of
+`todo.conf` — no settings screen, no themes, no helper process, no Android/Java dependency,
+no network. See [`conky-widget/README.md`](conky-widget/README.md) for variables and usage.
+
 ### Lightweight by design
 
 - Release APK target under 500 KB: no AndroidX, no Compose, no Material Components, no

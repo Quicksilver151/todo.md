@@ -1926,3 +1926,65 @@ never push.
    inline code, GFM tables with proper cell wrapping/alignment, and fenced code syntax
    highlighting via a lightweight built-in tokenizer (fallback to plain monospace if
    budget-threatened).
+
+---
+
+## 15. Desktop Conky companion (`conky-widget/`)
+
+An optional, fully self-contained desktop companion lives in `conky-widget/`; it does not
+change the Android app, release artifacts, or `:core`. Everything needed is inside that
+folder (no Java/JVM, no Android prefs, no network). It requires **Conky ≥ 1.23.0 on X11
+with XInput2/libXi** (`Xinput` + `Mouse events` compiled in), where native
+`lua_mouse_hook` delivers button, motion and scroll events on owned windows.
+
+- **Files:** `todo.conf` (top-of-file user variables + Conky window setup), `widget.lua`
+  (Cairo drawing, scrolling, hit-testing, file state, actions, native mouse hook),
+  `parser.lua` (widget-only Lua port of the Markdown snapshot rules), `edits.lua`
+  (stale-safe single-line task/collapse edits preserving BOM/EOL/trailing bytes),
+  `icons.lua` (Cairo drawable paths generated from the Android state/chevron/refresh vector
+  drawables), `tests/` (headless Conky/Lua checks), and `README.md`. No helper process or
+  input bridge is used.
+- **Configuration variables (no settings UI, no theme picker):** `todo_file` (path,
+  `~/` expanded), `font_family` and `font_size` (defaults match the terminal: Hack Nerd Font,
+  11), `width_chars` (default 32), `height_chars` (default 16), `position` (default
+  `"top_right"`), `gap_x`, `gap_y`, `foreground`, `muted`, `dim`, `accent`, and the used
+  colors `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `light_blue`, `purple`, `pink`
+  with trailing comments naming the Catppuccin Mocha source (only colors the widget actually
+  draws; defaults Mocha). There is **no background color/card**: the window is fully
+  transparent and only text/icons are drawn. `open_command` defaults to `"neovide"` (the
+  file path is appended and launched in the background for non-control clicks; empty is
+  allowed and means no-op).
+- **Window/sticky behavior:** follows the existing `~/.config/conky` widgets: override
+  window, `undecorated,below,sticky,skip_taskbar,skip_pager`, fully transparent ARGB window
+  (Conky ≥ 1.23 enables ARGB automatically; `own_window_color = "#0000"` for a transparent
+  window background), **no card/background fill** (text and icons only), no border; default
+  primary display top-right. Drawing uses `conky_surface()` (backend-agnostic Cairo surface
+  owned by Conky); the deprecated X11 surface/visual settings are not used.
+- **Rendering parity with Android §8 (todo-only):** header row as first scrollable row
+  (`todo.md` title in `accent` bold, `file · completed/total` subtitle in `muted`, refresh
+  icon in `accent`); all tasks in exact document order including checked/custom states, no
+  filtering/reordering/cap; only headings that own at least one task become category rows;
+  collapse state comes from the document's `# >` flag with the same hidden-descendant
+  semantics; progress counts every task in the document; heading levels H1–H6 use the same
+  accent colors; 22 state icons/colors, checked/cancelled strike text dimmed, 20px chevrons
+  and 36dp checkbox hit cells; fallbacks `All clear` (no tasks) and `File unavailable`
+  (empty/missing/unreadable/invalid UTF-8 file). Base task text = `font_size`; header title,
+  category, progress use the Android 16/18/11 vs 14 ratios so the terminal font size is the
+  reference; geometry scales from 14dp-equivalent.
+- **Interactions (native `lua_mouse_hook`):** `conky_mouse(ev)` handles `button_down` /
+  `button_up` / `mouse_move` / `mouse_scroll` directly (no bridge, command file, startup or
+  shutdown hooks). List scrolls (header included) with mouse wheel and drag (5 px drag
+  threshold), clipped inside the widget window with a transient scrollbar when content
+  overflows. Left click on a task checkbox toggles exactly the state character (unchecked ↔
+  checked, custom → checked, preserving existing checked casing / dominant casing); left
+  click on category heading **text only** toggles `# >` on that heading line; refresh icon
+  re-reads; any other click (task text/row space, title/progress, chevron, fallback, or any
+  blank/empty widget area) opens the file with `open_command` (default `"neovide"`). Events
+  over the widget are consumed so they do not click through to the desktop/window
+  underneath. No long-press picker, editing, reordering, menus, or config screen.
+- **File safety and freshness:** the file is re-read periodically (~0.3 s) and reloaded on
+  content change; refresh forces a reload. Every write re-reads the file, verifies the cached raw
+  line and state/collapse (stale-safe), surgically replaces only that character or the
+  heading collapse prefix, and writes the exact bytes back preserving BOM/CRLF/LF/trailing
+  spaces. Missing paths/failures render the fallback and never touch other files.
+
