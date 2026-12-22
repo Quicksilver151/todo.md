@@ -524,8 +524,14 @@ local function inner_metrics(w, h)
   return { x0 = x0, y0 = y0, x1 = x1, y1 = y1, w = x1 - x0, h = y1 - y0 }
 end
 
+local function rows_viewport(inner)
+  local y0 = inner.y0 + M.header_h
+  if y0 > inner.y1 then y0 = inner.y1 end
+  return { x0 = inner.x0, y0 = y0, x1 = inner.x1, y1 = inner.y1, w = inner.w, h = inner.y1 - y0 }
+end
+
 local function content_height()
-  local h = M.header_h
+  local h = 0
   for i = 1, #state.rows do h = h + row_height(state.rows[i]) end
   return h
 end
@@ -533,7 +539,8 @@ end
 local function clamp_scroll()
   if state.win_w <= 0 or state.win_h <= 0 then return end
   local inner = inner_metrics(state.win_w, state.win_h)
-  local max_scroll = content_height() - inner.h
+  local view = rows_viewport(inner)
+  local max_scroll = content_height() - view.h
   if max_scroll < 0 then max_scroll = 0 end
   if state.scroll > max_scroll then state.scroll = max_scroll end
   if state.scroll < 0 then state.scroll = 0 end
@@ -600,16 +607,19 @@ local function handle_click(x, y)
     clamp_scroll()
     return
   end
-  for i = 1, #hits.check do
-    if point_in(hits.check[i], x, y) then
-      toggle_task(hits.check[i].target)
-      return
+  local view = rows_viewport(inner)
+  if y >= view.y0 and y <= view.y1 then
+    for i = 1, #hits.check do
+      if point_in(hits.check[i], x, y) then
+        toggle_task(hits.check[i].target)
+        return
+      end
     end
-  end
-  for i = 1, #hits.category do
-    if point_in(hits.category[i], x, y) then
-      toggle_category(hits.category[i].target)
-      return
+    for i = 1, #hits.category do
+      if point_in(hits.category[i], x, y) then
+        toggle_category(hits.category[i].target)
+        return
+      end
     end
   end
   open_file()
@@ -779,14 +789,16 @@ end
 
 local function draw_scrollbar(cr, inner, max_scroll)
   if max_scroll <= 0 then return end
+  local view = rows_viewport(inner)
+  if view.h <= 0 then return end
   local now = os.time()
   if now - state.last_scroll_time > 1 then return end
   local total = content_height()
-  local track_h = inner.h
+  local track_h = view.h
   local thumb_h = math.max(dp(18), track_h * (track_h / total))
   if thumb_h > track_h then thumb_h = track_h end
   local ratio = state.scroll / max_scroll
-  local thumb_y = inner.y0 + ratio * (track_h - thumb_h)
+  local thumb_y = view.y0 + ratio * (track_h - thumb_h)
   local thumb_w = math.max(2, dp(3))
   local thumb_x = inner.x1 - thumb_w
   rounded_rect_path(cr, thumb_x, thumb_y, thumb_w, thumb_h, thumb_w / 2)
@@ -809,37 +821,42 @@ local function draw_widget(win)
   local scroll = state.scroll
   state.hits = { check = {}, category = {}, refresh = nil }
 
+  local view = rows_viewport(inner)
   if inner.w > 0 and inner.h > 0 then
-    cairo_save(cr)
-    cairo_rectangle(cr, inner.x0, inner.y0, inner.w, inner.h)
-    cairo_clip(cr)
-
-    local content_y = 0
-    local header_y = inner.y0 + content_y - scroll
-    if header_y + M.header_h >= inner.y0 and header_y <= inner.y1 then
-      draw_header(cr, header_y, M.header_h, inner)
+    local header_h = math.min(M.header_h, inner.h)
+    if header_h > 0 then
+      cairo_save(cr)
+      cairo_rectangle(cr, inner.x0, inner.y0, inner.w, header_h)
+      cairo_clip(cr)
+      draw_header(cr, inner.y0, M.header_h, inner)
+      cairo_restore(cr)
     end
-    content_y = content_y + M.header_h
 
-    for i = 1, #state.rows do
-      local row = state.rows[i]
-      local rh = row_height(row)
-      local y = inner.y0 + content_y - scroll
-      if y + rh >= inner.y0 and y <= inner.y1 then
-        if row.kind == "category" then
-          draw_category(cr, row, y, rh, inner)
-        elseif row.kind == "fallback" then
-          draw_fallback(cr, row, y, rh, inner)
-        else
-          draw_task(cr, row, y, rh, inner)
+    if view.h > 0 then
+      cairo_save(cr)
+      cairo_rectangle(cr, view.x0, view.y0, view.w, view.h)
+      cairo_clip(cr)
+      local content_y = 0
+      for i = 1, #state.rows do
+        local row = state.rows[i]
+        local rh = row_height(row)
+        local y = view.y0 + content_y - scroll
+        if y + rh >= view.y0 and y <= view.y1 then
+          if row.kind == "category" then
+            draw_category(cr, row, y, rh, inner)
+          elseif row.kind == "fallback" then
+            draw_fallback(cr, row, y, rh, inner)
+          else
+            draw_task(cr, row, y, rh, inner)
+          end
         end
+        content_y = content_y + rh
       end
-      content_y = content_y + rh
+      cairo_restore(cr)
     end
-    cairo_restore(cr)
   end
 
-  local max_scroll = content_height() - inner.h
+  local max_scroll = content_height() - view.h
   if max_scroll < 0 then max_scroll = 0 end
   draw_scrollbar(cr, inner, max_scroll)
 
